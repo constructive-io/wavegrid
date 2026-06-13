@@ -24,7 +24,7 @@
     "prepack": "npm run build",
     "build": "makage build",
     "build:dev": "makage build --dev",
-    "lint": "eslint src --fix",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --fix",
     "test": "jest --passWithNoTests",
     "test:watch": "jest --watch",
     "dev": "ts-node src/server.ts"
