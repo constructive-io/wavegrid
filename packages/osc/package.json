@@ -1,0 +1,48 @@
+{
+  "name": "@wavegrid/osc",
+  "version": "0.1.0",
+  "author": "Dan Lynch <pyramation@gmail.com>",
+  "description": "OSC output adapters for Pangolin BEYOND and FB4 hardware — pluggable, configurable, and publishable independently",
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "homepage": "https://github.com/constructive-io/Illuminate",
+  "license": "SEE LICENSE IN LICENSE",
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/Illuminate"
+  },
+  "bugs": {
+    "url": "https://github.com/constructive-io/Illuminate/issues"
+  },
+  "scripts": {
+    "clean": "makage clean",
+    "prepack": "npm run build",
+    "build": "makage build",
+    "build:dev": "makage build --dev",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --fix",
+    "test": "jest --passWithNoTests",
+    "test:watch": "jest --watch"
+  },
+  "keywords": [
+    "wavegrid",
+    "osc",
+    "beyond",
+    "pangolin",
+    "fb4",
+    "laser",
+    "udp",
+    "adapter"
+  ],
+  "dependencies": {
+    "node-osc": "^11.5.0",
+    "wavegrid": "workspace:*"
+  },
+  "devDependencies": {
+    "makage": "^0.3.0"
+  }
+}
