@@ -37,6 +37,7 @@
     "7x7"
   ],
   "dependencies": {
+    "@wavegrid/animations": "workspace:*",
     "ws": "^8.18.0"
   },
   "devDependencies": {
