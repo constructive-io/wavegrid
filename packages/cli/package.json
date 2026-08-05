@@ -43,6 +43,7 @@
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/receiver": "workspace:*",
     "@wavegrid/server": "workspace:*",
+    "@wavegrid/settings": "workspace:*",
     "confstash": "^0.1.2",
     "inquirerer": "^4.8.1",
     "yanse": "^0.2.1"
