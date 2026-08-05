@@ -1,0 +1,52 @@
+{
+  "name": "@wavegrid/settings",
+  "version": "0.5.0",
+  "author": "Dan Lynch <pyramation@gmail.com>",
+  "description": "Centralized Wavegrid settings — appstash-backed projects, secrets, and users; one store shared by the CLI, server, receiver and UI",
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./esm/index.js",
+      "require": "./index.js"
+    }
+  },
+  "homepage": "https://github.com/constructive-io/Illuminate",
+  "license": "SEE LICENSE IN LICENSE",
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/Illuminate"
+  },
+  "bugs": {
+    "url": "https://github.com/constructive-io/Illuminate/issues"
+  },
+  "scripts": {
+    "clean": "makage clean",
+    "prepack": "npm run build",
+    "build": "makage build",
+    "build:dev": "makage build --dev",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --fix",
+    "test": "jest --passWithNoTests",
+    "test:watch": "jest --watch"
+  },
+  "keywords": [
+    "wavegrid",
+    "settings",
+    "appstash",
+    "config",
+    "secrets"
+  ],
+  "dependencies": {
+    "@wavegrid/layout": "workspace:*",
+    "appstash": "^0.8.0"
+  },
+  "devDependencies": {
+    "makage": "^0.3.0"
+  }
+}
