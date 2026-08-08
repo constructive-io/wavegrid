@@ -41,6 +41,7 @@
   ],
   "dependencies": {
     "@wavegrid/discovery": "workspace:*",
+    "@wavegrid/doctor": "workspace:*",
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/receiver": "workspace:*",
     "@wavegrid/server": "workspace:*",
