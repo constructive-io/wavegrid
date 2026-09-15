@@ -40,6 +40,7 @@
     "@wavegrid/animations": "workspace:*",
     "@wavegrid/discovery": "workspace:*",
     "@wavegrid/layout": "workspace:*",
+    "@wavegrid/pool": "workspace:*",
     "@wavegrid/settings": "workspace:*",
     "@wavegrid/ui": "workspace:*",
     "ws": "^8.18.0"
