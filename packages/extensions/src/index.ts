@@ -30,6 +30,9 @@ export interface BrainScope {
 }
 
 export interface BrainExtensionHooks {
+  start?(): void;
+  stop?(): void;
+  inhibitOutput?(): boolean;
   authorize?(connection: BrainConnection): BrainScope | false | undefined;
   onOperatorMessage?(message: BrainMessage, connection: BrainConnection | null): boolean;
   projectState?(state: BrainState): BrainState;
@@ -69,6 +72,15 @@ export function createBrainExtensionHost<Socket extends object, Store>(
   const peers = new WeakMap<Socket, BrainPeer>();
 
   return {
+    start(): void {
+      for (const { hooks } of extensions) hooks?.start?.();
+    },
+    stop(): void {
+      for (const { hooks } of extensions) hooks?.stop?.();
+    },
+    outputInhibited(): boolean {
+      return extensions.some(({ hooks }) => hooks?.inhibitOutput?.() === true);
+    },
     authorize(connection: BrainConnection): BrainPeer | false {
       let scope: BrainScope | undefined;
       for (const { hooks, requiresScope } of extensions) {

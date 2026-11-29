@@ -74,6 +74,35 @@ describe('createHttpApp', () => {
     expect(body.plugins).toEqual([]);
   });
 
+  it('limits aircraft settings to admins and masks credentials without exporting them', async () => {
+    const path = `${base}/api/admin/aircraft-lockout`;
+    const op = await login('op', 'operatorpw');
+    expect((await fetch(path)).status).toBe(401);
+    expect((await fetch(path, { headers: { Authorization: `Bearer ${op.token}` } })).status).toBe(403);
+    const admin = await login('admin', 'secretpw');
+    const headers = { Authorization: `Bearer ${admin.token}`, 'Content-Type': 'application/json' };
+    const fixture = 'test-only-adapter-1234';
+    const config = {
+      enabled: true, site: { lat: 0, lon: 0 }, radiusNm: 2, pollIntervalMs: 1000,
+      maxSnapshotAgeMs: 3000, maxPositionAgeMs: 3000, clearHoldMs: 3000,
+      providers: [{ id: 'adsb-lol' }]
+    };
+    const patch = (body: unknown) => fetch(path, { method: 'PATCH', headers, body: JSON.stringify(body) });
+    const res = await patch({ config, secrets: { adsbLolApiKey: fixture, openSkyClientId: 'tiny' } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    const raw = await res.text();
+    expect(raw).not.toContain(fixture);
+    expect(raw).not.toContain('tiny');
+    expect(JSON.parse(raw)).toMatchObject({ config, secrets: { adsbLolApiKey: { set: true, last4: '1234' } } });
+    const store = openStore();
+    expect(store.getIntegrationSecret('demo', 'adsbLolApiKey')).toBe(fixture);
+    expect(JSON.stringify(store.exportProject('demo', { includeSecrets: true }))).not.toContain(fixture);
+    expect((await patch({ enabled: false, secrets: { adsbLolApiKey: null, openSkyClientId: null } })).status).toBe(200);
+    expect(store.getIntegrationSecret('demo', 'adsbLolApiKey')).toBeUndefined();
+    expect(store.getProjectConfig('demo')?.aircraftLockout?.enabled).toBe(false);
+  });
+
   it('serves index.html at / and for extensionless SPA routes', async () => {
     for (const path of ['/', '/some/deep/route']) {
       const res = await fetch(`${base}${path}`);

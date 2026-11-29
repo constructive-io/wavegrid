@@ -98,9 +98,11 @@ interface ConfigRouteProps {
 export function ConfigRoute({ project, presets, config, loading, onSave, busy }: ConfigRouteProps) {
   const [draft, setDraft] = React.useState<EditableConfig | null>(config);
   const [saved, setSaved] = React.useState(false);
+  const [aircraftJson, setAircraftJson] = React.useState('');
 
   React.useEffect(() => {
     setDraft(config);
+    setAircraftJson(config?.aircraftLockout ? JSON.stringify(config.aircraftLockout, null, 2) : '');
     setSaved(false);
   }, [config]);
 
@@ -150,7 +152,17 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
             Number(draft.layout.innerRadius) >= 0 &&
             Number(draft.layout.innerRadius) < 1
               : Number(draft.layout.count) >= 1;
+  let aircraftConfig: EditableConfig['aircraftLockout'];
+  let aircraftValid = true;
+  if (aircraftJson.trim()) {
+    try {
+      aircraftConfig = JSON.parse(aircraftJson);
+      aircraftValid = aircraftConfig !== null && typeof aircraftConfig === 'object' && !Array.isArray(aircraftConfig);
+    } catch { aircraftValid = false; }
+  } else if (config?.aircraftLockout) aircraftValid = false;
+  const savedAircraftJson = config?.aircraftLockout ? JSON.stringify(config.aircraftLockout, null, 2) : '';
   const valid =
+    aircraftValid &&
     layoutValid &&
     Number.isInteger(numeric(String(draft.serverPort))) &&
     draft.serverPort > 0 &&
@@ -165,10 +177,10 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
     Number.isInteger(draft.simpleModeMax) &&
     draft.simpleModeMax > 0;
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(config);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(config) || aircraftJson !== savedAircraftJson;
 
   const save = async () => {
-    await onSave(draft);
+    await onSave({ ...draft, aircraftLockout: aircraftConfig });
     setSaved(true);
   };
 
@@ -184,7 +196,7 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
         <div className='flex items-center gap-2'>
           {saved && !dirty && <span className='text-muted-foreground text-xs'>Saved</span>}
           {dirty && (
-            <Button variant='ghost' size='sm' disabled={busy} onClick={() => setDraft(config)}>
+            <Button variant='ghost' size='sm' disabled={busy} onClick={() => { setDraft(config); setAircraftJson(savedAircraftJson); }}>
               <RotateCcw />
               Revert
             </Button>
@@ -201,7 +213,31 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
           <TabsTrigger value='layout'>Layout</TabsTrigger>
           <TabsTrigger value='network'>Network</TabsTrigger>
           <TabsTrigger value='receiver'>Receiver</TabsTrigger>
+          <TabsTrigger value='aircraft'>Aircraft lockout</TabsTrigger>
         </TabsList>
+
+        <TabsContent value='aircraft' className='flex flex-col gap-4 pt-4'>
+          <p className='text-muted-foreground text-sm'>
+            Supplemental blackout only. Restart the brain and receivers to apply changes.
+            Use Aircraft settings in the Show UI as an admin for guided setup and API credentials.
+          </p>
+          {aircraftConfig && typeof aircraftConfig.enabled === 'boolean' && (
+            <label className='flex items-center gap-2 text-sm'>
+              <input type='checkbox' checked={aircraftConfig.enabled} onChange={event =>
+                setAircraftJson(JSON.stringify({ ...aircraftConfig, enabled: event.target.checked }, null, 2))} />
+              Enable aircraft lockout on next start
+            </label>
+          )}
+          <Label htmlFor='cfg-aircraft'>Policy JSON (no credentials)</Label>
+          <textarea
+            id='cfg-aircraft'
+            className='border-input w-full rounded-md border bg-transparent p-2 font-mono text-sm'
+            rows={12}
+            value={aircraftJson}
+            onChange={event => setAircraftJson(event.target.value)}
+          />
+          {!aircraftValid && <p className='text-sm'>Enter a policy JSON object, or set enabled to false to disable an existing policy.</p>}
+        </TabsContent>
 
         <TabsContent value='layout' className='flex flex-col gap-4 pt-4'>
           <div className='flex flex-col gap-1.5'>

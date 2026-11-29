@@ -12,6 +12,7 @@
  * to any protocol or hardware without modifying the receiver core.
  */
 
+import { AIRCRAFT_PERMIT_MS, type AircraftPermit } from '@wavegrid/aircraft-lockout';
 import { setTarget } from '@wavegrid/animations';
 import { type Layout, presets } from '@wavegrid/layout';
 import type { ProjectorControl } from '@wavegrid/osc';
@@ -60,6 +61,7 @@ export interface ReceiverConfig {
   shard?: ShardConfig;
   /** Resolved layout — the single source of geometry (fixtures, cols/rows, count). */
   layout: Layout;
+  aircraftPolicy?: string;
 }
 
 export const DEFAULT_RECEIVER_CONFIG: ReceiverConfig = {
@@ -96,6 +98,11 @@ export class Receiver {
   private stationOverlay: StationCell[] = [];
   private stationBrightness = this._animState.brightness;
   private calibrationPreview: CannonState[] | null = null;
+  private permitSequence = 0;
+  private permitConnected = false;
+  private permitUntil = 0;
+  private nextForcedBlackout = 0;
+  private aircraftInhibited = false;
   private _sandbox: SandboxEngine | null = null;
   private _sandboxReady: Promise<SandboxEngine> | null = null;
   private _patternTime = 0;
@@ -145,10 +152,43 @@ export class Receiver {
     );
   }
 
+  private acceptsAircraftOutput(): boolean {
+    return !this.config.aircraftPolicy || performance.now() < this.permitUntil;
+  }
+
+  private receivePermit(cmd: AircraftPermit): void {
+    if (!this.config.aircraftPolicy || cmd.policy !== this.config.aircraftPolicy ||
+      !Number.isSafeInteger(cmd.seq) || cmd.seq <= this.permitSequence) return;
+    this.permitSequence = cmd.seq;
+    const remaining = cmd.expiresAt - Date.now();
+    this.permitUntil = cmd.allowed === true && Number.isFinite(cmd.expiresAt) && remaining > 0 && remaining <= AIRCRAFT_PERMIT_MS
+      ? performance.now() + remaining : 0;
+    if (this.acceptsAircraftOutput()) this.aircraftInhibited = false;
+    else this.sendAircraftBlackout();
+  }
+
+  private sendAircraftBlackout(): void {
+    const now = performance.now();
+    if (!this.aircraftInhibited) {
+      this.aircraftInhibited = true;
+      this.nextForcedBlackout = 0;
+      this.config.output.sendCue?.({ stopAllNow: true });
+    }
+    if (now < this.nextForcedBlackout) return;
+    this.nextForcedBlackout = now + 250;
+    const shard = this.config.shard;
+    const count = shard ? Math.max(0, Math.min(this.config.layout.count, shard.end + 1) - shard.start) : this.config.layout.count;
+    const frame = Array.from({ length: count }, () => ({ h: 0, s: 0, b: 0 }));
+    const output = this.config.output;
+    if (output.blackout) output.blackout(frame);
+    else output.send(frame, this.calibrationPreview !== null);
+  }
+
   /** Start the receiver — connects input and begins the tick loop. */
   start() {
     if (this._running) return;
     this._running = true;
+    if (!this.acceptsAircraftOutput()) this.sendAircraftBlackout();
     this.bindInput();
     this.startTickLoop();
     console.log('  \u25C8 Receiver started');
@@ -161,6 +201,13 @@ export class Receiver {
       clearInterval(this.tickTimer);
       this.tickTimer = null;
     }
+    this.permitUntil = 0;
+    this.permitSequence = 0;
+    this.permitConnected = false;
+    if (this.config.aircraftPolicy) {
+      this.nextForcedBlackout = 0;
+      this.sendAircraftBlackout();
+    }
     this.config.input.disconnect();
     this.config.output.close();
     console.log('  \u25C8 Receiver stopped');
@@ -170,6 +217,10 @@ export class Receiver {
     const input = this.config.input;
 
     input.on('connected', () => {
+      this.permitConnected = true;
+      this.permitSequence = 0;
+      this.permitUntil = 0;
+      if (this.config.aircraftPolicy) this.sendAircraftBlackout();
       this.stationOverlay = [];
       this._status = 'connected';
       this.lastDataAt = Date.now();
@@ -177,6 +228,10 @@ export class Receiver {
     });
 
     input.on('command', (cmd: CommandMessage) => {
+      if (cmd.action === 'aircraftPermit') {
+        if (this._running && this.permitConnected) this.receivePermit(cmd);
+        return;
+      }
       this.lastDataAt = Date.now();
       if (this._fallbackActive) {
         console.log('\n  \u25C8 Signal restored \u2014 exiting fallback');
@@ -208,11 +263,11 @@ export class Receiver {
           if (idx < start || idx > end) continue;
           local[idx - start] = control;
         }
-        if (Object.keys(local).length > 0) this.config.output.sendProjector?.(local);
+        if (this.acceptsAircraftOutput() && Object.keys(local).length > 0) this.config.output.sendProjector?.(local);
         return;
       }
       if (cmd.action === 'projector_cue') {
-        if (cmd.command) this.config.output.sendCue?.(cmd.command);
+        if (cmd.command && (this.acceptsAircraftOutput() || !('cueDown' in cmd.command))) this.config.output.sendCue?.(cmd.command);
         return;
       }
       if (cmd.action === 'setSmoothness') {
@@ -269,6 +324,9 @@ export class Receiver {
     });
 
     input.on('disconnected', () => {
+      this.permitConnected = false;
+      this.permitUntil = 0;
+      if (this._running && this.config.aircraftPolicy) this.sendAircraftBlackout();
       this.stationOverlay = [];
       if (this.calibrationPreview) {
         this.calibrationPreview = this.calibrationPreview.map(cell => ({ ...cell, b: 0 }));
@@ -286,6 +344,9 @@ export class Receiver {
     this.tickTimer = setInterval(() => {
       try {
         this.tick++;
+
+        if (!this.acceptsAircraftOutput()) this.sendAircraftBlackout();
+        else this.aircraftInhibited = false;
 
         // No grid yet — receiver is idle, waiting for first command
         if (!this.grid) return;
@@ -330,7 +391,8 @@ export class Receiver {
           : this._animState.brightness;
 
         // Send filtered output to the output adapter
-        this.config.output.send(this.getOutputState(), this.calibrationPreview !== null);
+        if (this.acceptsAircraftOutput()) this.config.output.send(this.getOutputState(), this.calibrationPreview !== null);
+        else this.sendAircraftBlackout();
         this._tickErrors = 0;
       } catch (err) {
         this._tickErrors++;

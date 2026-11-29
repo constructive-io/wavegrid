@@ -1,0 +1,130 @@
+import { AircraftLockout, aircraftExtension, createProvider, distanceNm, normalizeOpenSky, normalizeReadsb, ProviderRateLimit, validateAircraftLockout } from '../src';
+import type { AircraftSnapshot, AircraftTrack } from '../src';
+
+const config = validateAircraftLockout({
+  enabled: true, site: { lat: 0, lon: 0 }, radiusNm: 2, altitudeCeilingFt: 1000, altitudeReference: 'barometric',
+  pollIntervalMs: 1000, maxSnapshotAgeMs: 3000, maxPositionAgeMs: 2000, clearHoldMs: 1000,
+  providers: [{ id: 'readsb', path: '/run/readsb/aircraft.json' }, { id: 'adsb-fi' }]
+});
+const epoch = 1_800_000_000_000;
+const snapshot = (time: number, tracks: AircraftTrack[] = []): AircraftSnapshot => ({ generatedAtMs: time, tracks });
+const track = (time: number, patch: Partial<AircraftTrack> = {}): AircraftTrack =>
+  ({ id: 'abc123', lat: 0, lon: 0, positionAtMs: time, ...patch });
+
+it('validates provider count, local endpoints, altitude reference and site bounds', () => {
+  expect(validateAircraftLockout({ ...config, providers: [] }).providers).toEqual([]);
+  expect(() => validateAircraftLockout({ ...config, site: { lat: 91, lon: 0 } })).toThrow('latitude');
+  expect(() => validateAircraftLockout({ ...config, altitudeReference: undefined })).toThrow('explicit');
+  expect(() => validateAircraftLockout({ ...config, providers: [{ id: 'readsb', url: 'https://localhost@example.com/a' }] })).toThrow('loopback');
+  expect(validateAircraftLockout({ ...config, providers: [...config.providers].reverse() }).providers).toEqual([...config.providers].reverse());
+});
+
+it('waits for new clear observations, honors an inside track with unknown altitude, and fails on stale or unhealthy data', () => {
+  let now = epoch;
+  const lock = new AircraftLockout(config, () => now);
+  expect(lock.status()).toMatchObject({ reason: 'feed-unavailable', inhibited: true, providers: [
+    { id: 'readsb', health: 'starting' }, { id: 'adsb-fi', health: 'starting' }
+  ] });
+  expect(lock.update('readsb', snapshot(now)).reason).toBe('holding');
+  now += 1000;
+  expect(lock.update('readsb', snapshot(epoch)).reason).toBe('holding');
+  expect(lock.update('readsb', snapshot(now)).reason).toBe('clear');
+  expect(lock.update('adsb-fi', snapshot(now, [track(now)])).reason).toBe('aircraft-nearby');
+  now += 1000;
+  lock.update('adsb-fi', snapshot(now));
+  expect(lock.update('readsb', snapshot(now)).reason).toBe('holding');
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now, [track(now, { barometricFt: 1001 })])).reason).toBe('clear');
+  expect(lock.update('readsb', null)).toMatchObject({ reason: 'holding', source: 'adsb-fi' });
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now)).reason).toBe('holding');
+  now += 3000;
+  expect(lock.status().reason).toBe('feed-unavailable');
+});
+
+it('requires fresh observations from the fallback and then again on primary recovery', () => {
+  let now = epoch;
+  const lock = new AircraftLockout(config, () => now);
+  lock.update('readsb', snapshot(now));
+  lock.update('adsb-fi', snapshot(now));
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now))).toMatchObject({ reason: 'clear', source: 'readsb' });
+  lock.update('adsb-fi', snapshot(now));
+  now += 1000;
+  expect(lock.update('readsb', null)).toMatchObject({ reason: 'holding', source: 'adsb-fi', providers: [
+    { id: 'readsb', health: 'unavailable' }, { id: 'adsb-fi', health: 'healthy' }
+  ] });
+  expect(lock.update('adsb-fi', snapshot(now - 1000)).inhibited).toBe(true);
+  now += 1000;
+  expect(lock.update('adsb-fi', snapshot(now))).toMatchObject({ reason: 'clear', source: 'adsb-fi' });
+  expect(lock.update('readsb', snapshot(now))).toMatchObject({ reason: 'holding', source: 'readsb' });
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now))).toMatchObject({ reason: 'clear', source: 'readsb' });
+  now += 3000;
+  expect(lock.status()).toMatchObject({ reason: 'feed-unavailable', inhibited: true, providers: [
+    { id: 'readsb', health: 'stale' }, { id: 'adsb-fi', health: 'stale' }
+  ] });
+});
+
+it('inhibits at the inclusive radius and ceiling and does not use a stale inside track as an exit', () => {
+  let now = epoch;
+  const point = track(epoch, { lon: 0.01, barometricFt: 1000 });
+  const lock = new AircraftLockout({ ...config, radiusNm: distanceNm(config.site, point) }, () => now);
+  expect(lock.update('readsb', snapshot(now, [point])).reason).toBe('aircraft-nearby');
+  now += 2100;
+  expect(lock.update('readsb', snapshot(now, [point])).reason).toBe('feed-unavailable');
+  expect(lock.setManual(true).reason).toBe('manual');
+  expect(lock.setManual(false).inhibited).toBe(true);
+});
+
+it('predicts an approaching course that enters and exits the radius before the horizon', () => {
+  const lock = new AircraftLockout({ ...config, lookaheadSec: 100 }, () => epoch);
+  const crossing = track(epoch, { lon: -0.05, groundSpeedKt: 250, trackDeg: 90 });
+  expect(lock.update('readsb', snapshot(epoch, [crossing])).reason).toBe('aircraft-nearby');
+});
+
+it('normalizes readsb seconds, remote milliseconds and OpenSky meter fields', () => {
+  const row = { hex: 'a', lat: 1, lon: 2, seen_pos: 1, alt_baro: 'ground', alt_geom: 675, gs: 100, track: 90 };
+  for (const now of [epoch, epoch / 1000]) {
+    expect(normalizeReadsb({ now, aircraft: [row] })).toEqual(snapshot(epoch, [
+      { id: 'a', lat: 1, lon: 2, positionAtMs: epoch - 1000, geometricFt: 675, groundSpeedKt: 100, trackDeg: 90 }
+    ]));
+  }
+  const state = ['abc', null, null, epoch / 1000 - 1, epoch / 1000, 2, 1, 304.8, false, 18.52, 90, null, null, 609.6];
+  expect(normalizeOpenSky({ time: epoch / 1000, states: [state] }).tracks[0]).toMatchObject({
+    lat: 1, lon: 2, positionAtMs: epoch - 1000, barometricFt: expect.closeTo(1000),
+    geometricFt: expect.closeTo(2000), groundSpeedKt: expect.closeTo(36)
+  });
+  expect(() => normalizeReadsb({ now: epoch, ac: [], resultCount: 1 })).toThrow('Incomplete');
+  expect(() => normalizeReadsb({ now: epoch, aircraft: [{ hex: 'x', lat: 1, lon: 2 }] })).toThrow('Invalid aircraft position');
+});
+
+it('skips key-requiring adapters without credentials and passes through retry hints', async () => {
+  expect(createProvider({ id: 'adsb-lol' })).toBeUndefined();
+  expect(createProvider({ id: 'opensky' }, { openSkyClientId: 'fixture' })).toBeUndefined();
+  const fetcher = jest.fn(async () => new Response(null, { status: 429, headers: { 'Retry-After': '10' } }));
+  const get = createProvider({ id: 'adsb-lol' }, { adsbLolApiKey: 'fixture' }, fetcher, () => epoch)!;
+  await expect(get(config.site, 2, new AbortController().signal)).rejects.toEqual(new ProviderRateLimit(epoch + 10_000));
+  expect(fetcher).toHaveBeenCalledWith('https://api.adsb.lol/v2/point/0/0/2',
+    expect.objectContaining({ headers: { 'x-api-key': 'fixture' }, redirect: 'error' }));
+});
+
+it('publishes unavailable and deny without a provider key, and disposes heartbeat', () => {
+  jest.useFakeTimers();
+  try {
+    const publish = jest.fn();
+    const extension = aircraftExtension({ ...config, providers: [{ id: 'adsb-lol' }] }, jest.fn());
+    const hooks = extension.extension.setup({ getProject: () => null, publish });
+    hooks.start?.();
+    expect(publish).toHaveBeenCalledWith('operator', expect.objectContaining({
+      reason: 'feed-unavailable', inhibited: true, providers: [{ id: 'adsb-lol', health: 'missing-credentials' }]
+    }));
+    expect(publish).toHaveBeenCalledWith('receiver', expect.objectContaining({ action: 'aircraftPermit', allowed: false }));
+    hooks.stop?.();
+    publish.mockClear();
+    jest.advanceTimersByTime(2000);
+    expect(publish).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
+});

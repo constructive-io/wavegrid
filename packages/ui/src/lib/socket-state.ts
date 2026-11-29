@@ -52,11 +52,35 @@ export interface Look {
   createdAt: number;
 }
 
+export interface AircraftStatus {
+  reason: string;
+  inhibited: boolean;
+  source?: string;
+  lastSnapshotAtMs?: number;
+  providers?: { id: string; health: string }[];
+}
+
+function aircraftStatus(value: unknown): AircraftStatus | undefined {
+  if (!value || typeof value !== 'object') return;
+  const data = value as Record<string, unknown>;
+  if (typeof data.reason !== 'string' || typeof data.inhibited !== 'boolean') return;
+  const providers = Array.isArray(data.providers) ? data.providers.flatMap(provider =>
+    provider && typeof provider.id === 'string' && typeof provider.health === 'string'
+      ? [{ id: provider.id, health: provider.health }] : []) : undefined;
+  return {
+    reason: data.reason, inhibited: data.inhibited,
+    source: typeof data.source === 'string' ? data.source : undefined,
+    lastSnapshotAtMs: typeof data.lastSnapshotAtMs === 'number' && Number.isFinite(data.lastSnapshotAtMs) ? data.lastSnapshotAtMs : undefined,
+    providers
+  };
+}
+
 export interface SocketSnapshot {
   grid: CannonColor[];
   stationLayout?: StationProjection;
   stationMode?: StationMode;
   stationOpen?: boolean;
+  aircraftLockout?: AircraftStatus;
   orientation: Orientation;
   playlistState: PlaylistState | null;
   settings: Settings | null;
@@ -109,6 +133,8 @@ export function applySocketMessage(
   if (!msg || typeof msg !== 'object') return snapshot;
   const message = msg as Record<string, unknown>;
   switch (message.type) {
+  case 'aircraft_lockout':
+    return { ...snapshot, aircraftLockout: aircraftStatus(message), lastMessageAt: now };
   case 'station_layout':
     return { ...snapshot, stationLayout: message.layout as StationProjection, lastMessageAt: now };
   case 'state':
@@ -118,6 +144,7 @@ export function applySocketMessage(
       grid: message.grid as CannonColor[],
       ...(isStationMode(message.stationMode) ? { stationMode: message.stationMode } : {}),
       ...(typeof message.stationOpen === 'boolean' ? { stationOpen: message.stationOpen } : {}),
+      aircraftLockout: aircraftStatus(message.aircraftLockout) ?? snapshot.aircraftLockout,
       lastMessageAt: now
     };
   case 'orientation':

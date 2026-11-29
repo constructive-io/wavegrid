@@ -15,6 +15,7 @@
  *   FB4_HOST/PORT      Quick single-target FB4 OSC (alternative to routing file)
  */
 
+import { aircraftLockoutRequired, aircraftPolicyId } from '@wavegrid/aircraft-lockout';
 import { DEFAULT_BEYOND_PORT, loadWavegridConfig, type ResolvedConfig } from '@wavegrid/layout';
 import { BeyondOscOutput, createRoutedOutput, FB4OscOutput } from '@wavegrid/osc';
 import * as fs from 'fs';
@@ -182,6 +183,8 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig()): 
     alpha: ALPHA,
     fallbackDelay: FALLBACK_DELAY,
     shard,
+    aircraftPolicy: aircraftLockoutRequired(resolved.config.aircraftLockout)
+      ? aircraftPolicyId(resolved.config.aircraftLockout) : undefined,
     layout
   });
 

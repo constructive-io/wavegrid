@@ -1,3 +1,4 @@
+import { validateAircraftLockout } from '@wavegrid/aircraft-lockout';
 import { DEFAULT_CONFIG, LAYOUT_SPEC_FORMS, parseBrainUrl, parseLayoutSpec, resolveLayout, type WavegridConfig } from '@wavegrid/layout';
 import type { Inquirerer, Question } from 'inquirerer';
 import c from 'yanse';
@@ -33,6 +34,12 @@ const SETTERS: Record<string, (config: Partial<WavegridConfig>, value: string) =
     const on = boolOrThrow('sync', value);
     config.sync = { secrets: config.sync?.secrets ?? false, ...config.sync, enabled: on };
   },
+  aircraftLockout: (config, value) => {
+    config.aircraftLockout = validateAircraftLockout(JSON.parse(value));
+  },
+  'aircraftLockout.enabled': (config, value) => {
+    config.aircraftLockout = validateAircraftLockout({ ...config.aircraftLockout, enabled: boolOrThrow('enabled', value) });
+  },
   'receiver.server': (config, value) => {
     const receiver = { ...DEFAULT_CONFIG.receiver, ...config.receiver };
     if (value.trim() === '') delete receiver.server;
@@ -52,6 +59,8 @@ const KEY_CHOICES = [
   { value: 'host', description: 'Server host/bind address' },
   { value: 'ui-port', description: 'UI port' },
   { value: 'sync', description: 'Config sync across devices: true | false' },
+  { value: 'aircraftLockout', description: 'Aircraft lockout policy JSON (no credentials); restart the show to apply' },
+  { value: 'aircraftLockout.enabled', description: 'Enable/disable the saved aircraft lockout policy on next show start' },
   { value: 'receiver.server', description: 'Remote brain this laptop’s receiver dials (ws:// or wss://); empty = local' }
 ];
 
@@ -153,7 +162,7 @@ export async function runConfigSet(
   store.saveProjectConfig(project, config);
 
   console.log('');
-  console.log(c.green(`  ✓ ${project}: set ${c.cyan(resolvedKey)} = ${c.cyan(resolvedValue)}`));
+  console.log(c.green(`  ✓ ${project}: set ${c.cyan(resolvedKey)}${resolvedKey === 'aircraftLockout' ? '' : ` = ${c.cyan(resolvedValue)}`}`));
   console.log(c.gray(`  Run \`wavegrid config\` to see the resolved result.`));
   console.log('');
 }

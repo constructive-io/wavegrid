@@ -77,11 +77,14 @@ import { type ResetOptions, resetStore, type ResetSummary } from './reset';
 import {
   type GenerateResult,
   generateSecrets,
+  getIntegrationSecret,
   hasSecret,
+  type IntegrationSecretName,
   type ProjectSecrets,
   readSecrets,
   requireSecret,
   type SecretName,
+  setIntegrationSecrets,
   setSecret
 } from './secrets';
 import {
@@ -147,6 +150,8 @@ export interface SettingsStore {
   setSecret(project: string, name: SecretName, value: string): void;
   requireSecret(project: string, name: SecretName): string;
   readSecrets(project: string): Partial<ProjectSecrets>;
+  getIntegrationSecret(project: string, name: IntegrationSecretName): string | undefined;
+  setIntegrationSecrets(project: string, patch: Partial<Record<IntegrationSecretName, string | null>>): void;
   requiredSecrets(project: string): RequiredSecret[];
 
   // Users
@@ -258,6 +263,8 @@ export function openStore(opts: StoreOptions = {}): SettingsStore {
     setSecret: (project, name, value) => setSecret(paths, project, name, value),
     requireSecret: (project, name) => requireSecret(paths, project, name),
     readSecrets: (project) => readSecrets(paths, project),
+    getIntegrationSecret: (project, name) => getIntegrationSecret(paths, project, name),
+    setIntegrationSecrets: (project, patch) => setIntegrationSecrets(paths, project, patch),
     requiredSecrets: (project) => requiredSecrets(paths, project),
 
     listUsers: (project) => listUsernames(paths, project),
