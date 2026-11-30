@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 
-import { AircraftPermitLease, createPermitSigner, createPermitVerifier } from '../src';
+import { AIRCRAFT_PERMIT_POLL_MS, AircraftPermitLease, createPermitSigner, createPermitVerifier } from '../src';
 
 const pair = () => generateKeyPairSync('ed25519', {
   privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
@@ -55,5 +55,23 @@ it('never opens a lease without a trust anchor', () => {
   const lease = new AircraftPermitLease('policy');
   expect(lease.request()).toBeUndefined();
   lease.receive(sign({ policy: 'policy', challenge: 'ab'.repeat(32), allowed: true, ttlMs: 500 }));
+  expect(lease.allowsOutput()).toBe(false);
+});
+
+it('overlaps short leases when a steady round trip exceeds the renewal interval', () => {
+  let now = 0;
+  const lease = new AircraftPermitLease('policy', verify, () => now);
+  const first = lease.request()!;
+  now += AIRCRAFT_PERMIT_POLL_MS;
+  const second = lease.request()!;
+  now = 150;
+  lease.receive(sign({ ...first, allowed: true, ttlMs: 300 }));
+  expect(lease.allowsOutput()).toBe(true);
+  now += AIRCRAFT_PERMIT_POLL_MS;
+  expect(lease.allowsOutput()).toBe(true);
+  lease.receive(sign({ ...second, allowed: true, ttlMs: 300 }));
+  now = 300;
+  expect(lease.allowsOutput()).toBe(true);
+  now = AIRCRAFT_PERMIT_POLL_MS + 300;
   expect(lease.allowsOutput()).toBe(false);
 });

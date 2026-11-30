@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 
-import { type AircraftPermitRequest, createPermitSigner, createPermitVerifier } from '@wavegrid/lockout-permits';
+import { AIRCRAFT_PERMIT_POLL_MS, type AircraftPermitRequest, createPermitSigner, createPermitVerifier } from '@wavegrid/lockout-permits';
 
 import { CallbackOutput, ConsoleOutput, MultiOutput, WebSocketInput } from '../src/adapters';
 import { Receiver } from '../src/receiver';
@@ -103,7 +103,7 @@ describe('Receiver', () => {
       jest.advanceTimersByTime(20);
       expect(output.send).toHaveBeenCalled();
       const beforePoll = requests.mock.calls.length;
-      jest.advanceTimersByTime(250);
+      jest.advanceTimersByTime(AIRCRAFT_PERMIT_POLL_MS);
       expect(requests).toHaveBeenCalledTimes(beforePoll + 1);
       const inFlight = permit({ ttlMs: 1500 });
       output.send.mockClear();

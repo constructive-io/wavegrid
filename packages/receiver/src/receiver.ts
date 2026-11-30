@@ -195,7 +195,6 @@ export class Receiver {
       this.inputBound = true;
     }
     this.config.input.connect();
-    if (this.permitLease) this.permitTimer = setInterval(() => this.requestPermit(), AIRCRAFT_PERMIT_POLL_MS);
     this.startTickLoop();
     console.log('  \u25C8 Receiver started');
   }
@@ -238,8 +237,10 @@ export class Receiver {
       this.permitConnected = true;
       this.permitLease?.reset();
       if (this._running && this.permitLease) {
+        clearInterval(this.permitTimer);
         this.sendAircraftBlackout();
         this.requestPermit();
+        this.permitTimer = setInterval(() => this.requestPermit(), AIRCRAFT_PERMIT_POLL_MS);
       }
       this.stationOverlay = [];
       this._status = 'connected';
@@ -350,6 +351,7 @@ export class Receiver {
 
     input.on('disconnected', () => {
       this.permitConnected = false;
+      clearInterval(this.permitTimer);
       this.permitLease?.reset();
       if (this._running && this.permitLease) this.sendAircraftBlackout();
       this.stationOverlay = [];

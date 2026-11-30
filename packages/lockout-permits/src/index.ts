@@ -2,7 +2,7 @@ import { createPrivateKey, createPublicKey, randomBytes, sign, verify } from 'no
 import { readFileSync } from 'node:fs';
 
 export const AIRCRAFT_PERMIT_MS = 1500;
-export const AIRCRAFT_PERMIT_POLL_MS = 250;
+export const AIRCRAFT_PERMIT_POLL_MS = 125;
 export const AIRCRAFT_PRIVATE_KEY_FILE = 'WG_AIRCRAFT_PERMIT_PRIVATE_KEY_FILE';
 export const AIRCRAFT_PUBLIC_KEY_FILE = 'WG_AIRCRAFT_PERMIT_PUBLIC_KEY_FILE';
 export const AIRCRAFT_PERMIT_REVOKE = { type: 'command', action: 'aircraftPermitRevoke' } as const;
@@ -10,6 +10,7 @@ export const AIRCRAFT_PERMIT_REVOKE = { type: 'command', action: 'aircraftPermit
 const VERSION = 1;
 const CHALLENGE = /^[0-9a-f]{64}$/;
 const SIGNATURE = /^[0-9a-f]{128}$/;
+const MAX_PENDING_REQUESTS = Math.ceil(AIRCRAFT_PERMIT_MS / AIRCRAFT_PERMIT_POLL_MS);
 
 export interface AircraftPermitRequest {
   type: 'aircraft_permit_request';
@@ -85,7 +86,7 @@ export function loadPermitVerifier(filename: string): PermitVerifier {
 }
 
 export class AircraftPermitLease {
-  private pending?: { challenge: string; sentAt: number };
+  private readonly pending = new Map<string, number>();
   private until = 0;
 
   constructor(
@@ -95,26 +96,32 @@ export class AircraftPermitLease {
   ) {}
 
   reset(): void {
-    this.pending = undefined;
+    this.pending.clear();
     this.until = 0;
   }
 
   request(): AircraftPermitRequest | undefined {
     if (!this.verifyPermit) return;
     const now = this.clock();
-    if (this.pending && now < this.pending.sentAt + AIRCRAFT_PERMIT_MS) return;
+    for (const [challenge, sentAt] of this.pending) {
+      if (this.pending.size < MAX_PENDING_REQUESTS && now < sentAt + AIRCRAFT_PERMIT_MS) break;
+      this.pending.delete(challenge);
+    }
     const challenge = randomBytes(32).toString('hex');
-    this.pending = { challenge, sentAt: now };
+    this.pending.set(challenge, now);
     return { type: 'aircraft_permit_request', version: VERSION, policy: this.policy, challenge };
   }
 
   receive(value: unknown): void {
     this.until = 0;
-    const pending = this.pending;
-    if (!pending || !isAircraftPermit(value) || value.policy !== this.policy || value.challenge !== pending.challenge ||
-      !this.verifyPermit?.(value)) return;
-    this.pending = undefined;
-    if (value.allowed) this.until = pending.sentAt + value.ttlMs;
+    if (!isAircraftPermit(value) || value.policy !== this.policy) return;
+    const sentAt = this.pending.get(value.challenge);
+    if (sentAt === undefined || !this.verifyPermit?.(value)) return;
+    for (const challenge of this.pending.keys()) {
+      this.pending.delete(challenge);
+      if (challenge === value.challenge) break;
+    }
+    if (value.allowed) this.until = sentAt + value.ttlMs;
   }
 
   allowsOutput(): boolean { return this.clock() < this.until; }
