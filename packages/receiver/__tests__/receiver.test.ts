@@ -1,7 +1,91 @@
-import { CallbackOutput, ConsoleOutput, WebSocketInput } from '../src/adapters';
+import { CallbackOutput, ConsoleOutput, MultiOutput, WebSocketInput } from '../src/adapters';
 import { Receiver } from '../src/receiver';
 
 describe('Receiver', () => {
+  it('waits for the final blackout to flush before closing each output', async () => {
+    const input = new WebSocketInput({ url: 'ws://example.com:9999' });
+    jest.spyOn(input, 'connect').mockImplementation(() => {});
+    let flushed!: (value: boolean) => void;
+    const pending = new Promise<boolean>(resolve => { flushed = resolve; });
+    const osc = { send: jest.fn(), blackout: jest.fn(), flush: jest.fn(() => pending), close: jest.fn() };
+    const other = { send: jest.fn(), close: jest.fn() };
+    const receiver = new Receiver({ input, output: new MultiOutput([osc, other]), aircraftPolicy: 'configured' });
+    receiver.start();
+    osc.blackout.mockClear();
+    const stopping = receiver.stop();
+    expect(receiver.stop()).toBe(stopping);
+    expect(osc.blackout).toHaveBeenCalledTimes(1);
+    expect(osc.flush).toHaveBeenCalledTimes(1);
+    expect(osc.close).not.toHaveBeenCalled();
+    expect(other.close).not.toHaveBeenCalled();
+    flushed(true);
+    await stopping;
+    expect(osc.close).toHaveBeenCalledTimes(1);
+    expect(other.close).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([undefined, { start: 3, end: 4 }])('forces mapped black without a current aircraft permit (shard %j)', shard => {
+    jest.useFakeTimers();
+    const input = new WebSocketInput({ url: 'ws://example.com:9999' });
+    jest.spyOn(input, 'connect').mockImplementation(() => {});
+    const output = { send: jest.fn(), blackout: jest.fn(), sendCue: jest.fn(), sendProjector: jest.fn(), close: jest.fn() };
+    const receiver = new Receiver({ input, output, shard, aircraftPolicy: 'configured', tickMs: 10, fallbackDelay: 30 });
+    const command = (action: string, data = {}) => input.emit('command', { type: 'command', action, ...data });
+    const permit = (seq: number, extra = {}) => command('aircraftPermit', {
+      policy: 'configured', seq, allowed: true, ttlMs: 300, ...extra
+    });
+    receiver.start();
+    try {
+      const black = Array.from({ length: shard ? 2 : 49 }, () => ({ h: 0, s: 0, b: 0 }));
+      expect(output.blackout).toHaveBeenCalledWith(black);
+      expect(output.sendCue).toHaveBeenCalledWith({ stopAllNow: true });
+      input.emit('connected');
+      command('projector_cue', { command: { cueDown: { page: 0, cue: 0 } } });
+      command('projector', { controls: { 3: { sizex: 100 } } });
+      expect(output.sendCue).toHaveBeenCalledTimes(1);
+      expect(output.sendProjector).not.toHaveBeenCalled();
+      permit(1, { policy: 'other' });
+      command('calibrationPreview', { grid: Array.from({ length: 49 }, () => ({ h: 0, s: 0, b: 100 })) });
+      jest.advanceTimersByTime(20);
+      expect(output.send).not.toHaveBeenCalled();
+      permit(2, { ttlMs: 1501 });
+      jest.advanceTimersByTime(10);
+      expect(output.send).not.toHaveBeenCalled();
+      permit(3);
+      jest.setSystemTime(Date.now() + 60_000);
+      command('keepalive');
+      jest.advanceTimersByTime(20);
+      expect(output.send.mock.calls.at(-1)?.[0]).toEqual(black.map(cell => ({ ...cell, b: 100 })));
+      command('calibrationPreview', { grid: null });
+      command('setAnimation', { name: 'rainbow' });
+      command('projector_cue', { command: { cueDown: { page: 0, cue: 0 } } });
+      expect(output.sendCue).toHaveBeenCalledTimes(2);
+      jest.advanceTimersByTime(200);
+      permit(3); // An old sequence cannot prolong the active lease.
+      jest.advanceTimersByTime(50);
+      command('keepalive');
+      jest.advanceTimersByTime(40);
+      expect(output.sendCue).toHaveBeenLastCalledWith({ stopAllNow: true });
+      expect(output.blackout).toHaveBeenLastCalledWith(black);
+      output.send.mockClear();
+      jest.advanceTimersByTime(250);
+      expect(output.blackout.mock.calls.length).toBeGreaterThan(2);
+      expect(output.send).not.toHaveBeenCalled();
+      permit(4);
+      input.emit('disconnected');
+      permit(5);
+      jest.advanceTimersByTime(20);
+      expect(output.send).not.toHaveBeenCalled();
+      input.emit('connected');
+      permit(1);
+      jest.advanceTimersByTime(20);
+      expect(output.send).toHaveBeenCalled();
+    } finally {
+      receiver.stop();
+      jest.useRealTimers();
+    }
+  });
+
   it('should create with default config', () => {
     const r = new Receiver();
     expect(r.status).toBe('reconnecting');

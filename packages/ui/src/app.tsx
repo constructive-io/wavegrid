@@ -2,6 +2,7 @@ import { presets } from '@wavegrid/layout/client';
 import { DEFAULT_POOL_SETTINGS, type PoolColor, type PoolSettings } from '@wavegrid/pool';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { AircraftLockoutControl } from '@/components/aircraft-lockout';
 import { BottomSheet, type SnapPoint } from '@/components/bottom-sheet';
 import { useBrightnessAnimation } from '@/components/brightness-tab';
 import { useDrops } from '@/components/drops-tab';
@@ -266,7 +267,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const [configRev, setConfigRev] = useState(0);
   const config = useConfig(configRev);
   const { user, token, checked, endedSession, lastUser, login, logout, sessionEnded } = auth;
-  const { connection, grid, orientation, playlistState, settings, pool, pattern, looks, epoch, send, stationMode, stationOpen } = useSocket(
+  const { connection, grid, orientation, playlistState, settings, pool, pattern, looks, epoch, send, stationMode, stationOpen, aircraftLockout } = useSocket(
     config?.simulatorUrl ?? null,
     token,
     useCallback(() => setConfigRev((n) => n + 1), [])
@@ -775,6 +776,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
         </div>
 
         {/* Expandable master sliders */}
+        <AircraftLockoutControl status={aircraftLockout} connected={connection.state === 'open'} adminToken={auth.role === 'admin' ? token : null} send={send} />
         <StationModeControl mode={stationMode} open={stationOpen} send={send} />
         {showMasterSliders && (
           <div style={{ background: '#0c0c12', borderBottom: '1px solid #1a1a25' }}>
@@ -1050,6 +1052,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
         </div>
 
         {/* Row 2: master sliders (full width, always visible) */}
+        <AircraftLockoutControl status={aircraftLockout} connected={connection.state === 'open'} adminToken={auth.role === 'admin' ? token : null} send={send} />
         <StationModeControl mode={stationMode} open={stationOpen} send={send} />
         <div
           className="flex items-center gap-4 px-5"

@@ -425,7 +425,7 @@ function broadcastState() {
       })(),
       GRID_COLUMNS, GRID_ROWS, orientation
     );
-  const composite = calibrationMode ? output : extensions.compositeOutput(output);
+  const composite = maskInhibitedOutput(calibrationMode ? output : extensions.compositeOutput(output));
   const fullState = extensions.fullState(composite);
   const payload = JSON.stringify(fullState);
   // Lossy: this goes out 60 times a second and each frame replaces the last, so
@@ -448,6 +448,10 @@ function getCalibrationOutput(): CannonState[] {
     output[index] = { h: 45, s: 0, b: 100 };
   }
   return output;
+}
+
+function maskInhibitedOutput(frame: CannonState[]) {
+  return extensions.outputInhibited() ? frame.map(() => ({ h: 0, s: 0, b: 0 })) : frame;
 }
 
 function calibrationPreview() {
@@ -781,7 +785,7 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
     grid.map(c => ({ h: c.h, s: c.s, b: c.b })),
     GRID_COLUMNS, GRID_ROWS, orientation
   );
-  sendToClient(ws, JSON.stringify({ type: 'state', grid: initGrid }));
+  sendToClient(ws, JSON.stringify(extensions.fullState(maskInhibitedOutput(initGrid))));
   sendToClient(ws, JSON.stringify({ type: 'orientation', ...orientation }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setOrientation', rotation: orientation.rotation, flipH: orientation.flipH, flipV: orientation.flipV }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setSmoothness', value: currentAlpha }));
@@ -1340,6 +1344,7 @@ const ready = patternReady.then(() => new Promise<void>((resolveReady, rejectRea
 
 const stop = () => {
   stopped = true;
+  extensions.stop();
   pendingCommands.length = 0;
   patternEngine.stop();
   clearInterval(tickTimer);
@@ -1356,6 +1361,7 @@ const send = (cmd: Record<string, unknown>) => {
   else handleMessage(cmd);
 };
 
+extensions.start();
 return { server, grid, ready, stop, send };
 }
 

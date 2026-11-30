@@ -59,6 +59,17 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
 
+  packages/aircraft-lockout:
+    dependencies:
+      '@wavegrid/extensions':
+        specifier: workspace:*
+        version: link:../extensions/dist
+    devDependencies:
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
   packages/animations:
     dependencies:
       '@wavegrid/layout':
@@ -72,6 +83,9 @@ importers:
 
   packages/cli:
     dependencies:
+      '@wavegrid/aircraft-lockout':
+        specifier: workspace:*
+        version: link:../aircraft-lockout/dist
       '@wavegrid/stations':
         specifier: workspace:*
         version: link:../stations/dist
@@ -133,6 +147,9 @@ importers:
 
   packages/desktop:
     dependencies:
+      '@wavegrid/aircraft-lockout':
+        specifier: workspace:*
+        version: link:../aircraft-lockout/dist
       '@wavegrid/stations':
         specifier: workspace:*
         version: link:../stations/dist
@@ -301,6 +318,9 @@ importers:
 
   packages/layout:
     dependencies:
+      '@wavegrid/aircraft-lockout':
+        specifier: workspace:*
+        version: link:../aircraft-lockout/dist
       '@wavegrid/stations':
         specifier: workspace:*
         version: link:../stations/dist
@@ -336,6 +356,9 @@ importers:
 
   packages/receiver:
     dependencies:
+      '@wavegrid/aircraft-lockout':
+        specifier: workspace:*
+        version: link:../aircraft-lockout/dist
       '@wavegrid/stations':
         specifier: workspace:*
         version: link:../stations/dist
@@ -379,6 +402,9 @@ importers:
 
   packages/server:
     dependencies:
+      '@wavegrid/aircraft-lockout':
+        specifier: workspace:*
+        version: link:../aircraft-lockout/dist
       '@wavegrid/extensions':
         specifier: workspace:*
         version: link:../extensions/dist

@@ -6,6 +6,7 @@
  * animations locally at 60fps.
  */
 
+import type { AircraftPermit } from '@wavegrid/aircraft-lockout';
 import type { ProjectorControl, ProjectorCueCommand } from '@wavegrid/osc';
 import type { StationCell } from '@wavegrid/stations';
 
@@ -120,6 +121,7 @@ export interface ProjectorCueRelayCommand {
 }
 
 export type CommandMessage =
+  | AircraftPermit
   | { type: 'command'; action: 'stationOverlay'; cells: StationCell[] }
   | { type: 'command'; action: 'calibrationPreview'; grid: CannonState[] | null }
   | ProjectorCommand

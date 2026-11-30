@@ -24,7 +24,7 @@ export interface StartResult {
   runMode: RunMode;
   services: ServiceSpec[];
   /** Stop every started service. No-op for a dry run. */
-  stop: () => void;
+  stop: () => Promise<void>;
 }
 
 /**
@@ -85,7 +85,7 @@ export async function runStart(opts: StartOptions = {}): Promise<StartResult> {
     const runMode = resolved.runMode;
     const services = servicesForMode(runMode);
     printPlan(resolved, findConfigFile(cwd), runMode);
-    return { runMode, services, stop: () => {} };
+    return { runMode, services, stop: async () => {} };
   }
 
   const store = getStore();
@@ -111,17 +111,15 @@ export async function runStart(opts: StartOptions = {}): Promise<StartResult> {
   await awaitBind(serverHandle);
   const receiverHandle = startReceiver(resolved);
 
-  let stopped = false;
-  const stop = () => {
-    if (stopped) return;
-    stopped = true;
-    receiverHandle.stop();
-    serverHandle.stop();
-  };
+  let stopping: Promise<void> | undefined;
+  const stop = () => stopping ??= receiverHandle.stop().finally(() => serverHandle.stop());
 
-  const onSignal = () => {
+  const onSignal = async () => {
     console.log('\n  Shutting down...');
-    stop();
+    try { await stop(); } catch (error) {
+      console.error('Shutdown failed:', error);
+      process.exit(1);
+    }
     process.exit(0);
   };
   process.on('SIGINT', onSignal);

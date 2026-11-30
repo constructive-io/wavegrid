@@ -150,6 +150,7 @@ export function useSocket(
     stationLayout: snapshot.stationLayout,
     stationMode: snapshot.stationMode,
     stationOpen: snapshot.stationOpen,
+    aircraftLockout: snapshot.aircraftLockout,
     orientation: snapshot.orientation,
     playlistState: snapshot.playlistState,
     settings: snapshot.settings,

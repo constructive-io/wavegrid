@@ -7,7 +7,12 @@ import { defineConfig } from 'vite';
 // dynamically (same pattern as constructive-desktop).
 export default defineConfig(async () => ({
   resolve: {
-    alias: { '@': path.resolve(__dirname, 'src') },
+    alias: {
+      '@': path.resolve(__dirname, 'src'),
+      '@wavegrid/aircraft-lockout/config': path.resolve(
+        path.dirname(require.resolve('@wavegrid/aircraft-lockout/config')), 'esm/config.js'
+      )
+    },
     // Forge's plugin-vite defaults to preserveSymlinks: true, which breaks
     // transitive-dep resolution under pnpm's symlinked node_modules.
     preserveSymlinks: false

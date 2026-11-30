@@ -4,13 +4,15 @@
  * This is what collapses the old two-service (Next UI + wavegrid server) split
  * — same-origin means no `ui.port` / `simulatorUrl` to keep in sync.
  */
+import { isRecord, validateAircraftLockout } from '@wavegrid/aircraft-lockout';
 import { type ResolvedConfig, resolveLayout } from '@wavegrid/layout';
-import { DEFAULT_SESSION_TTL_MS, loadProjectPlugins, openStore, readProjectPluginFile, type UserRole } from '@wavegrid/settings';
+import { DEFAULT_SESSION_TTL_MS, INTEGRATION_SECRET_NAMES, type IntegrationSecretName, loadProjectPlugins, openStore, readProjectPluginFile, type UserRole } from '@wavegrid/settings';
 import { createStationProjectPolicy, type StationGrant, stationLoginError } from '@wavegrid/stations';
 import * as fs from 'fs';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { extname, join, normalize, resolve } from 'path';
 
+import { aircraftSecrets } from './aircraft-secrets';
 import { signJwt, verifyJwt } from './jwt';
 
 export interface HttpAppOptions {
@@ -429,6 +431,57 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
     }
 
     // ── Admin-only session + user management (role-gated) ───────────
+    if (pathname === '/api/admin/aircraft-lockout' && (method === 'GET' || method === 'PATCH')) {
+      const caller = requireAdmin(req, url, res);
+      if (!caller) return;
+      const store = openStore();
+      res.setHeader('Cache-Control', 'no-store');
+      if (method === 'PATCH') {
+        try {
+          const body: unknown = JSON.parse(await readBody(req));
+          if (!isRecord(body)) throw new Error('Expected a settings object');
+          if (body.config !== undefined && body.enabled !== undefined) throw new Error('Specify config or enabled, not both');
+          const config = store.getProjectConfig(caller.project) ?? {};
+          const next = body.config !== undefined ? validateAircraftLockout(body.config)
+            : body.enabled !== undefined ? validateAircraftLockout({ ...config.aircraftLockout, enabled: body.enabled }) : undefined;
+          if (body.secrets !== undefined) {
+            if (!isRecord(body.secrets)) throw new Error('Expected a credentials object');
+            const patch: Partial<Record<IntegrationSecretName, string | null>> = {};
+            for (const [name, raw] of Object.entries(body.secrets)) {
+              if (!INTEGRATION_SECRET_NAMES.includes(name as IntegrationSecretName) ||
+                (raw !== null && (typeof raw !== 'string' || !raw.trim() || raw.length > 4096))) {
+                throw new Error('Invalid integration credential');
+              }
+              patch[name as IntegrationSecretName] = typeof raw === 'string' ? raw.trim() : null;
+            }
+            store.setIntegrationSecrets(caller.project, patch);
+          }
+          if (next) {
+            config.aircraftLockout = next;
+            store.saveProjectConfig(caller.project, config);
+          }
+        } catch (error) {
+          // Avoid reflecting JSON parser messages, which can include key material.
+          const message = error instanceof Error && error.message.startsWith('aircraftLockout:')
+            ? error.message : 'Invalid aircraft lockout settings or credentials';
+          sendJson(res, 400, { ok: false, error: message });
+          return;
+        }
+      }
+      const config = store.getProjectConfig(caller.project) ?? {};
+      let policy;
+      try {
+        if (config.aircraftLockout !== undefined) policy = validateAircraftLockout(config.aircraftLockout);
+      } catch { /* Do not return unvalidated project data. */ }
+      sendJson(res, 200, {
+        ok: true,
+        config: policy,
+        configured: config.aircraftLockout !== undefined,
+        secrets: aircraftSecrets(store, caller.project).status
+      });
+      return;
+    }
+
     if (pathname === '/api/admin/sessions' && method === 'GET') {
       const caller = requireAdmin(req, url, res);
       if (!caller) return;
