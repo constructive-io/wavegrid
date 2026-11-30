@@ -52,7 +52,7 @@ export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
   };
   const radiusNm = number('radiusNm', 0.01, 200);
   const pollIntervalMs = number('pollIntervalMs', 250, 600_000);
-  const maxSnapshotAgeMs = number('maxSnapshotAgeMs', pollIntervalMs, 600_000);
+  const maxSnapshotAgeMs = number('maxSnapshotAgeMs', 2 * pollIntervalMs, 600_000);
   const maxPositionAgeMs = number('maxPositionAgeMs', 1, 600_000);
   const clearHoldMs = number('clearHoldMs', 1, 600_000);
   if (altitudeReference !== undefined && altitudeReference !== 'barometric' && altitudeReference !== 'geometric') {

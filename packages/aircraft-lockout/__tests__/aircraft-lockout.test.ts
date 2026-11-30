@@ -17,6 +17,9 @@ it('validates provider count, local endpoints, altitude reference and site bound
   expect(() => validateAircraftLockout({ ...config, altitudeReference: undefined })).toThrow('explicit');
   expect(() => validateAircraftLockout({ ...config, providers: [{ id: 'readsb', url: 'https://localhost@example.com/a' }] })).toThrow('loopback');
   expect(validateAircraftLockout({ ...config, providers: [...config.providers].reverse() }).providers).toEqual([...config.providers].reverse());
+  expect(() => validateAircraftLockout({ ...config, maxSnapshotAgeMs: config.pollIntervalMs })).toThrow('maxSnapshotAgeMs');
+  expect(() => validateAircraftLockout({ ...config, maxSnapshotAgeMs: 2 * config.pollIntervalMs - 1 })).toThrow('maxSnapshotAgeMs');
+  expect(validateAircraftLockout({ ...config, maxSnapshotAgeMs: 2 * config.pollIntervalMs }).maxSnapshotAgeMs).toBe(2 * config.pollIntervalMs);
 });
 
 it('waits for new clear observations, honors an inside track with unknown altitude, and fails on stale or unhealthy data', () => {
