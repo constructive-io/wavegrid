@@ -94,6 +94,7 @@ export class Receiver {
   private _status: ReceiverStatus = 'reconnecting';
   private _fallbackActive = false;
   private _running = false;
+  private stopping?: Promise<void>;
   private _animState: AnimationState = createDefaultAnimationState();
   private stationOverlay: StationCell[] = [];
   private stationBrightness = this._animState.brightness;
@@ -186,7 +187,7 @@ export class Receiver {
 
   /** Start the receiver — connects input and begins the tick loop. */
   start() {
-    if (this._running) return;
+    if (this._running || this.stopping) return;
     this._running = true;
     if (!this.acceptsAircraftOutput()) this.sendAircraftBlackout();
     this.bindInput();
@@ -195,7 +196,14 @@ export class Receiver {
   }
 
   /** Stop the receiver — disconnects and stops the tick loop. */
-  stop() {
+  stop(): Promise<void> {
+    if (this.stopping) return this.stopping;
+    if (!this._running) return Promise.resolve();
+    this.stopping = this.finishStop().finally(() => { this.stopping = undefined; });
+    return this.stopping;
+  }
+
+  private async finishStop(): Promise<void> {
     this._running = false;
     if (this.tickTimer) {
       clearInterval(this.tickTimer);
@@ -204,13 +212,18 @@ export class Receiver {
     this.permitUntil = 0;
     this.permitSequence = 0;
     this.permitConnected = false;
-    if (this.config.aircraftPolicy) {
-      this.nextForcedBlackout = 0;
-      this.sendAircraftBlackout();
+    const { aircraftPolicy, input, output } = this.config;
+    try {
+      input.disconnect();
+      if (aircraftPolicy) {
+        this.nextForcedBlackout = 0;
+        this.sendAircraftBlackout();
+        if (output.flush && !await output.flush()) console.warn('  ⚠ Receiver blackout flush did not complete');
+      }
+    } finally {
+      output.close();
+      console.log('  \u25C8 Receiver stopped');
     }
-    this.config.input.disconnect();
-    this.config.output.close();
-    console.log('  \u25C8 Receiver stopped');
   }
 
   private bindInput() {

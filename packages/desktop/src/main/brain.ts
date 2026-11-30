@@ -231,10 +231,15 @@ export async function startLocalReceiver(): Promise<BrainStatus> {
 }
 
 /** Stop this machine's receiver, leaving the brain (server + laser UI) up. */
-export function stopLocalReceiver(): BrainStatus {
+export async function stopLocalReceiver(): Promise<BrainStatus> {
   if (current?.receiver) {
-    current.receiver.stop();
-    current.receiver = null;
+    const running = current;
+    const receiver = current.receiver;
+    try {
+      await receiver.stop();
+    } finally {
+      if (current === running && running.receiver === receiver) running.receiver = null;
+    }
   }
   return broadcast();
 }
@@ -251,18 +256,19 @@ export function sendToBrain(project: string, cmd: Record<string, unknown>): bool
 }
 
 export async function stopBrain(): Promise<BrainStatus> {
-  if (current) {
+  const running = current;
+  if (running) {
     try {
-      current.receiver?.stop();
+      await running.receiver?.stop();
     } catch (err) {
       console.error('[brain] receiver stop failed:', err);
     }
     try {
-      current.server?.stop();
+      running.server?.stop();
     } catch (err) {
       console.error('[brain] server stop failed:', err);
     }
-    current = null;
+    if (current === running) current = null;
   }
   return broadcast();
 }

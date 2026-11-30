@@ -1,7 +1,29 @@
-import { CallbackOutput, ConsoleOutput, WebSocketInput } from '../src/adapters';
+import { CallbackOutput, ConsoleOutput, MultiOutput, WebSocketInput } from '../src/adapters';
 import { Receiver } from '../src/receiver';
 
 describe('Receiver', () => {
+  it('waits for the final blackout to flush before closing each output', async () => {
+    const input = new WebSocketInput({ url: 'ws://example.com:9999' });
+    jest.spyOn(input, 'connect').mockImplementation(() => {});
+    let flushed!: (value: boolean) => void;
+    const pending = new Promise<boolean>(resolve => { flushed = resolve; });
+    const osc = { send: jest.fn(), blackout: jest.fn(), flush: jest.fn(() => pending), close: jest.fn() };
+    const other = { send: jest.fn(), close: jest.fn() };
+    const receiver = new Receiver({ input, output: new MultiOutput([osc, other]), aircraftPolicy: 'configured' });
+    receiver.start();
+    osc.blackout.mockClear();
+    const stopping = receiver.stop();
+    expect(receiver.stop()).toBe(stopping);
+    expect(osc.blackout).toHaveBeenCalledTimes(1);
+    expect(osc.flush).toHaveBeenCalledTimes(1);
+    expect(osc.close).not.toHaveBeenCalled();
+    expect(other.close).not.toHaveBeenCalled();
+    flushed(true);
+    await stopping;
+    expect(osc.close).toHaveBeenCalledTimes(1);
+    expect(other.close).toHaveBeenCalledTimes(1);
+  });
+
   it.each([undefined, { start: 3, end: 4 }])('forces mapped black without a current aircraft permit (shard %j)', shard => {
     jest.useFakeTimers();
     const input = new WebSocketInput({ url: 'ws://example.com:9999' });

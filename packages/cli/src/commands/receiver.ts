@@ -52,7 +52,7 @@ export interface ReceiverOptions {
 
 export interface ReceiverResult {
   server: string;
-  stop: () => void;
+  stop: () => Promise<void>;
 }
 
 async function selectProject(opts: ReceiverOptions): Promise<string> {
@@ -87,7 +87,7 @@ export async function runReceiver(opts: ReceiverOptions = {}): Promise<ReceiverR
   if (!applyShardFlag(flags.shard)) {
     console.log(c.red(`Invalid --shard: expected "start-end" (e.g. 0-24), got "${String(flags.shard)}"`));
     process.exitCode = 1;
-    return { server: '', stop: () => {} };
+    return { server: '', stop: async () => {} };
   }
 
   // An explicit flag or configured remote takes precedence over discovery:
@@ -105,7 +105,7 @@ export async function runReceiver(opts: ReceiverOptions = {}): Promise<ReceiverR
 
   if (opts.dryRun) {
     printPlan(resolved, resolvedServer);
-    return { server: resolvedServer ?? process.env.SIMULATOR_URL ?? '', stop: () => {} };
+    return { server: resolvedServer ?? process.env.SIMULATOR_URL ?? '', stop: async () => {} };
   }
 
   const store = getStore();
@@ -138,16 +138,14 @@ export async function runReceiver(opts: ReceiverOptions = {}): Promise<ReceiverR
   const { startReceiver } = await import('@wavegrid/receiver');
   const receiverHandle = startReceiver(resolved);
 
-  let stopped = false;
-  const stop = () => {
-    if (stopped) return;
-    stopped = true;
-    receiverHandle.stop();
-  };
+  const stop = receiverHandle.stop;
 
-  const onSignal = () => {
+  const onSignal = async () => {
     console.log('\n  Shutting down...');
-    stop();
+    try { await stop(); } catch (error) {
+      console.error('Receiver shutdown failed:', error);
+      process.exit(1);
+    }
     process.exit(0);
   };
   process.on('SIGINT', onSignal);
@@ -196,16 +194,14 @@ async function promoteToBrain(ctx: {
   await awaitBind(serverHandle);
   const receiverHandle = startReceiver(resolved);
 
-  let stopped = false;
-  const stop = () => {
-    if (stopped) return;
-    stopped = true;
-    receiverHandle.stop();
-    serverHandle.stop();
-  };
-  const onSignal = () => {
+  let stopping: Promise<void> | undefined;
+  const stop = () => stopping ??= receiverHandle.stop().finally(() => serverHandle.stop());
+  const onSignal = async () => {
     console.log('\n  Shutting down...');
-    stop();
+    try { await stop(); } catch (error) {
+      console.error('Shutdown failed:', error);
+      process.exit(1);
+    }
     process.exit(0);
   };
   process.on('SIGINT', onSignal);

@@ -37,6 +37,7 @@ export interface OutputAdapter {
   sendProjector?(controls: Record<number, ProjectorControl>): void;
   /** Show-level BEYOND cue command. Optional. */
   sendCue?(command: ProjectorCueCommand): void;
+  flush?(timeoutMs?: number): Promise<boolean>;
   /** Clean up resources (close sockets, etc). */
   close(): void;
 }
@@ -161,6 +162,11 @@ export class MultiOutput implements OutputAdapter {
     for (const out of this.outputs) {
       out.send(grid, calibration);
     }
+  }
+
+  async flush(timeoutMs?: number): Promise<boolean> {
+    const settled = await Promise.allSettled(this.outputs.map(async out => out.flush?.(timeoutMs) ?? true));
+    return settled.every(result => result.status === 'fulfilled' && result.value);
   }
 
   close(): void {
