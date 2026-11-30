@@ -180,7 +180,10 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
   const dirty = JSON.stringify(draft) !== JSON.stringify(config) || aircraftJson !== savedAircraftJson;
 
   const save = async () => {
-    await onSave({ ...draft, aircraftLockout: aircraftConfig });
+    const next = { ...draft };
+    if (aircraftJson === savedAircraftJson) delete next.aircraftLockout;
+    else next.aircraftLockout = aircraftConfig;
+    await onSave(next);
     setSaved(true);
   };
 
