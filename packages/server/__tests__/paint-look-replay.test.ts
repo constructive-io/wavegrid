@@ -105,6 +105,7 @@ describe('Paint look replay after a brain restart', () => {
     expect(restoredReceiver.packets[replay]).toMatchObject({ code, params });
     expect(restoredReceiver.packets.slice(0, replay).find(packet => packet.action === 'setBrightness'))
       .toEqual({ type: 'command', action: 'setBrightness', value: 0 });
+    expect(await until(restoredUi.packets, packet => packet.type === 'settings')).toMatchObject({ masterBrightness: 0 });
     expect(await until(restoredUi.packets, patternState)).toMatchObject({ active: true, code, params });
   });
 

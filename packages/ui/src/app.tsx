@@ -355,6 +355,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
     const attackFromValue = Math.round(Math.max(0, Math.min(100, (settings.attack - 0.05) / 0.95 * 100)));
     setAttack(attackFromValue);
     setAnimSpeed(settings.speed);
+    setMasterBright(Math.round(settings.masterBrightness));
   }, [settings]);
 
   useEffect(() => {
@@ -367,7 +368,6 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
     const attackValue = 0.05 + (attack / 100) * 0.95;
     send({ type: 'smoothness', value: alpha });
     send({ type: 'attack', value: attackValue });
-    send({ type: 'master_brightness', value: masterBright / 100 });
   }, [send]);
 
   const hasOrientation = orientation.rotation !== 0 || orientation.flipH || orientation.flipV;

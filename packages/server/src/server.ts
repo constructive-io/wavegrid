@@ -810,7 +810,8 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
     alpha: currentAlpha,
     attack: currentAttack,
     speed: animSpeed,
-    animation: currentAnimation
+    animation: currentAnimation,
+    masterBrightness
   }));
   if (currentAnimation) {
     sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAnimation', name: currentAnimation, speed: animSpeed }));

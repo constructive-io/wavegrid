@@ -48,7 +48,7 @@ describe('socket state snapshots', () => {
           { type: 'orientation', rotation: 180, flipH: false, flipV: true },
           211
         ),
-        { type: 'settings', alpha: 0.06, attack: 1, speed: 1, animation: null },
+        { type: 'settings', alpha: 0.06, attack: 1, speed: 1, animation: null, masterBrightness: 0 },
         212
       ),
       { type: 'playlist_state', active: false, currentStep: 0, playlist: null },
@@ -56,8 +56,13 @@ describe('socket state snapshots', () => {
     );
     expect(synced.grid).toEqual([{ h: 1, s: 2, b: 3 }]);
     expect(synced.orientation).toEqual({ rotation: 180, flipH: false, flipV: true });
-    expect(synced.settings).toEqual({ alpha: 0.06, attack: 1, speed: 1, animation: null });
+    expect(synced.settings).toEqual({ alpha: 0.06, attack: 1, speed: 1, animation: null, masterBrightness: 0 });
     expect(synced.playlistState).toEqual({ active: false, currentStep: 0, playlist: null });
+  });
+
+  it.each([undefined, 'invalid', Infinity])('defaults missing or invalid master brightness (%s) to full', masterBrightness => {
+    const synced = applySocketMessage(createSocketSnapshot(0), { type: 'settings', masterBrightness }, 1);
+    expect(synced.settings).toMatchObject({ masterBrightness: 100 });
   });
 
   it('signals sync messages and detects a silent feed', () => {
