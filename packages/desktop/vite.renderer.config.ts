@@ -12,5 +12,10 @@ export default defineConfig(async () => ({
     // transitive-dep resolution under pnpm's symlinked node_modules.
     preserveSymlinks: false
   },
+  build: {
+    commonjsOptions: {
+      include: [/node_modules/, /[/\\]aircraft-lockout[/\\]dist[/\\]config\.js$/]
+    }
+  },
   plugins: [react(), (await import('@tailwindcss/vite')).default()]
 }));

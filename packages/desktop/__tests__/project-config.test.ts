@@ -1,4 +1,14 @@
 import { applyEditable, buildLayoutSpec, toEditable } from '@/main/project-config';
+import { parseAircraftPolicy } from '@/renderer/lib/aircraft-policy';
+
+describe('desktop aircraft policy validation', () => {
+  it('distinguishes bad JSON from invalid policy and explains how to disable it', () => {
+    expect(parseAircraftPolicy('{', true)).toEqual({ error: 'Enter valid aircraft policy JSON.' });
+    expect(parseAircraftPolicy('{"enabled":true}', false).error).toMatch(/latitude and longitude/);
+    expect(parseAircraftPolicy('', true).error).toMatch(/enabled to false/);
+    expect(parseAircraftPolicy('', false)).toEqual({});
+  });
+});
 
 describe('buildLayoutSpec', () => {
   it('builds the round shapes the wizard offers', () => {

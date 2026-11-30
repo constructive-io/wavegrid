@@ -283,19 +283,15 @@ export function App() {
   // A live brain resolved its config at startup, so a layout/port change only
   // reaches the artist UI (and the light map derived from it) on a restart.
   const onSaveConfig = React.useCallback(
-    async (next: Parameters<typeof saveConfig>[0]) => {
-      setBusy(true);
-      try {
+    (next: Parameters<typeof saveConfig>[0]) =>
+      withBusy(async () => {
         await saveConfig(next);
         if (editingProject && status.running && status.project === editingProject) {
           await window.wavegrid.brain.start(editingProject).catch(() => undefined);
         }
         await refreshLightMap();
-      } finally {
-        setBusy(false);
-      }
-    },
-    [saveConfig, refreshLightMap, editingProject, status.running, status.project]
+      }),
+    [withBusy, saveConfig, refreshLightMap, editingProject, status.running, status.project]
   );
   const [joinUrl, setJoinUrl] = React.useState('');
   React.useEffect(() => setJoinUrl(config?.receiverServer ?? ''), [config?.receiverServer]);

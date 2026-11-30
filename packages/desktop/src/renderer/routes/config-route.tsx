@@ -13,6 +13,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { parseAircraftPolicy } from '@/renderer/lib/aircraft-policy';
 import type { EditableConfig, LayoutChoice } from '@/types/ipc';
 
 type Shape = 'preset' | 'grid' | 'ring' | 'annulus' | 'rings' | 'filledRing' | 'fixtures';
@@ -152,17 +153,11 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
             Number(draft.layout.innerRadius) >= 0 &&
             Number(draft.layout.innerRadius) < 1
               : Number(draft.layout.count) >= 1;
-  let aircraftConfig: EditableConfig['aircraftLockout'];
-  let aircraftValid = true;
-  if (aircraftJson.trim()) {
-    try {
-      aircraftConfig = JSON.parse(aircraftJson);
-      aircraftValid = aircraftConfig !== null && typeof aircraftConfig === 'object' && !Array.isArray(aircraftConfig);
-    } catch { aircraftValid = false; }
-  } else if (config?.aircraftLockout) aircraftValid = false;
+  const { policy: aircraftConfig, error: aircraftError } = parseAircraftPolicy(aircraftJson, !!config?.aircraftLockout);
   const savedAircraftJson = config?.aircraftLockout ? JSON.stringify(config.aircraftLockout, null, 2) : '';
+  const aircraftDirty = aircraftJson !== savedAircraftJson;
   const valid =
-    aircraftValid &&
+    (!aircraftDirty || !aircraftError) &&
     layoutValid &&
     Number.isInteger(numeric(String(draft.serverPort))) &&
     draft.serverPort > 0 &&
@@ -177,14 +172,16 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
     Number.isInteger(draft.simpleModeMax) &&
     draft.simpleModeMax > 0;
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(config) || aircraftJson !== savedAircraftJson;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(config) || aircraftDirty;
 
   const save = async () => {
     const next = { ...draft };
-    if (aircraftJson === savedAircraftJson) delete next.aircraftLockout;
+    if (!aircraftDirty) delete next.aircraftLockout;
     else next.aircraftLockout = aircraftConfig;
-    await onSave(next);
-    setSaved(true);
+    try {
+      await onSave(next);
+      setSaved(true);
+    } catch { /* App displays the save error. */ }
   };
 
   return (
@@ -238,8 +235,10 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
             rows={12}
             value={aircraftJson}
             onChange={event => setAircraftJson(event.target.value)}
+            aria-invalid={!!aircraftError}
+            aria-describedby={aircraftError ? 'cfg-aircraft-error' : undefined}
           />
-          {!aircraftValid && <p className='text-sm'>Enter a policy JSON object, or set enabled to false to disable an existing policy.</p>}
+          {aircraftError && <p id='cfg-aircraft-error' role='alert' className='text-destructive text-sm'>{aircraftError}</p>}
         </TabsContent>
 
         <TabsContent value='layout' className='flex flex-col gap-4 pt-4'>
