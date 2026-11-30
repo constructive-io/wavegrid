@@ -107,9 +107,12 @@ it('publishes connection-scoped permits and inhibits calibration preview and man
     expect(receiver.permit()?.ttlMs).toBeLessThanOrEqual(policy.maxSnapshotAgeMs);
     clearInterval(requestTimer);
     await drain(receiver);
-    for (let i = 0; i < 4; i++) otherReceiver.ws.send(request(randomBytes(32).toString('hex')));
+    const coalesced = Array.from({ length: 6 }, () => randomBytes(32).toString('hex'));
+    for (const challenge of coalesced) otherReceiver.ws.send(request(challenge));
     await drain(otherReceiver);
-    expect(otherReceiver.frames.filter(packet => packet.action === 'aircraftPermit')).toHaveLength(1);
+    const burstPermits = otherReceiver.frames.filter(packet => packet.action === 'aircraftPermit');
+    expect(burstPermits.map(packet => packet.challenge)).toEqual(coalesced.slice(0, 4));
+    expect(burstPermits.every(packet => verify(packet as Parameters<typeof verify>[0]))).toBe(true);
 
     const previousRevokes = countRevokes(receiver);
     const otherPreviousRevokes = countRevokes(otherReceiver);

@@ -1,14 +1,16 @@
 import { createHash } from 'node:crypto';
 
 import type { BrainConnection, BrainExtensionRegistration } from '@wavegrid/extensions';
-import { AIRCRAFT_PERMIT_MS, AIRCRAFT_PERMIT_REVOKE, isAircraftPermitRequest, type PermitSigner } from '@wavegrid/lockout-permits';
+import { AIRCRAFT_PERMIT_MS, AIRCRAFT_PERMIT_POLL_MS, AIRCRAFT_PERMIT_REVOKE, isAircraftPermitRequest, type PermitSigner } from '@wavegrid/lockout-permits';
 
 import { type AircraftLockoutConfig, aircraftLockoutRequired, isRecord, validateAircraftLockout } from './config';
 import { AircraftLockout, type LockoutStatus } from './decision';
 import { type AircraftSecrets, createProvider, ProviderRateLimit } from './providers';
 
 const HEARTBEAT_MS = 250;
-const MIN_PERMIT_REQUEST_INTERVAL_MS = 100;
+const PERMIT_REQUEST_REFILL_MS = AIRCRAFT_PERMIT_POLL_MS / 2;
+const PERMIT_REQUEST_BURST_WINDOW_MS = AIRCRAFT_PERMIT_POLL_MS * 2;
+const PERMIT_REQUEST_CAPACITY = Math.ceil(PERMIT_REQUEST_BURST_WINDOW_MS / PERMIT_REQUEST_REFILL_MS);
 
 export function aircraftPolicyId(value: unknown): string {
   try {
@@ -47,7 +49,7 @@ export function aircraftExtension<Store>(
         let stopped = false;
         const timers = new Set<ReturnType<typeof setTimeout>>();
         const requests = new Set<AbortController>();
-        const nextPermitRequest = new WeakMap<BrainConnection, number>();
+        const permitBudgets = new WeakMap<BrainConnection, { tokens: number; updatedAt: number }>();
         const publish = (current = status()) => {
           if (stopped) return;
           if (current.inhibited && !wasInhibited) ctx.publish('receiver', AIRCRAFT_PERMIT_REVOKE);
@@ -120,8 +122,12 @@ export function aircraftExtension<Store>(
           onReceiverMessage(message, connection) {
             if (stopped || !enabled || !isAircraftPermitRequest(message, policy)) return;
             const now = performance.now();
-            if (now < (nextPermitRequest.get(connection) ?? 0)) return;
-            nextPermitRequest.set(connection, now + MIN_PERMIT_REQUEST_INTERVAL_MS);
+            const budget = permitBudgets.get(connection);
+            const tokens = budget
+              ? Math.min(PERMIT_REQUEST_CAPACITY, budget.tokens + (now - budget.updatedAt) / PERMIT_REQUEST_REFILL_MS)
+              : PERMIT_REQUEST_CAPACITY;
+            if (tokens < 1) return;
+            permitBudgets.set(connection, { tokens: tokens - 1, updatedAt: now });
             const current = status();
             publish(current);
             const remaining = config && !current.inhibited && current.lastSnapshotAtMs !== undefined
