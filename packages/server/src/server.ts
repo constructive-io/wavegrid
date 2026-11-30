@@ -844,6 +844,9 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
         return;
       }
       if (extensions.scopedMessage(ws, msg)) return;
+      for (const response of extensions.receiverResponses(ws, msg)) {
+        sendToClient(ws, JSON.stringify(response));
+      }
 
       if (msg.type === 'hello' && msg.role === 'receiver' && info) {
         const hello = msg as HelloMessage;

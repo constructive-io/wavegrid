@@ -64,6 +64,9 @@ importers:
       '@wavegrid/extensions':
         specifier: workspace:*
         version: link:../extensions/dist
+      '@wavegrid/lockout-permits':
+        specifier: workspace:*
+        version: link:../lockout-permits/dist
     devDependencies:
       makage:
         specifier: ^0.3.0
@@ -333,6 +336,13 @@ importers:
         version: 0.3.1
     publishDirectory: dist
 
+  packages/lockout-permits:
+    devDependencies:
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
   packages/osc:
     dependencies:
       node-osc:
@@ -368,6 +378,9 @@ importers:
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist
+      '@wavegrid/lockout-permits':
+        specifier: workspace:*
+        version: link:../lockout-permits/dist
       '@wavegrid/osc':
         specifier: workspace:*
         version: link:../osc/dist
@@ -423,6 +436,9 @@ importers:
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist
+      '@wavegrid/lockout-permits':
+        specifier: workspace:*
+        version: link:../lockout-permits/dist
       '@wavegrid/pool':
         specifier: workspace:*
         version: link:../pool/dist
