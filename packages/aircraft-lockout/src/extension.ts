@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import type { BrainExtensionRegistration } from '@wavegrid/extensions';
+import type { BrainConnection, BrainExtensionRegistration } from '@wavegrid/extensions';
 import { AIRCRAFT_PERMIT_MS, AIRCRAFT_PERMIT_REVOKE, isAircraftPermitRequest, type PermitSigner } from '@wavegrid/lockout-permits';
 
 import { type AircraftLockoutConfig, aircraftLockoutRequired, isRecord, validateAircraftLockout } from './config';
@@ -8,6 +8,7 @@ import { AircraftLockout, type LockoutStatus } from './decision';
 import { type AircraftSecrets, createProvider, ProviderRateLimit } from './providers';
 
 const HEARTBEAT_MS = 250;
+const MIN_PERMIT_REQUEST_INTERVAL_MS = 100;
 
 export function aircraftPolicyId(value: unknown): string {
   try {
@@ -46,6 +47,7 @@ export function aircraftExtension<Store>(
         let stopped = false;
         const timers = new Set<ReturnType<typeof setTimeout>>();
         const requests = new Set<AbortController>();
+        const nextPermitRequest = new WeakMap<BrainConnection, number>();
         const publish = (current = status()) => {
           if (stopped) return;
           if (current.inhibited && !wasInhibited) ctx.publish('receiver', AIRCRAFT_PERMIT_REVOKE);
@@ -115,14 +117,18 @@ export function aircraftExtension<Store>(
           onConnect: ({ principal }) => principal
             ? [{ type: 'aircraft_lockout', ...status() }]
             : [],
-          onReceiverMessage(message) {
-            if (stopped || !enabled || !signPermit || !isAircraftPermitRequest(message, policy)) return;
+          onReceiverMessage(message, connection) {
+            if (stopped || !enabled || !isAircraftPermitRequest(message, policy)) return;
+            const now = performance.now();
+            if (now < (nextPermitRequest.get(connection) ?? 0)) return;
+            nextPermitRequest.set(connection, now + MIN_PERMIT_REQUEST_INTERVAL_MS);
             const current = status();
             publish(current);
             const remaining = config && !current.inhibited && current.lastSnapshotAtMs !== undefined
               ? current.lastSnapshotAtMs + config.maxSnapshotAgeMs - clock() : 0;
             const ttlMs = Math.max(0, Math.min(AIRCRAFT_PERMIT_MS, remaining));
-            return { ...signPermit({ policy, challenge: message.challenge, allowed: ttlMs > 0, ttlMs }) };
+            if (ttlMs <= 0 || !signPermit) return AIRCRAFT_PERMIT_REVOKE;
+            return { ...signPermit({ policy, challenge: message.challenge, allowed: true, ttlMs }) };
           },
           projectState: state => ({ ...state, aircraftLockout: status() }),
           onOperatorMessage(message) {
