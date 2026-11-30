@@ -22,7 +22,7 @@ export interface AircraftPermit {
   action: 'aircraftPermit';
   policy: string;
   seq: number;
-  expiresAt: number;
+  ttlMs: number;
   allowed: boolean;
 }
 
@@ -58,7 +58,7 @@ export function aircraftExtension<Store>(
           const allowed = canPermit();
           return {
             type: 'command', action: 'aircraftPermit', policy, seq: ++seq, allowed,
-            expiresAt: allowed ? Math.min(now + AIRCRAFT_PERMIT_MS, current.lastSnapshotAtMs! + config!.maxSnapshotAgeMs) : now
+            ttlMs: allowed ? Math.min(AIRCRAFT_PERMIT_MS, current.lastSnapshotAtMs! + config!.maxSnapshotAgeMs - now) : 0
           };
         };
         let heartbeat: ReturnType<typeof setInterval> | undefined;

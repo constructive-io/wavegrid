@@ -71,7 +71,8 @@ it('publishes connection-scoped permits and inhibits calibration preview and man
     updateTimer = setInterval(() => update(), 75);
     await until(() => receiver.permit()?.allowed === true);
     expect(receiver.permit()?.seq).toBeGreaterThan(initial?.seq);
-    expect(receiver.permit()?.expiresAt).toBeGreaterThan(Date.now());
+    expect(receiver.permit()?.ttlMs).toBeGreaterThan(0);
+    expect(receiver.permit()?.ttlMs).toBeLessThanOrEqual(policy.maxSnapshotAgeMs);
     operator.ws.send(JSON.stringify({ type: 'aircraft_manual_blackout', inhibited: true }));
     await until(() => receiver.permit()?.allowed === false && operator.frames.some(packet => packet.reason === 'manual'));
     const denySeq = receiver.permit()?.seq;

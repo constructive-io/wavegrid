@@ -10,7 +10,7 @@ describe('Receiver', () => {
     const receiver = new Receiver({ input, output, shard, aircraftPolicy: 'configured', tickMs: 10, fallbackDelay: 30 });
     const command = (action: string, data = {}) => input.emit('command', { type: 'command', action, ...data });
     const permit = (seq: number, extra = {}) => command('aircraftPermit', {
-      policy: 'configured', seq, allowed: true, expiresAt: Date.now() + 300, ...extra
+      policy: 'configured', seq, allowed: true, ttlMs: 300, ...extra
     });
     receiver.start();
     try {
@@ -26,7 +26,11 @@ describe('Receiver', () => {
       command('calibrationPreview', { grid: Array.from({ length: 49 }, () => ({ h: 0, s: 0, b: 100 })) });
       jest.advanceTimersByTime(20);
       expect(output.send).not.toHaveBeenCalled();
-      permit(2);
+      permit(2, { ttlMs: 1501 });
+      jest.advanceTimersByTime(10);
+      expect(output.send).not.toHaveBeenCalled();
+      permit(3);
+      jest.setSystemTime(Date.now() + 60_000);
       command('keepalive');
       jest.advanceTimersByTime(20);
       expect(output.send.mock.calls.at(-1)?.[0]).toEqual(black.map(cell => ({ ...cell, b: 100 })));
@@ -35,7 +39,7 @@ describe('Receiver', () => {
       command('projector_cue', { command: { cueDown: { page: 0, cue: 0 } } });
       expect(output.sendCue).toHaveBeenCalledTimes(2);
       jest.advanceTimersByTime(200);
-      permit(2); // An old sequence cannot prolong the active lease.
+      permit(3); // An old sequence cannot prolong the active lease.
       jest.advanceTimersByTime(50);
       command('keepalive');
       jest.advanceTimersByTime(40);
@@ -45,9 +49,9 @@ describe('Receiver', () => {
       jest.advanceTimersByTime(250);
       expect(output.blackout.mock.calls.length).toBeGreaterThan(2);
       expect(output.send).not.toHaveBeenCalled();
-      permit(3);
-      input.emit('disconnected');
       permit(4);
+      input.emit('disconnected');
+      permit(5);
       jest.advanceTimersByTime(20);
       expect(output.send).not.toHaveBeenCalled();
       input.emit('connected');

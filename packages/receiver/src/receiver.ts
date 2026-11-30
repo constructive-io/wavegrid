@@ -160,9 +160,9 @@ export class Receiver {
     if (!this.config.aircraftPolicy || cmd.policy !== this.config.aircraftPolicy ||
       !Number.isSafeInteger(cmd.seq) || cmd.seq <= this.permitSequence) return;
     this.permitSequence = cmd.seq;
-    const remaining = cmd.expiresAt - Date.now();
-    this.permitUntil = cmd.allowed === true && Number.isFinite(cmd.expiresAt) && remaining > 0 && remaining <= AIRCRAFT_PERMIT_MS
-      ? performance.now() + remaining : 0;
+    const { ttlMs } = cmd;
+    this.permitUntil = cmd.allowed === true && Number.isFinite(ttlMs) && ttlMs > 0 && ttlMs <= AIRCRAFT_PERMIT_MS
+      ? performance.now() + ttlMs : 0;
     if (this.acceptsAircraftOutput()) this.aircraftInhibited = false;
     else this.sendAircraftBlackout();
   }
