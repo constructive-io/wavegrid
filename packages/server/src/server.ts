@@ -831,6 +831,7 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   sendToClient(ws, looksPayload());
 
   function receiveMessage(raw: RawData) {
+    if (stopped) return;
     try {
       const msg = JSON.parse(raw.toString());
       if (!msg || typeof msg !== 'object') return;

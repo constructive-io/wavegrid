@@ -1,5 +1,5 @@
 import { loadWavegridConfig } from '@wavegrid/layout';
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { WebSocket } from 'ws';
@@ -121,6 +121,24 @@ describe('Paint look replay after a brain restart', () => {
     const restored = receiver(await start());
     expect(await until(restored.packets, looksState)).toMatchObject({ looks: [{ name: 'Blue window' }] });
     expect(restored.packets.some(evalPattern)).toBe(false);
+  });
+
+  it('does not let an old operator socket overwrite the shutdown snapshot', async () => {
+    const ui = operator(await start());
+    await until(ui.packets, looksState);
+    ui.send({ type: 'evalPattern', code, params });
+    await until(ui.packets, packet => patternState(packet) && packet.active === true);
+    handle!.stop();
+
+    const file = join(root, 'server-0.json');
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ pattern: { code, params } });
+    ui.send({ type: 'clear' });
+    // Wait past the save debounce while the client keeps its old socket open.
+    await new Promise(resolve => setTimeout(resolve, 1250));
+
+    const restored = receiver(await start());
+    await until(restored.packets, looksState);
+    expect(restored.packets.find(evalPattern)).toMatchObject({ code, params });
   });
 
   it('starts without relaying a persisted pattern that cannot be loaded', async () => {
