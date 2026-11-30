@@ -1,3 +1,4 @@
+import type { AircraftLockoutConfig } from '@wavegrid/aircraft-lockout';
 import { loadWavegridConfig } from '@wavegrid/layout';
 import { openStore } from '@wavegrid/settings';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
@@ -101,6 +102,41 @@ describe('createHttpApp', () => {
     expect((await patch({ enabled: false, secrets: { adsbLolApiKey: null, openSkyClientId: null } })).status).toBe(200);
     expect(store.getIntegrationSecret('demo', 'adsbLolApiKey')).toBeUndefined();
     expect(store.getProjectConfig('demo')?.aircraftLockout?.enabled).toBe(false);
+  });
+
+  it('preserves unrelated config edits made while an aircraft policy PATCH is uploading', async () => {
+    const admin = await login('admin', 'secretpw');
+    const config: AircraftLockoutConfig = {
+      enabled: false, site: { lat: 0, lon: 0 }, radiusNm: 2, pollIntervalMs: 1000,
+      maxSnapshotAgeMs: 3000, maxPositionAgeMs: 3000, clearHoldMs: 3000, providers: []
+    };
+    const store = openStore();
+    const previous = store.getProjectConfig('demo')!;
+    const body = JSON.stringify({ config });
+    try {
+      const status = await new Promise<number | undefined>((resolve, reject) => {
+        const request = http.request(`${base}/api/admin/aircraft-lockout`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${admin.token}`, Expect: '100-continue',
+            'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body)
+          }
+        }, response => {
+          response.resume();
+          response.once('end', () => resolve(response.statusCode));
+        });
+        request.once('error', reject);
+        request.once('continue', () => {
+          store.saveProjectConfig('demo', { ...previous, simpleModeMax: 42 });
+          request.end(body);
+        });
+        request.flushHeaders();
+      });
+      expect(status).toBe(200);
+      expect(store.getProjectConfig('demo')).toMatchObject({ simpleModeMax: 42, aircraftLockout: config });
+    } finally {
+      store.saveProjectConfig('demo', previous);
+    }
   });
 
   it('serves index.html at / and for extensionless SPA routes', async () => {

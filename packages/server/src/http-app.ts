@@ -435,13 +435,13 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
       const caller = requireAdmin(req, url, res);
       if (!caller) return;
       const store = openStore();
-      const config = store.getProjectConfig(caller.project) ?? {};
       res.setHeader('Cache-Control', 'no-store');
       if (method === 'PATCH') {
         try {
           const body: unknown = JSON.parse(await readBody(req));
           if (!isRecord(body)) throw new Error('Expected a settings object');
           if (body.config !== undefined && body.enabled !== undefined) throw new Error('Specify config or enabled, not both');
+          const config = store.getProjectConfig(caller.project) ?? {};
           const next = body.config !== undefined ? validateAircraftLockout(body.config)
             : body.enabled !== undefined ? validateAircraftLockout({ ...config.aircraftLockout, enabled: body.enabled }) : undefined;
           if (body.secrets !== undefined) {
@@ -468,6 +468,7 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
           return;
         }
       }
+      const config = store.getProjectConfig(caller.project) ?? {};
       let policy;
       try {
         if (config.aircraftLockout !== undefined) policy = validateAircraftLockout(config.aircraftLockout);
