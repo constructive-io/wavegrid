@@ -285,6 +285,7 @@ const restored = loadPersistedState();
 if (restored) {
   currentAnimation = restored.currentAnimation && animations[restored.currentAnimation] ? restored.currentAnimation : null;
   animSpeed = restored.animSpeed ?? animSpeed;
+  patternEngine.speed = animSpeed;
   currentAlpha = restored.currentAlpha ?? currentAlpha;
   currentAttack = restored.currentAttack ?? currentAttack;
   masterBrightness = restored.masterBrightness ?? masterBrightness;

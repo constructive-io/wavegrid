@@ -141,6 +141,30 @@ describe('Paint look replay after a brain restart', () => {
     expect(restored.packets.find(evalPattern)).toMatchObject({ code, params });
   });
 
+  it('uses the saved speed for both the restored preview and receiver handoff', async () => {
+    const timedCode = '({ render(ctx) { ctx.set(0, 200, 90, ctx.t >= 40 ? 80 : 0); } })';
+    writeFileSync(join(root, 'server-0.json'), JSON.stringify({
+      animSpeed: 5, currentAlpha: 1, pattern: { code: timedCode, params }
+    }));
+    const realNow = Date.now;
+    let offset = 0;
+    const clock = jest.spyOn(Date, 'now').mockImplementation(() => realNow() + offset);
+    try {
+      const restored = receiver(await start());
+      await until(restored.packets, looksState);
+      const replay = restored.packets.findIndex(evalPattern);
+      expect(restored.packets[replay]).toMatchObject({ code: timedCode });
+      expect(restored.packets.slice(0, replay).find(packet => packet.action === 'setSpeed'))
+        .toEqual({ type: 'command', action: 'setSpeed', value: 5 });
+
+      offset = 10_000;
+      await until(restored.packets, packet => packet.type === 'state' &&
+        Array.isArray(packet.grid) && packet.grid[0]?.b === 80);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('starts without relaying a persisted pattern that cannot be loaded', async () => {
     writeFileSync(join(root, 'server-0.json'), JSON.stringify({ pattern: { code: 'broken(', params } }));
     const restored = receiver(await start());
