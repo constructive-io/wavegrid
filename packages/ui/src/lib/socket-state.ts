@@ -35,6 +35,7 @@ export interface Settings {
   attack: number;
   speed: number;
   animation: string | null;
+  masterBrightness: number;
 }
 
 /** The pattern the brain is running (its source + live `ctx.p`), or inactive. */
@@ -174,7 +175,9 @@ export function applySocketMessage(
         alpha: typeof message.alpha === 'number' ? message.alpha : 0.06,
         attack: typeof message.attack === 'number' ? message.attack : 1.0,
         speed: typeof message.speed === 'number' ? message.speed : 1.0,
-        animation: typeof message.animation === 'string' ? message.animation : null
+        animation: typeof message.animation === 'string' ? message.animation : null,
+        masterBrightness: typeof message.masterBrightness === 'number' && Number.isFinite(message.masterBrightness)
+          ? Math.max(0, Math.min(100, message.masterBrightness)) : 100
       },
       lastMessageAt: now
     };

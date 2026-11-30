@@ -107,11 +107,13 @@ interface PersistedState {
   animSpeed: number;
   currentAlpha: number;
   currentAttack: number;
+  masterBrightness?: number;
   orientation: Orientation;
   shiftVx: number;
   shiftVy: number;
   grid: Array<{ h: number; s: number; b: number }>;
   playlist: PlaylistDef | null;
+  pattern?: { code: string; params: Record<string, unknown> };
   poolSettings?: PoolSettings;
 }
 
@@ -126,29 +128,33 @@ function loadPersistedState(): PersistedState | null {
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
+function saveState() {
+  saveTimer = null;
+  const code = patternEngine.code;
+  const state: PersistedState = {
+    currentAnimation,
+    animSpeed,
+    currentAlpha,
+    currentAttack,
+    masterBrightness,
+    orientation,
+    shiftVx,
+    shiftVy,
+    grid: grid.map(c => ({ h: c.targetH, s: c.targetS, b: c.targetB })),
+    playlist: activePlaylist,
+    ...(!activePlaylist && code !== null ? { pattern: { code, params: patternEngine.currentParams } } : {}),
+    poolSettings: pool.settings
+  };
+  try {
+    fs.mkdirSync(STATE_DIR, { recursive: true });
+    fs.writeFileSync(STATE_FILE, JSON.stringify(state), 'utf8');
+  } catch (e) {
+    console.error('  ◈ State save error:', e instanceof Error ? e.message : String(e));
+  }
+}
+
 function scheduleSave() {
-  if (saveTimer) return;
-  saveTimer = setTimeout(() => {
-    saveTimer = null;
-    const state: PersistedState = {
-      currentAnimation,
-      animSpeed,
-      currentAlpha,
-      currentAttack,
-      orientation,
-      shiftVx,
-      shiftVy,
-      grid: grid.map(c => ({ h: c.targetH, s: c.targetS, b: c.targetB })),
-      playlist: activePlaylist,
-      poolSettings: pool.settings
-    };
-    try {
-      fs.mkdirSync(STATE_DIR, { recursive: true });
-      fs.writeFileSync(STATE_FILE, JSON.stringify(state), 'utf8');
-    } catch (e) {
-      console.error('  ◈ State save error:', e instanceof Error ? e.message : String(e));
-    }
-  }, 1000);
+  if (!saveTimer) saveTimer = setTimeout(saveState, 1000);
 }
 
 // ── Grid & state variables ────────────────────────────────────────
@@ -263,8 +269,14 @@ let stopped = false;
 let patternsReady = false;
 const pendingCommands: Record<string, unknown>[] = [];
 const patternReady = patternEngine.init().then(() => {
+  if (stopped) return;
+  const pattern = restored?.pattern;
+  if (!activePlaylist && !currentAnimation && typeof pattern?.code === 'string' &&
+      pattern.params && typeof pattern.params === 'object' && !Array.isArray(pattern.params)) {
+    patternEngine.load(pattern.code, pattern.params);
+  }
   patternsReady = true;
-  if (!stopped) for (const command of pendingCommands.splice(0)) handleMessage(command);
+  for (const command of pendingCommands.splice(0)) handleMessage(command);
 });
 const looks = new LookStore(LOOKS_FILE);
 
@@ -273,8 +285,10 @@ const restored = loadPersistedState();
 if (restored) {
   currentAnimation = restored.currentAnimation && animations[restored.currentAnimation] ? restored.currentAnimation : null;
   animSpeed = restored.animSpeed ?? animSpeed;
+  patternEngine.speed = animSpeed;
   currentAlpha = restored.currentAlpha ?? currentAlpha;
   currentAttack = restored.currentAttack ?? currentAttack;
+  masterBrightness = restored.masterBrightness ?? masterBrightness;
   if (restored.orientation) orientation = { ...defaultOrientation(), ...restored.orientation };
   shiftVx = restored.shiftVx ?? 0;
   shiftVy = restored.shiftVy ?? 0;
@@ -796,7 +810,8 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
     alpha: currentAlpha,
     attack: currentAttack,
     speed: animSpeed,
-    animation: currentAnimation
+    animation: currentAnimation,
+    masterBrightness
   }));
   if (currentAnimation) {
     sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAnimation', name: currentAnimation, speed: animSpeed }));
@@ -818,6 +833,7 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   sendToClient(ws, looksPayload());
 
   function receiveMessage(raw: RawData) {
+    if (stopped) return;
     try {
       const msg = JSON.parse(raw.toString());
       if (!msg || typeof msg !== 'object') return;
@@ -1160,10 +1176,12 @@ function handleMessage(msg: any, ws?: WebSocket) {
         code: msg.code,
         params
       });
+      scheduleSave();
     }
     break;
   case 'setPatternParam':
     if (typeof msg.name === 'string') {
+      if (patternEngine.active && !activePlaylist) scheduleSave();
       patternEngine.setParam(msg.name, msg.value);
       broadcastCommand({
         action: 'setPatternParam',
@@ -1175,6 +1193,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
   case 'stopPattern':
     patternEngine.stop();
     broadcastCommand({ action: 'stopPattern' });
+    scheduleSave();
     break;
   case 'saveLook':
     if (looks.save(msg.name, msg.params)) broadcastLooks();
@@ -1346,10 +1365,13 @@ const stop = () => {
   stopped = true;
   extensions.stop();
   pendingCommands.length = 0;
+  if (saveTimer) {
+    clearTimeout(saveTimer);
+    saveState();
+  }
   patternEngine.stop();
   clearInterval(tickTimer);
   clearInterval(heartbeatTimer);
-  if (saveTimer) clearTimeout(saveTimer);
   if (advertiseHandle) advertiseHandle.stop();
   wss.close();
   server.close();
