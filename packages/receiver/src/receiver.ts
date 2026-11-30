@@ -12,9 +12,9 @@
  * to any protocol or hardware without modifying the receiver core.
  */
 
-import { AIRCRAFT_PERMIT_MS, type AircraftPermit } from '@wavegrid/aircraft-lockout';
 import { setTarget } from '@wavegrid/animations';
 import { type Layout, presets } from '@wavegrid/layout';
+import { AIRCRAFT_PERMIT_POLL_MS, AIRCRAFT_PERMIT_REVOKE, AircraftPermitLease, type PermitVerifier } from '@wavegrid/lockout-permits';
 import type { ProjectorControl } from '@wavegrid/osc';
 import { createSandboxEngine, SandboxEngine } from '@wavegrid/sandbox';
 import { compositeStationPaint, type StationCell } from '@wavegrid/stations';
@@ -62,6 +62,7 @@ export interface ReceiverConfig {
   /** Resolved layout — the single source of geometry (fixtures, cols/rows, count). */
   layout: Layout;
   aircraftPolicy?: string;
+  verifyAircraftPermit?: PermitVerifier;
 }
 
 export const DEFAULT_RECEIVER_CONFIG: ReceiverConfig = {
@@ -99,9 +100,10 @@ export class Receiver {
   private stationOverlay: StationCell[] = [];
   private stationBrightness = this._animState.brightness;
   private calibrationPreview: CannonState[] | null = null;
-  private permitSequence = 0;
+  private readonly permitLease?: AircraftPermitLease;
   private permitConnected = false;
-  private permitUntil = 0;
+  private permitTimer?: ReturnType<typeof setInterval>;
+  private inputBound = false;
   private nextForcedBlackout = 0;
   private aircraftInhibited = false;
   private _sandbox: SandboxEngine | null = null;
@@ -112,6 +114,9 @@ export class Receiver {
 
   constructor(config: Partial<ReceiverConfig> = {}) {
     this.config = { ...DEFAULT_RECEIVER_CONFIG, ...config };
+    if (config.aircraftPolicy) {
+      this.permitLease = new AircraftPermitLease(config.aircraftPolicy, config.verifyAircraftPermit);
+    }
   }
 
   get status(): ReceiverStatus { return this._status; }
@@ -154,18 +159,13 @@ export class Receiver {
   }
 
   private acceptsAircraftOutput(): boolean {
-    return !this.config.aircraftPolicy || performance.now() < this.permitUntil;
+    return !this.permitLease || this.permitLease.allowsOutput();
   }
 
-  private receivePermit(cmd: AircraftPermit): void {
-    if (!this.config.aircraftPolicy || cmd.policy !== this.config.aircraftPolicy ||
-      !Number.isSafeInteger(cmd.seq) || cmd.seq <= this.permitSequence) return;
-    this.permitSequence = cmd.seq;
-    const { ttlMs } = cmd;
-    this.permitUntil = cmd.allowed === true && Number.isFinite(ttlMs) && ttlMs > 0 && ttlMs <= AIRCRAFT_PERMIT_MS
-      ? performance.now() + ttlMs : 0;
-    if (this.acceptsAircraftOutput()) this.aircraftInhibited = false;
-    else this.sendAircraftBlackout();
+  private requestPermit(): void {
+    if (!this._running || !this.permitConnected || !this.config.input.send) return;
+    const request = this.permitLease?.request();
+    if (request) this.config.input.send(request);
   }
 
   private sendAircraftBlackout(): void {
@@ -190,7 +190,11 @@ export class Receiver {
     if (this._running || this.stopping) return;
     this._running = true;
     if (!this.acceptsAircraftOutput()) this.sendAircraftBlackout();
-    this.bindInput();
+    if (!this.inputBound) {
+      this.bindInput();
+      this.inputBound = true;
+    }
+    this.config.input.connect();
     this.startTickLoop();
     console.log('  \u25C8 Receiver started');
   }
@@ -209,8 +213,8 @@ export class Receiver {
       clearInterval(this.tickTimer);
       this.tickTimer = null;
     }
-    this.permitUntil = 0;
-    this.permitSequence = 0;
+    clearInterval(this.permitTimer);
+    this.permitLease?.reset();
     this.permitConnected = false;
     const { aircraftPolicy, input, output } = this.config;
     try {
@@ -231,9 +235,13 @@ export class Receiver {
 
     input.on('connected', () => {
       this.permitConnected = true;
-      this.permitSequence = 0;
-      this.permitUntil = 0;
-      if (this.config.aircraftPolicy) this.sendAircraftBlackout();
+      this.permitLease?.reset();
+      if (this._running && this.permitLease) {
+        clearInterval(this.permitTimer);
+        this.sendAircraftBlackout();
+        this.requestPermit();
+        this.permitTimer = setInterval(() => this.requestPermit(), AIRCRAFT_PERMIT_POLL_MS);
+      }
       this.stationOverlay = [];
       this._status = 'connected';
       this.lastDataAt = Date.now();
@@ -241,8 +249,13 @@ export class Receiver {
     });
 
     input.on('command', (cmd: CommandMessage) => {
-      if (cmd.action === 'aircraftPermit') {
-        if (this._running && this.permitConnected) this.receivePermit(cmd);
+      if (cmd.action === 'aircraftPermit' || cmd.action === AIRCRAFT_PERMIT_REVOKE.action) {
+        if (this._running && this.permitConnected && this.permitLease) {
+          if (cmd.action === AIRCRAFT_PERMIT_REVOKE.action) this.permitLease.reset();
+          else this.permitLease.receive(cmd);
+          if (this.acceptsAircraftOutput()) this.aircraftInhibited = false;
+          else this.sendAircraftBlackout();
+        }
         return;
       }
       this.lastDataAt = Date.now();
@@ -338,8 +351,9 @@ export class Receiver {
 
     input.on('disconnected', () => {
       this.permitConnected = false;
-      this.permitUntil = 0;
-      if (this._running && this.config.aircraftPolicy) this.sendAircraftBlackout();
+      clearInterval(this.permitTimer);
+      this.permitLease?.reset();
+      if (this._running && this.permitLease) this.sendAircraftBlackout();
       this.stationOverlay = [];
       if (this.calibrationPreview) {
         this.calibrationPreview = this.calibrationPreview.map(cell => ({ ...cell, b: 0 }));
@@ -347,8 +361,6 @@ export class Receiver {
       this._status = 'reconnecting';
       console.log('\n  \u25C8 Input disconnected');
     });
-
-    input.connect();
   }
 
   private _tickErrors = 0;

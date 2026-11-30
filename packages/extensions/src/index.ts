@@ -35,6 +35,7 @@ export interface BrainExtensionHooks {
   inhibitOutput?(): boolean;
   authorize?(connection: BrainConnection): BrainScope | false | undefined;
   onOperatorMessage?(message: BrainMessage, connection: BrainConnection | null): boolean;
+  onReceiverMessage?(message: BrainMessage, connection: BrainConnection): BrainMessage | undefined;
   projectState?(state: BrainState): BrainState;
   projectSocketState?(state: BrainState, connection: BrainConnection): BrainState;
   onConnect?(connection: BrainConnection): readonly BrainMessage[];
@@ -107,6 +108,14 @@ export function createBrainExtensionHost<Socket extends object, Store>(
       const peer = socket && peers.get(socket);
       if (socket && (!peer?.connection.principal || peer.scope)) return false;
       return extensions.some(({ hooks }) => hooks?.onOperatorMessage?.(message, peer?.connection ?? null) === true);
+    },
+    receiverResponses(socket: Socket, message: BrainMessage): readonly BrainMessage[] {
+      const peer = peers.get(socket);
+      if (!peer || peer.scope || peer.connection.principal) return [];
+      return extensions.flatMap(({ hooks }) => {
+        const response = hooks?.onReceiverMessage?.(message, peer.connection);
+        return response ? [response] : [];
+      });
     },
     fullState(grid: BrainColor[]): BrainState {
       return extensions.reduce<BrainState>((state, { hooks }) => hooks?.projectState?.(state) ?? state, { type: 'state', grid });

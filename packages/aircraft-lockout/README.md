@@ -23,8 +23,28 @@ Example for an offline/mock test, **not site recommendations**:
 
 - Use decimal latitude/longitude and nautical miles. With no ceiling, all altitudes count. To filter, set `altitudeCeilingFt` and `altitudeReference` (`barometric` pressure altitude or `geometric` WGS84 ellipsoid height, neither is AGL); unknown altitude cannot exclude a track. Optional `lookaheadSec` only adds inhibits, using ground speed and true track. Set `maxSnapshotAgeMs` to at least twice `pollIntervalMs` to allow for polling and response delays.
 - Configure only the providers you can use; the settings UI suggests `readsb → adsb-lol → adsb-fi → opensky`. The order in `providers` takes precedence. Every configured and credentialed feed is polled independently. The first healthy provider supplies clear observations; a fresh nearby track from any feed can inhibit. An enabled project starts inhibited and stays inhibited if no feed is healthy. Failover and recovery each restart the full clear hold, even if the new active feed was already reporting clear observations. A stale inside position disqualifies that feed from clearing, and disappearance of a threat requires a new hold. Neither empty snapshots nor cleared holds mean airspace is clear.
-- Manual blackout adds an inhibit; releasing it restarts the clear hold. It cannot force laser output on. A protected receiver blacks out without a short-lived permit from its connected brain, including on disconnection, and does not relay new light-producing cues while inhibited. Permits carry a bounded lifetime measured from receipt on the receiver's monotonic clock, so brain/receiver clock skew does not reject them; transport delay can add to the age of a received decision. Permit validation uses the existing connection and a policy identifier; it does not add brain transport authentication, and must not be used on an untrusted network.
-- Repeated forced black goes to mapped WaveGrid outputs; UDP is not a hardware acknowledgement, unmapped channels and independent senders are not controlled, including raw OSC diagnostics. `StopAllNow` also stops other cue playback on the same BEYOND instance. Use a separate approved physical interlock. Diagnostics bypass and authenticated brain transport are deployment follow-ups.
+- Manual blackout adds an inhibit; releasing it restarts the clear hold. It cannot force laser output on. A protected receiver blacks out without a short-lived signed permit from its configured brain, including on disconnection, and does not relay new light-producing cues while inhibited.
+- Repeated forced black goes to mapped WaveGrid outputs; UDP is not a hardware acknowledgement, unmapped channels and independent senders are not controlled, including raw OSC diagnostics. `StopAllNow` also stops other cue playback on the same BEYOND instance. Use a separate approved physical interlock.
+
+## Provisioning signed receiver permits
+
+Create a dedicated Ed25519 key pair for each brain/project. On the brain host, with OpenSSL:
+
+```sh
+umask 077
+openssl genpkey -algorithm ED25519 -out aircraft-brain-private.pem
+openssl pkey -in aircraft-brain-private.pem -pubout -out aircraft-brain-public.pem
+```
+
+1. Set `WG_AIRCRAFT_PERMIT_PRIVATE_KEY_FILE` in the brain process's environment to the absolute path of the private PEM. Keep the file readable only by the brain's service account. Never export or copy it to separate receiver machines.
+2. Copy the public PEM over a trusted channel to **every** receiver, including each shard. Set `WG_AIRCRAFT_PERMIT_PUBLIC_KEY_FILE` to its absolute path in each receiver process's environment. Protect the public file from unauthorized replacement. In a single-process desktop deployment running both roles, set both variables before launching WaveGrid. These files are local credentials and not part of project sync or project exports.
+3. Stop and restart the brain and every receiver after provisioning or replacing keys. Rotate a compromised key before resuming output. A receiver with the policy enabled cannot open without its matching trust key; missing, unreadable, invalid, or mismatched keys do not enable output. An intentionally disabled policy still does not require keys.
+
+Every receiver requests a new permit on connect and polls for renewals every 125 ms without waiting for the previous reply. The brain rate-limits requests per connection and signs only grants. It signs the policy ID, challenge, decision, and lifetime and returns the permit only on the requesting socket. A permit is usable only once, by the receiver that generated the challenge; disconnect discards all outstanding challenges and the lease. The receiver measures the lifetime from the time it **sent** the challenge using its monotonic clock. Transport delay consumes that lifetime, rather than extending it; clock synchronization is not required. A lease lasts at most 1.5 seconds and cannot outlive the brain's remaining snapshot validity.
+
+When the brain inhibits output, it also pushes an immediate revoke without waiting for the next poll. Receivers discard their active lease and any outstanding challenge on receipt. A revoke is unsigned and can only black out a receiver; reopening requires a fresh signed permit.
+
+Signatures authenticate only aircraft permits, not other messages or receiver credentials. Use trusted networks and `wss` where appropriate for the rest of the connection.
 
 ## Providers and API credentials
 

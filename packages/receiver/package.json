@@ -41,6 +41,7 @@
     "@wavegrid/stations": "workspace:*",
     "@wavegrid/animations": "workspace:*",
     "@wavegrid/layout": "workspace:*",
+    "@wavegrid/lockout-permits": "workspace:*",
     "@wavegrid/osc": "workspace:*",
     "ws": "^8.18.0",
     "@wavegrid/sandbox": "workspace:*"

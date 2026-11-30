@@ -112,7 +112,7 @@ it('skips key-requiring adapters without credentials and passes through retry hi
     expect.objectContaining({ headers: { 'x-api-key': 'fixture' }, redirect: 'error' }));
 });
 
-it('publishes unavailable and deny without a provider key, and disposes heartbeat', () => {
+it('publishes unavailable without a provider key, never broadcasts permits, and disposes heartbeat', () => {
   jest.useFakeTimers();
   try {
     const publish = jest.fn();
@@ -122,7 +122,7 @@ it('publishes unavailable and deny without a provider key, and disposes heartbea
     expect(publish).toHaveBeenCalledWith('operator', expect.objectContaining({
       reason: 'feed-unavailable', inhibited: true, providers: [{ id: 'adsb-lol', health: 'missing-credentials' }]
     }));
-    expect(publish).toHaveBeenCalledWith('receiver', expect.objectContaining({ action: 'aircraftPermit', allowed: false }));
+    expect(publish).not.toHaveBeenCalledWith('receiver', expect.objectContaining({ action: 'aircraftPermit' }));
     hooks.stop?.();
     publish.mockClear();
     jest.advanceTimersByTime(2000);
