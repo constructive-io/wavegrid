@@ -1,0 +1,127 @@
+import { loadWavegridConfig } from '@wavegrid/layout';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { WebSocket } from 'ws';
+
+import { signJwt } from '../src/jwt';
+import { startServer, type ServerHandle } from '../src/server';
+
+const code = '({ render(ctx) { ctx.set(0, ctx.p.paint[0], ctx.p.paint[1], ctx.p.level); } })';
+const params = { anim: 'still', flow: 'wheel', stops: [[200, 90]], paint: [200, 90], level: 80 };
+const receiverKey = 'test-paint-replay-receiver';
+type Packet = Record<string, unknown>;
+
+describe('Paint look replay after a brain restart', () => {
+  let root: string;
+  let env: NodeJS.ProcessEnv;
+  let handle: ServerHandle | undefined;
+  const sockets: WebSocket[] = [];
+
+  beforeEach(() => {
+    env = { ...process.env };
+    root = mkdtempSync(join(tmpdir(), 'wg-paint-replay-'));
+    process.env.APPSTASH_BASE_DIR = root;
+    process.env.WG_STATE_DIR = root;
+    process.env.WG_JWT_SECRET = 'test-paint-replay-jwt';
+    process.env.WG_RECEIVER_KEY = receiverKey;
+    delete process.env.WAVEGRID_PROJECT;
+  });
+
+  function stop() {
+    for (const socket of sockets.splice(0)) socket.terminate();
+    handle?.stop();
+    handle = undefined;
+  }
+
+  afterEach(() => {
+    stop();
+    process.env = env;
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  async function start() {
+    const brain = startServer(loadWavegridConfig({ cwd: root, overrides: {
+      server: { host: '127.0.0.1', port: 0 }
+    } }), { uiDir: null, advertise: false });
+    handle = brain;
+    await brain.ready;
+    const address = brain.server.address();
+    if (!address || typeof address === 'string') throw new Error('Expected TCP port');
+    return address.port;
+  }
+
+  function connect(port: number, query: string) {
+    const socket = new WebSocket(`ws://127.0.0.1:${port}/?${query}`);
+    sockets.push(socket);
+    const packets: Packet[] = [];
+    socket.on('message', raw => packets.push(JSON.parse(raw.toString())));
+    return {
+      packets,
+      send: (packet: Packet) => socket.send(JSON.stringify(packet))
+    };
+  }
+
+  async function until(packets: Packet[], matches: (packet: Packet) => boolean) {
+    const deadline = Date.now() + 2000;
+    for (;;) {
+      const packet = packets.find(matches);
+      if (packet) return packet;
+      if (Date.now() >= deadline) throw new Error('Expected WebSocket packet was not delivered');
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+  }
+
+  const evalPattern = (packet: Packet) => packet.type === 'command' && packet.action === 'evalPattern';
+  const looksState = (packet: Packet) => packet.type === 'looks_state';
+  const patternState = (packet: Packet) => packet.type === 'pattern_state';
+  const operator = (port: number) => connect(port, `token=${signJwt('operator')}`);
+  const receiver = (port: number) => connect(port, `key=${receiverKey}`);
+
+  it('hands the active Paint look and its latest params to a newly connected receiver', async () => {
+    const port = await start();
+    const ui = operator(port);
+    const live = receiver(port);
+    await until(ui.packets, looksState);
+    ui.send({ type: 'evalPattern', code, params: { ...params, paint: [0, 100] } });
+    expect(await until(live.packets, evalPattern)).toMatchObject({ code, params: { paint: [0, 100] } });
+    ui.send({ type: 'setPatternParam', name: 'paint', value: params.paint });
+    ui.send({ type: 'saveLook', name: 'Blue window', params });
+    await until(ui.packets, packet => looksState(packet) && Array.isArray(packet.looks) && packet.looks.length > 0);
+    stop();
+
+    const restartedPort = await start();
+    const restoredUi = operator(restartedPort);
+    const restoredReceiver = receiver(restartedPort);
+    expect(await until(restoredUi.packets, looksState)).toMatchObject({
+      looks: [{ name: 'Blue window', params: { ...params, plugin: 'grace/gracepaint' } }]
+    });
+    // The initial looks packet comes after any pattern replay on this socket.
+    await until(restoredReceiver.packets, looksState);
+    expect(restoredReceiver.packets.find(evalPattern)).toMatchObject({ code, params });
+    expect(await until(restoredUi.packets, patternState)).toMatchObject({ active: true, code, params });
+  });
+
+  it('keeps a saved look available without activating it after a deliberate stop', async () => {
+    const ui = operator(await start());
+    await until(ui.packets, looksState);
+    ui.send({ type: 'evalPattern', code, params });
+    await until(ui.packets, packet => patternState(packet) && packet.active === true);
+    ui.send({ type: 'saveLook', name: 'Blue window', params });
+    ui.send({ type: 'stopPattern' });
+    await until(ui.packets, packet => packet.type === 'command' && packet.action === 'stopPattern');
+    stop();
+
+    const restored = receiver(await start());
+    expect(await until(restored.packets, looksState)).toMatchObject({ looks: [{ name: 'Blue window' }] });
+    expect(restored.packets.some(evalPattern)).toBe(false);
+  });
+
+  it('starts without relaying a persisted pattern that cannot be loaded', async () => {
+    writeFileSync(join(root, 'server-0.json'), JSON.stringify({ pattern: { code: 'broken(', params } }));
+    const restored = receiver(await start());
+    await until(restored.packets, looksState);
+    expect(restored.packets.some(evalPattern)).toBe(false);
+    expect(await until(restored.packets, patternState)).toMatchObject({ active: false });
+  });
+});
