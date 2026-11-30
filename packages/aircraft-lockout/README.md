@@ -42,6 +42,8 @@ openssl pkey -in aircraft-brain-private.pem -pubout -out aircraft-brain-public.p
 
 Every receiver requests a new permit on connect and polls for renewals every 250 ms, with at most one outstanding challenge. The brain signs the policy ID, challenge, decision, and lifetime and returns the permit only on the requesting socket. A permit is usable only once, by the receiver that generated the challenge; disconnect discards both the current challenge and the lease. The receiver measures the lifetime from the time it **sent** the challenge using its monotonic clock. Transport delay consumes that lifetime, rather than extending it; clock synchronization is not required. A lease lasts at most 1.5 seconds and cannot outlive the brain's remaining snapshot validity.
 
+When the brain inhibits output, it also pushes an immediate revoke without waiting for the next poll. Receivers discard their active lease and any outstanding challenge on receipt. A revoke is unsigned and can only black out a receiver; reopening requires a fresh signed permit.
+
 Signatures authenticate only aircraft permits, not other messages or receiver credentials. Use trusted networks and `wss` where appropriate for the rest of the connection.
 
 ## Providers and API credentials

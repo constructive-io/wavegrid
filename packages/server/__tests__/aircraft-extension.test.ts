@@ -75,11 +75,12 @@ it('publishes connection-scoped permits and inhibits calibration preview and man
     });
     operator.ws.send(request(randomBytes(32).toString('hex')));
     const challenges = new Set<string>();
-    requestTimer = setInterval(() => {
+    const requestPermit = () => {
       const challenge = randomBytes(32).toString('hex');
       challenges.add(challenge);
       receiver.ws.send(request(challenge));
-    }, 20);
+    };
+    requestTimer = setInterval(requestPermit, 20);
     await until(() => receiver.permit()?.allowed === false);
     const initial = receiver.permit();
     expect(initial?.policy).toBe(policyId);
@@ -99,7 +100,17 @@ it('publishes connection-scoped permits and inhibits calibration preview and man
     expect(verify(receiver.permit() as Parameters<typeof verify>[0])).toBe(true);
     expect(receiver.permit()?.ttlMs).toBeGreaterThan(0);
     expect(receiver.permit()?.ttlMs).toBeLessThanOrEqual(policy.maxSnapshotAgeMs);
+    clearInterval(requestTimer);
+    const lastChallenge = [...challenges].at(-1);
+    await until(() => receiver.permit()?.challenge === lastChallenge);
+    const countRevokes = (client: typeof receiver) => client.frames.filter(packet => packet.action === 'aircraftPermitRevoke').length;
+    const previousRevokes = countRevokes(receiver);
+    const otherPreviousRevokes = countRevokes(otherReceiver);
     operator.ws.send(JSON.stringify({ type: 'aircraft_manual_blackout', inhibited: true }));
+    await until(() => countRevokes(receiver) > previousRevokes && countRevokes(otherReceiver) > otherPreviousRevokes);
+    expect(countRevokes(operator)).toBe(0);
+    expect(receiver.permit()?.allowed).toBe(true);
+    requestTimer = setInterval(requestPermit, 20);
     await until(() => receiver.permit()?.allowed === false && operator.frames.some(packet => packet.reason === 'manual'));
     const denyChallenge = receiver.permit()?.challenge;
     operator.ws.send(JSON.stringify({ type: 'aircraft_manual_blackout', inhibited: false }));

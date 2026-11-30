@@ -14,7 +14,7 @@
 
 import { setTarget } from '@wavegrid/animations';
 import { type Layout, presets } from '@wavegrid/layout';
-import { AIRCRAFT_PERMIT_POLL_MS, AircraftPermitLease, type PermitVerifier } from '@wavegrid/lockout-permits';
+import { AIRCRAFT_PERMIT_POLL_MS, AIRCRAFT_PERMIT_REVOKE, AircraftPermitLease, type PermitVerifier } from '@wavegrid/lockout-permits';
 import type { ProjectorControl } from '@wavegrid/osc';
 import { createSandboxEngine, SandboxEngine } from '@wavegrid/sandbox';
 import { compositeStationPaint, type StationCell } from '@wavegrid/stations';
@@ -248,9 +248,10 @@ export class Receiver {
     });
 
     input.on('command', (cmd: CommandMessage) => {
-      if (cmd.action === 'aircraftPermit') {
+      if (cmd.action === 'aircraftPermit' || cmd.action === AIRCRAFT_PERMIT_REVOKE.action) {
         if (this._running && this.permitConnected && this.permitLease) {
-          this.permitLease.receive(cmd);
+          if (cmd.action === AIRCRAFT_PERMIT_REVOKE.action) this.permitLease.reset();
+          else this.permitLease.receive(cmd);
           if (this.acceptsAircraftOutput()) this.aircraftInhibited = false;
           else this.sendAircraftBlackout();
         }

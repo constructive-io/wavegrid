@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import type { BrainExtensionRegistration } from '@wavegrid/extensions';
-import { AIRCRAFT_PERMIT_MS, isAircraftPermitRequest, type PermitSigner } from '@wavegrid/lockout-permits';
+import { AIRCRAFT_PERMIT_MS, AIRCRAFT_PERMIT_REVOKE, isAircraftPermitRequest, type PermitSigner } from '@wavegrid/lockout-permits';
 
 import { type AircraftLockoutConfig, aircraftLockoutRequired, isRecord, validateAircraftLockout } from './config';
 import { AircraftLockout, type LockoutStatus } from './decision';
@@ -42,12 +42,14 @@ export function aircraftExtension<Store>(
           (enabled ? { reason: 'feed-unavailable', inhibited: true } : { reason: 'disabled', inhibited: false });
         let heartbeat: ReturnType<typeof setInterval> | undefined;
         let previous: string | undefined;
+        let wasInhibited = false;
         let stopped = false;
         const timers = new Set<ReturnType<typeof setTimeout>>();
         const requests = new Set<AbortController>();
-        const publish = () => {
+        const publish = (current = status()) => {
           if (stopped) return;
-          const current = status();
+          if (current.inhibited && !wasInhibited) ctx.publish('receiver', AIRCRAFT_PERMIT_REVOKE);
+          wasInhibited = current.inhibited;
           const signature = JSON.stringify([current.reason, current.source, current.providers]);
           if (signature !== previous) {
             previous = signature;
@@ -116,6 +118,7 @@ export function aircraftExtension<Store>(
           onReceiverMessage(message) {
             if (stopped || !enabled || !signPermit || !isAircraftPermitRequest(message, policy)) return;
             const current = status();
+            publish(current);
             const remaining = config && !current.inhibited && current.lastSnapshotAtMs !== undefined
               ? current.lastSnapshotAtMs + config.maxSnapshotAgeMs - clock() : 0;
             const ttlMs = Math.max(0, Math.min(AIRCRAFT_PERMIT_MS, remaining));

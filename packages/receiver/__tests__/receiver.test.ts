@@ -99,9 +99,22 @@ describe('Receiver', () => {
       deliver(previousConnection);
       jest.advanceTimersByTime(20);
       expect(output.send).not.toHaveBeenCalled();
-      deliver(permit());
+      deliver(permit({ ttlMs: 1500 }));
       jest.advanceTimersByTime(20);
       expect(output.send).toHaveBeenCalled();
+      const beforePoll = requests.mock.calls.length;
+      jest.advanceTimersByTime(250);
+      expect(requests).toHaveBeenCalledTimes(beforePoll + 1);
+      const inFlight = permit({ ttlMs: 1500 });
+      output.send.mockClear();
+      output.sendCue.mockClear();
+      output.blackout.mockClear();
+      command('aircraftPermitRevoke', { allowed: true });
+      expect(output.sendCue).toHaveBeenLastCalledWith({ stopAllNow: true });
+      expect(output.blackout).toHaveBeenLastCalledWith(black);
+      deliver(inFlight);
+      jest.advanceTimersByTime(20);
+      expect(output.send).not.toHaveBeenCalled();
     } finally {
       receiver.stop();
       jest.useRealTimers();

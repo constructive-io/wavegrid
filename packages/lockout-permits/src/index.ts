@@ -5,6 +5,7 @@ export const AIRCRAFT_PERMIT_MS = 1500;
 export const AIRCRAFT_PERMIT_POLL_MS = 250;
 export const AIRCRAFT_PRIVATE_KEY_FILE = 'WG_AIRCRAFT_PERMIT_PRIVATE_KEY_FILE';
 export const AIRCRAFT_PUBLIC_KEY_FILE = 'WG_AIRCRAFT_PERMIT_PUBLIC_KEY_FILE';
+export const AIRCRAFT_PERMIT_REVOKE = { type: 'command', action: 'aircraftPermitRevoke' } as const;
 
 const VERSION = 1;
 const CHALLENGE = /^[0-9a-f]{64}$/;
