@@ -69,6 +69,8 @@ export interface InputAdapter {
   connect(): void;
   /** Stop receiving and clean up. */
   disconnect(): void;
+  /** Send a message upstream, if the transport supports it. */
+  send?(message: unknown): void;
   /** Register event listener. */
   on(event: 'state', listener: (grid: CannonState[]) => void): this;
   on(event: 'command', listener: (cmd: any) => void): this;

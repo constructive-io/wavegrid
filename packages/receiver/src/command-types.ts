@@ -6,7 +6,7 @@
  * animations locally at 60fps.
  */
 
-import type { AircraftPermit } from '@wavegrid/aircraft-lockout';
+import type { AircraftPermit } from '@wavegrid/lockout-permits';
 import type { ProjectorControl, ProjectorCueCommand } from '@wavegrid/osc';
 import type { StationCell } from '@wavegrid/stations';
 

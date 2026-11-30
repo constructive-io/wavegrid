@@ -1,3 +1,7 @@
+import { generateKeyPairSync } from 'node:crypto';
+
+import { type AircraftPermitRequest, createPermitSigner, createPermitVerifier } from '@wavegrid/lockout-permits';
+
 import { CallbackOutput, ConsoleOutput, MultiOutput, WebSocketInput } from '../src/adapters';
 import { Receiver } from '../src/receiver';
 
@@ -28,12 +32,22 @@ describe('Receiver', () => {
     jest.useFakeTimers();
     const input = new WebSocketInput({ url: 'ws://example.com:9999' });
     jest.spyOn(input, 'connect').mockImplementation(() => {});
-    const output = { send: jest.fn(), blackout: jest.fn(), sendCue: jest.fn(), sendProjector: jest.fn(), close: jest.fn() };
-    const receiver = new Receiver({ input, output, shard, aircraftPolicy: 'configured', tickMs: 10, fallbackDelay: 30 });
-    const command = (action: string, data = {}) => input.emit('command', { type: 'command', action, ...data });
-    const permit = (seq: number, extra = {}) => command('aircraftPermit', {
-      policy: 'configured', seq, allowed: true, ttlMs: 300, ...extra
+    const requests = jest.spyOn(input, 'send').mockImplementation(() => {});
+    const keys = generateKeyPairSync('ed25519', {
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' }
     });
+    const output = { send: jest.fn(), blackout: jest.fn(), sendCue: jest.fn(), sendProjector: jest.fn(), close: jest.fn() };
+    const receiver = new Receiver({
+      input, output, shard, aircraftPolicy: 'configured', verifyAircraftPermit: createPermitVerifier(keys.publicKey),
+      tickMs: 10, fallbackDelay: 30
+    });
+    const command = (action: string, data = {}) => input.emit('command', { type: 'command', action, ...data });
+    const sign = createPermitSigner(keys.privateKey);
+    const permit = (extra = {}) => sign({
+      ...requests.mock.lastCall?.[0] as AircraftPermitRequest, allowed: true, ttlMs: 300, ...extra
+    });
+    const deliver = (packet: ReturnType<typeof permit>) => input.emit('command', packet);
     receiver.start();
     try {
       const black = Array.from({ length: shard ? 2 : 49 }, () => ({ h: 0, s: 0, b: 0 }));
@@ -44,14 +58,18 @@ describe('Receiver', () => {
       command('projector', { controls: { 3: { sizex: 100 } } });
       expect(output.sendCue).toHaveBeenCalledTimes(1);
       expect(output.sendProjector).not.toHaveBeenCalled();
-      permit(1, { policy: 'other' });
+      deliver(permit({ policy: 'other' }));
       command('calibrationPreview', { grid: Array.from({ length: 49 }, () => ({ h: 0, s: 0, b: 100 })) });
       jest.advanceTimersByTime(20);
       expect(output.send).not.toHaveBeenCalled();
-      permit(2, { ttlMs: 1501 });
+      deliver(permit({ ttlMs: 1501 }));
       jest.advanceTimersByTime(10);
       expect(output.send).not.toHaveBeenCalled();
-      permit(3);
+      const signed = permit();
+      deliver({ ...signed, signature: '' });
+      jest.advanceTimersByTime(10);
+      expect(output.send).not.toHaveBeenCalled();
+      deliver(signed);
       jest.setSystemTime(Date.now() + 60_000);
       command('keepalive');
       jest.advanceTimersByTime(20);
@@ -61,7 +79,7 @@ describe('Receiver', () => {
       command('projector_cue', { command: { cueDown: { page: 0, cue: 0 } } });
       expect(output.sendCue).toHaveBeenCalledTimes(2);
       jest.advanceTimersByTime(200);
-      permit(3); // An old sequence cannot prolong the active lease.
+      deliver(signed); // A used challenge cannot prolong the active lease.
       jest.advanceTimersByTime(50);
       command('keepalive');
       jest.advanceTimersByTime(40);
@@ -71,13 +89,17 @@ describe('Receiver', () => {
       jest.advanceTimersByTime(250);
       expect(output.blackout.mock.calls.length).toBeGreaterThan(2);
       expect(output.send).not.toHaveBeenCalled();
-      permit(4);
+      const previousConnection = permit({ ttlMs: 1500 });
+      deliver(previousConnection);
       input.emit('disconnected');
-      permit(5);
+      deliver(previousConnection);
       jest.advanceTimersByTime(20);
       expect(output.send).not.toHaveBeenCalled();
       input.emit('connected');
-      permit(1);
+      deliver(previousConnection);
+      jest.advanceTimersByTime(20);
+      expect(output.send).not.toHaveBeenCalled();
+      deliver(permit());
       jest.advanceTimersByTime(20);
       expect(output.send).toHaveBeenCalled();
     } finally {

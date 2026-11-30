@@ -17,6 +17,7 @@
 
 import { aircraftLockoutRequired, aircraftPolicyId } from '@wavegrid/aircraft-lockout';
 import { DEFAULT_BEYOND_PORT, loadWavegridConfig, type ResolvedConfig } from '@wavegrid/layout';
+import { AIRCRAFT_PUBLIC_KEY_FILE, loadPermitVerifier } from '@wavegrid/lockout-permits';
 import { BeyondOscOutput, createRoutedOutput, FB4OscOutput } from '@wavegrid/osc';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -177,14 +178,24 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig()): 
   const output = outputs.length === 1 ? outputs[0] : new MultiOutput(outputs);
 
   // ─── Receiver ───
+  const aircraftPolicy = aircraftLockoutRequired(resolved.config.aircraftLockout)
+    ? aircraftPolicyId(resolved.config.aircraftLockout) : undefined;
+  let verifyAircraftPermit;
+  if (aircraftPolicy) {
+    try {
+      verifyAircraftPermit = loadPermitVerifier(process.env[AIRCRAFT_PUBLIC_KEY_FILE] ?? '');
+    } catch {
+      console.warn(`  ⚠ Aircraft permits unavailable: configure the brain's Ed25519 public key via ${AIRCRAFT_PUBLIC_KEY_FILE}`);
+    }
+  }
   const receiver = new Receiver({
     input,
     output,
     alpha: ALPHA,
     fallbackDelay: FALLBACK_DELAY,
     shard,
-    aircraftPolicy: aircraftLockoutRequired(resolved.config.aircraftLockout)
-      ? aircraftPolicyId(resolved.config.aircraftLockout) : undefined,
+    aircraftPolicy,
+    verifyAircraftPermit,
     layout
   });
 
