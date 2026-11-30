@@ -107,6 +107,7 @@ interface PersistedState {
   animSpeed: number;
   currentAlpha: number;
   currentAttack: number;
+  masterBrightness?: number;
   orientation: Orientation;
   shiftVx: number;
   shiftVy: number;
@@ -135,6 +136,7 @@ function saveState() {
     animSpeed,
     currentAlpha,
     currentAttack,
+    masterBrightness,
     orientation,
     shiftVx,
     shiftVy,
@@ -285,6 +287,7 @@ if (restored) {
   animSpeed = restored.animSpeed ?? animSpeed;
   currentAlpha = restored.currentAlpha ?? currentAlpha;
   currentAttack = restored.currentAttack ?? currentAttack;
+  masterBrightness = restored.masterBrightness ?? masterBrightness;
   if (restored.orientation) orientation = { ...defaultOrientation(), ...restored.orientation };
   shiftVx = restored.shiftVx ?? 0;
   shiftVy = restored.shiftVy ?? 0;

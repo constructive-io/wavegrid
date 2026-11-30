@@ -85,6 +85,9 @@ describe('Paint look replay after a brain restart', () => {
     await until(ui.packets, looksState);
     ui.send({ type: 'evalPattern', code, params: { ...params, paint: [0, 100] } });
     expect(await until(live.packets, evalPattern)).toMatchObject({ code, params: { paint: [0, 100] } });
+    ui.send({ type: 'master_brightness', value: 0 });
+    expect(await until(live.packets, packet => packet.action === 'setBrightness' && packet.value === 0))
+      .toMatchObject({ type: 'command' });
     ui.send({ type: 'setPatternParam', name: 'paint', value: params.paint });
     ui.send({ type: 'saveLook', name: 'Blue window', params });
     await until(ui.packets, packet => looksState(packet) && Array.isArray(packet.looks) && packet.looks.length > 0);
@@ -98,7 +101,10 @@ describe('Paint look replay after a brain restart', () => {
     });
     // The initial looks packet comes after any pattern replay on this socket.
     await until(restoredReceiver.packets, looksState);
-    expect(restoredReceiver.packets.find(evalPattern)).toMatchObject({ code, params });
+    const replay = restoredReceiver.packets.findIndex(evalPattern);
+    expect(restoredReceiver.packets[replay]).toMatchObject({ code, params });
+    expect(restoredReceiver.packets.slice(0, replay).find(packet => packet.action === 'setBrightness'))
+      .toEqual({ type: 'command', action: 'setBrightness', value: 0 });
     expect(await until(restoredUi.packets, patternState)).toMatchObject({ active: true, code, params });
   });
 
@@ -121,6 +127,8 @@ describe('Paint look replay after a brain restart', () => {
     writeFileSync(join(root, 'server-0.json'), JSON.stringify({ pattern: { code: 'broken(', params } }));
     const restored = receiver(await start());
     await until(restored.packets, looksState);
+    expect(restored.packets.find(packet => packet.action === 'setBrightness'))
+      .toEqual({ type: 'command', action: 'setBrightness', value: 100 });
     expect(restored.packets.some(evalPattern)).toBe(false);
     expect(await until(restored.packets, patternState)).toMatchObject({ active: false });
   });
