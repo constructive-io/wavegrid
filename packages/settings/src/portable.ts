@@ -3,7 +3,6 @@ import path from 'path';
 import {
   projectDevicesFile,
   projectDir,
-  projectSecretsFile,
   projectUsersFile,
   readJsonFile,
   type StorePaths,
@@ -12,7 +11,7 @@ import {
 import { type PortablePlugin, replaceProjectPlugins, storedPluginSnapshots, validatePortablePlugins } from './plugins';
 import { createProject, getProjectConfig, hasProject, type ProjectConfig } from './projects';
 import { type DeviceRecord } from './registry';
-import { generateSecrets, type ProjectSecrets, readSecrets } from './secrets';
+import { generateSecrets, type ProjectSecrets, readSecrets, setSecret } from './secrets';
 import { readUsers, type StoredUser } from './users';
 
 /**
@@ -192,7 +191,8 @@ export function importProject(paths: StorePaths, bundle: PortableProject, opts: 
 
   let generatedSecrets = false;
   if (bundle.secrets && (bundle.secrets.receiverKey || bundle.secrets.jwtSecret)) {
-    writeFileAtomic(projectSecretsFile(paths, project), JSON.stringify(bundle.secrets, null, 2) + '\n', 0o600);
+    if (bundle.secrets.receiverKey) setSecret(paths, project, 'receiverKey', bundle.secrets.receiverKey);
+    if (bundle.secrets.jwtSecret) setSecret(paths, project, 'jwtSecret', bundle.secrets.jwtSecret);
   } else {
     generateSecrets(paths, project);
     generatedSecrets = true;

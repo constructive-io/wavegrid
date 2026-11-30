@@ -211,6 +211,29 @@ let portCounter = 19950;
 function nextPort() { return portCounter++; }
 
 describe('BeyondOscOutput (UDP integration)', () => {
+  it('forces repeated zero frames for mapped and direct-calibration zones despite throttle and dedupe', async () => {
+    const port = nextPort();
+    const mock = await createMockOscReceiver(port);
+    const output = new BeyondOscOutput({
+      host: '127.0.0.1', port, projectorMap: { 0: 1, 1: 3 }, directCalibrationZoneCount: 3, sendEveryNFrames: 100
+    });
+    try {
+      output.connect();
+      const black = [{ h: 0, s: 0, b: 0 }, { h: 0, s: 0, b: 0 }];
+      output.blackout(black);
+      output.blackout(black);
+      await output.flush();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      for (const zone of [0, 1, 2, 3]) {
+        expect(mock.packets.filter(packet => packet.address === `/beyond/zone/${zone}/livecontrol/Brightness`)
+          .map(packet => packet.args)).toEqual([[0], [0]]);
+      }
+    } finally {
+      output.close();
+      await mock.close();
+    }
+  });
+
   it('should send alpha+rgb+brightness packets to UDP target', async () => {
     const port = nextPort();
     const mock = await createMockOscReceiver(port);

@@ -18,6 +18,9 @@ export interface ProjectSecrets {
 export type SecretName = keyof ProjectSecrets;
 
 export const SECRET_NAMES: SecretName[] = ['jwtSecret', 'receiverKey'];
+export const INTEGRATION_SECRET_NAMES = ['adsbLolApiKey', 'openSkyClientId', 'openSkyClientSecret'] as const;
+export type IntegrationSecretName = typeof INTEGRATION_SECRET_NAMES[number];
+type StoredSecrets = Partial<ProjectSecrets> & { integrations?: Partial<Record<IntegrationSecretName, string>> };
 
 const FILE_MODE = 0o600;
 
@@ -27,10 +30,15 @@ function generateValue(): string {
 
 /** Read whatever secrets are stored for a project (may be partial or empty). */
 export function readSecrets(paths: StorePaths, project: string): Partial<ProjectSecrets> {
-  return readJsonFile<Partial<ProjectSecrets>>(projectSecretsFile(paths, project)) ?? {};
+  const { jwtSecret, receiverKey } = readStoredSecrets(paths, project);
+  return { ...(jwtSecret && { jwtSecret }), ...(receiverKey && { receiverKey }) };
 }
 
-function writeSecrets(paths: StorePaths, project: string, secrets: Partial<ProjectSecrets>): void {
+function readStoredSecrets(paths: StorePaths, project: string): StoredSecrets {
+  return readJsonFile<StoredSecrets>(projectSecretsFile(paths, project)) ?? {};
+}
+
+function writeSecrets(paths: StorePaths, project: string, secrets: StoredSecrets): void {
   writeFileAtomic(projectSecretsFile(paths, project), JSON.stringify(secrets, null, 2) + '\n', FILE_MODE);
 }
 
@@ -49,8 +57,8 @@ export function generateSecrets(
   project: string,
   opts: { force?: boolean } = {}
 ): GenerateResult {
-  const current = readSecrets(paths, project);
-  const next: Partial<ProjectSecrets> = { ...current };
+  const current = readStoredSecrets(paths, project);
+  const next: StoredSecrets = { ...current };
   const generated: SecretName[] = [];
   const kept: SecretName[] = [];
   for (const name of SECRET_NAMES) {
@@ -72,7 +80,22 @@ export function hasSecret(paths: StorePaths, project: string, name: SecretName):
 export function setSecret(paths: StorePaths, project: string, name: SecretName, value: string): void {
   const trimmed = value.trim();
   if (!trimmed) throw new Error(`Secret "${name}" cannot be empty.`);
-  writeSecrets(paths, project, { ...readSecrets(paths, project), [name]: trimmed });
+  writeSecrets(paths, project, { ...readStoredSecrets(paths, project), [name]: trimmed });
+}
+
+export function getIntegrationSecret(paths: StorePaths, project: string, name: IntegrationSecretName): string | undefined {
+  return readStoredSecrets(paths, project).integrations?.[name];
+}
+
+export function setIntegrationSecrets(paths: StorePaths, project: string, patch: Partial<Record<IntegrationSecretName, string | null>>): void {
+  const stored = readStoredSecrets(paths, project);
+  const integrations = { ...stored.integrations };
+  for (const name of INTEGRATION_SECRET_NAMES) {
+    const value = patch[name];
+    if (value === null) delete integrations[name];
+    else if (value !== undefined) integrations[name] = value;
+  }
+  writeSecrets(paths, project, { ...stored, integrations });
 }
 
 /**

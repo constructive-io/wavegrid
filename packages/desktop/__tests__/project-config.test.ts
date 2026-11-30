@@ -1,4 +1,14 @@
 import { applyEditable, buildLayoutSpec, toEditable } from '@/main/project-config';
+import { parseAircraftPolicy } from '@/renderer/lib/aircraft-policy';
+
+describe('desktop aircraft policy validation', () => {
+  it('distinguishes bad JSON from invalid policy and explains how to disable it', () => {
+    expect(parseAircraftPolicy('{', true)).toEqual({ error: 'Enter valid aircraft policy JSON.' });
+    expect(parseAircraftPolicy('{"enabled":true}', false).error).toMatch(/latitude and longitude/);
+    expect(parseAircraftPolicy('', true).error).toMatch(/enabled to false/);
+    expect(parseAircraftPolicy('', false)).toEqual({});
+  });
+});
 
 describe('buildLayoutSpec', () => {
   it('builds the round shapes the wizard offers', () => {
@@ -21,6 +31,20 @@ describe('buildLayoutSpec', () => {
 });
 
 describe('editable round-trip', () => {
+  it('preserves a newer stored aircraft policy when the desktop save omits it', () => {
+    const policy = {
+      enabled: true, site: { lat: 0, lon: 0 }, radiusNm: 2, pollIntervalMs: 1000,
+      maxSnapshotAgeMs: 3000, maxPositionAgeMs: 3000, clearHoldMs: 3000, providers: []
+    };
+    const draft = toEditable({ aircraftLockout: policy });
+    const updatedPolicy = { ...policy, enabled: false };
+    delete draft.aircraftLockout;
+    const stored = applyEditable({ aircraftLockout: updatedPolicy }, { ...draft, alpha: 0.5 });
+    expect(stored.aircraftLockout).toEqual(updatedPolicy);
+    expect(stored.receiver?.alpha).toBe(0.5);
+    expect(applyEditable(stored, { ...draft, aircraftLockout: policy }).aircraftLockout).toEqual(policy);
+  });
+
   it('sets and clears a remote receiver brain', () => {
     const base = toEditable(null);
     const stored = applyEditable(null, { ...base, receiverServer: 'wss://grace.hipzap.com/path' });

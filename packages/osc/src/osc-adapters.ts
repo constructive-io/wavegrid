@@ -75,6 +75,7 @@ export type ProjectorCueCommand =
  */
 export interface OutputAdapter {
   send(grid: CannonState[]): void;
+  blackout?(grid: CannonState[]): void;
   /** Projector-only controls keyed by logical index. Non-projectors are ignored. */
   sendProjector?(controls: Record<number, ProjectorControl>): void;
   sendCue?(command: ProjectorCueCommand): void;
@@ -328,8 +329,16 @@ export class BeyondOscOutput implements OutputAdapter {
   }
 
   send(grid: CannonState[], calibration = false): void {
+    this.sendFrame(grid, calibration, false);
+  }
+
+  blackout(grid: CannonState[]): void {
+    this.sendFrame(grid, this.config.directCalibrationZoneCount !== undefined, true);
+  }
+
+  private sendFrame(grid: CannonState[], calibration: boolean, force: boolean): void {
     this.frameCount++;
-    if (this.frameCount % this.sendInterval !== 0) return;
+    if (!force && this.frameCount % this.sendInterval !== 0) return;
     if (!this.client) return;
 
     const zoneCount = this.config.directCalibrationZoneCount;
@@ -351,7 +360,7 @@ export class BeyondOscOutput implements OutputAdapter {
       }
       grid = frame;
     }
-    const messages = encodeBeyondMessages(grid, projectorMap, this.prevGrid);
+    const messages = encodeBeyondMessages(grid, projectorMap, force ? undefined : this.prevGrid);
 
     // Snapshot current state for next-frame diff
     this.prevGrid = grid.map(c => ({ h: c.h, s: c.s, b: c.b }));
@@ -479,11 +488,19 @@ export class FB4OscOutput implements OutputAdapter {
   }
 
   send(grid: CannonState[]): void {
+    this.sendFrame(grid, false);
+  }
+
+  blackout(grid: CannonState[]): void {
+    this.sendFrame(grid, true);
+  }
+
+  private sendFrame(grid: CannonState[], force: boolean): void {
     this.frameCount++;
-    if (this.frameCount % this.sendInterval !== 0) return;
+    if (!force && this.frameCount % this.sendInterval !== 0) return;
     if (!this.client) return;
 
-    const messages = encodeFB4Messages(grid, this.config.serialMap, this.prevGrid);
+    const messages = encodeFB4Messages(grid, this.config.serialMap, force ? undefined : this.prevGrid);
     this.prevGrid = grid.map(c => ({ h: c.h, s: c.s, b: c.b }));
 
     if (messages.length === 0) return;
@@ -633,6 +650,10 @@ export class RoutedOscOutput implements OutputAdapter {
     for (const adapter of this.adapters.values()) {
       adapter.send(grid);
     }
+  }
+
+  blackout(grid: CannonState[]): void {
+    for (const adapter of this.adapters.values()) adapter.blackout(grid);
   }
 
   /** Projector controls go only to BEYOND adapters, and only for `kind: 'projector'` routes. */

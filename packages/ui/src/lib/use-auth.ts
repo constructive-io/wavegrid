@@ -8,7 +8,7 @@ import {
   saveCredentials
 } from '@/lib/auth-storage';
 
-function decodePayload(token: string): ({ sub: string } & StationGrant) | null {
+function decodePayload(token: string): ({ sub: string; role?: string } & StationGrant) | null {
   try {
     const parts = token.split('.');
     if (parts.length !== 3) return null;
@@ -120,6 +120,6 @@ export function useAuth() {
 
   const lastUser = readLastUser();
 
-  const station = token ? decodePayload(token)?.station : undefined;
-  return { user, token, checked, endedSession, lastUser, login, logout, sessionEnded, station };
+  const claims = token ? decodePayload(token) : null;
+  return { user, token, checked, endedSession, lastUser, login, logout, sessionEnded, station: claims?.station, role: claims?.role };
 }

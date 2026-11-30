@@ -15,6 +15,7 @@
  *   FB4_HOST/PORT      Quick single-target FB4 OSC (alternative to routing file)
  */
 
+import { aircraftLockoutRequired, aircraftPolicyId } from '@wavegrid/aircraft-lockout';
 import { DEFAULT_BEYOND_PORT, loadWavegridConfig, type ResolvedConfig } from '@wavegrid/layout';
 import { BeyondOscOutput, createRoutedOutput, FB4OscOutput } from '@wavegrid/osc';
 import * as fs from 'fs';
@@ -28,7 +29,7 @@ import { upstreamUrl } from './upstream';
 
 export interface ReceiverHandle {
   receiver: Receiver;
-  stop: () => void;
+  stop: () => Promise<void>;
   /**
    * What this receiver is actually driving, e.g. `['Console', 'BEYOND OSC →
    * 127.0.0.1:8000 (row-major, rgb)']`. Surfaced so an embedding app can tell
@@ -182,6 +183,8 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig()): 
     alpha: ALPHA,
     fallbackDelay: FALLBACK_DELAY,
     shard,
+    aircraftPolicy: aircraftLockoutRequired(resolved.config.aircraftLockout)
+      ? aircraftPolicyId(resolved.config.aircraftLockout) : undefined,
     layout
   });
 
@@ -306,12 +309,11 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig()): 
 if (typeof require !== 'undefined' && require.main === module) {
   const { receiver } = startReceiver();
 
-  process.on('uncaughtException', (err) => {
+  process.on('uncaughtException', async (err) => {
     const msg = `Uncaught exception: ${err.stack || err.message || String(err)}`;
     console.error(`\n  ✖ ${msg}`);
     logToFile('FATAL', msg);
-    receiver.stop();
-    process.exit(1);
+    try { await receiver.stop(); } finally { process.exit(1); }
   });
 
   process.on('unhandledRejection', (reason) => {
@@ -320,15 +322,15 @@ if (typeof require !== 'undefined' && require.main === module) {
     logToFile('ERROR', msg);
   });
 
-  process.on('SIGINT', () => {
+  const shutdown = async (signal: NodeJS.Signals) => {
     console.log('\n\n  Shutting down...');
-    logToFile('INFO', 'Receiver stopped (SIGINT)');
-    receiver.stop();
+    logToFile('INFO', 'Receiver stopped (' + signal + ')');
+    try { await receiver.stop(); } catch (error) {
+      console.error('Receiver shutdown failed:', error);
+      process.exit(1);
+    }
     process.exit(0);
-  });
-  process.on('SIGTERM', () => {
-    logToFile('INFO', 'Receiver stopped (SIGTERM)');
-    receiver.stop();
-    process.exit(0);
-  });
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
 }

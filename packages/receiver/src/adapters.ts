@@ -32,10 +32,12 @@ export type AddressMapping = (index: number) => string;
 export interface OutputAdapter {
   /** Called every tick (~60fps) with the full filtered grid state. */
   send(grid: CannonState[], calibration?: boolean): void;
+  blackout?(grid: CannonState[]): void;
   /** Projector-only controls (BEYOND zone livecontrol), keyed by shard-local index. Optional. */
   sendProjector?(controls: Record<number, ProjectorControl>): void;
   /** Show-level BEYOND cue command. Optional. */
   sendCue?(command: ProjectorCueCommand): void;
+  flush?(timeoutMs?: number): Promise<boolean>;
   /** Clean up resources (close sockets, etc). */
   close(): void;
 }
@@ -141,6 +143,13 @@ export class MultiOutput implements OutputAdapter {
     this.outputs = outputs;
   }
 
+  blackout(grid: CannonState[]): void {
+    for (const out of this.outputs) {
+      if (out.blackout) out.blackout(grid);
+      else out.send(grid);
+    }
+  }
+
   sendProjector(controls: Record<number, ProjectorControl>): void {
     for (const out of this.outputs) out.sendProjector?.(controls);
   }
@@ -153,6 +162,11 @@ export class MultiOutput implements OutputAdapter {
     for (const out of this.outputs) {
       out.send(grid, calibration);
     }
+  }
+
+  async flush(timeoutMs?: number): Promise<boolean> {
+    const settled = await Promise.allSettled(this.outputs.map(async out => out.flush?.(timeoutMs) ?? true));
+    return settled.every(result => result.status === 'fulfilled' && result.value);
   }
 
   close(): void {
@@ -221,14 +235,17 @@ export class WebSocketInput extends EventEmitter implements InputAdapter {
     const { WebSocket } = require('ws') as typeof import('ws');
 
     try {
-      this.ws = new WebSocket(this.url);
+      const socket = new WebSocket(this.url);
+      this.ws = socket;
 
-      this.ws.on('open', () => {
+      socket.on('open', () => {
+        if (this.ws !== socket) return;
         this._connected = true;
         this.emit('connected');
       });
 
-      this.ws.on('message', (raw) => {
+      socket.on('message', (raw) => {
+        if (this.ws !== socket) return;
         try {
           const msg = JSON.parse(raw.toString());
           if (msg.type === 'state' && Array.isArray(msg.grid)) {
@@ -241,14 +258,15 @@ export class WebSocketInput extends EventEmitter implements InputAdapter {
         }
       });
 
-      this.ws.on('close', () => {
+      socket.on('close', () => {
+        if (this.ws !== socket) return;
         this._connected = false;
         this.emit('disconnected');
         this.scheduleReconnect();
       });
 
-      this.ws.on('error', () => {
-        this.scheduleReconnect();
+      socket.on('error', () => {
+        if (this.ws === socket) socket.close();
       });
     } catch {
       this.scheduleReconnect();

@@ -7,6 +7,20 @@ import {
 } from '../src/lib/socket-state';
 
 describe('socket state snapshots', () => {
+  it('tracks aircraft inhibits independently of the grid and clears stale status on reconnect', () => {
+    const initial = applySocketMessage(createSocketSnapshot(100), {
+      type: 'aircraft_lockout', reason: 'feed-unavailable', inhibited: true, providers: [{ id: 'adsb-lol', health: 'missing-credentials' }]
+    }, 105);
+    expect(initial.aircraftLockout).toMatchObject({
+      reason: 'feed-unavailable', inhibited: true, providers: [{ id: 'adsb-lol', health: 'missing-credentials' }]
+    });
+    const state = applySocketMessage(initial, {
+      type: 'state', grid: [], aircraftLockout: { reason: 'clear', inhibited: false, source: 'readsb', lastSnapshotAtMs: 103 }
+    }, 106);
+    expect(state.aircraftLockout).toMatchObject({ reason: 'clear', inhibited: false, source: 'readsb', lastSnapshotAtMs: 103 });
+    expect(beginConnection(state, 107).aircraftLockout).toBeUndefined();
+  });
+
   it('drops the old connection state and applies a complete fresh burst', () => {
     const old = applySocketMessage(
       applySocketMessage(

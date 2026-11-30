@@ -77,6 +77,8 @@ export {
 // Secrets
 export {
   type GenerateResult,
+  INTEGRATION_SECRET_NAMES,
+  type IntegrationSecretName,
   type ProjectSecrets,
   SECRET_NAMES,
   type SecretName,

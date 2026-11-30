@@ -1,3 +1,4 @@
+import type { AircraftLockoutConfig } from '@wavegrid/aircraft-lockout';
 import { loadWavegridConfig } from '@wavegrid/layout';
 import { openStore } from '@wavegrid/settings';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
@@ -72,6 +73,70 @@ describe('createHttpApp', () => {
     expect(body.numCannons).toBe(layout.count);
     expect(body.layout).toBeDefined();
     expect(body.plugins).toEqual([]);
+  });
+
+  it('limits aircraft settings to admins and masks credentials without exporting them', async () => {
+    const path = `${base}/api/admin/aircraft-lockout`;
+    const op = await login('op', 'operatorpw');
+    expect((await fetch(path)).status).toBe(401);
+    expect((await fetch(path, { headers: { Authorization: `Bearer ${op.token}` } })).status).toBe(403);
+    const admin = await login('admin', 'secretpw');
+    const headers = { Authorization: `Bearer ${admin.token}`, 'Content-Type': 'application/json' };
+    const fixture = 'test-only-adapter-1234';
+    const config = {
+      enabled: true, site: { lat: 0, lon: 0 }, radiusNm: 2, pollIntervalMs: 1000,
+      maxSnapshotAgeMs: 3000, maxPositionAgeMs: 3000, clearHoldMs: 3000,
+      providers: [{ id: 'adsb-lol' }]
+    };
+    const patch = (body: unknown) => fetch(path, { method: 'PATCH', headers, body: JSON.stringify(body) });
+    const res = await patch({ config, secrets: { adsbLolApiKey: fixture, openSkyClientId: 'tiny' } });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('Cache-Control')).toBe('no-store');
+    const raw = await res.text();
+    expect(raw).not.toContain(fixture);
+    expect(raw).not.toContain('tiny');
+    expect(JSON.parse(raw)).toMatchObject({ config, secrets: { adsbLolApiKey: { set: true, last4: '1234' } } });
+    const store = openStore();
+    expect(store.getIntegrationSecret('demo', 'adsbLolApiKey')).toBe(fixture);
+    expect(JSON.stringify(store.exportProject('demo', { includeSecrets: true }))).not.toContain(fixture);
+    expect((await patch({ enabled: false, secrets: { adsbLolApiKey: null, openSkyClientId: null } })).status).toBe(200);
+    expect(store.getIntegrationSecret('demo', 'adsbLolApiKey')).toBeUndefined();
+    expect(store.getProjectConfig('demo')?.aircraftLockout?.enabled).toBe(false);
+  });
+
+  it('preserves unrelated config edits made while an aircraft policy PATCH is uploading', async () => {
+    const admin = await login('admin', 'secretpw');
+    const config: AircraftLockoutConfig = {
+      enabled: false, site: { lat: 0, lon: 0 }, radiusNm: 2, pollIntervalMs: 1000,
+      maxSnapshotAgeMs: 3000, maxPositionAgeMs: 3000, clearHoldMs: 3000, providers: []
+    };
+    const store = openStore();
+    const previous = store.getProjectConfig('demo')!;
+    const body = JSON.stringify({ config });
+    try {
+      const status = await new Promise<number | undefined>((resolve, reject) => {
+        const request = http.request(`${base}/api/admin/aircraft-lockout`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${admin.token}`, Expect: '100-continue',
+            'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body)
+          }
+        }, response => {
+          response.resume();
+          response.once('end', () => resolve(response.statusCode));
+        });
+        request.once('error', reject);
+        request.once('continue', () => {
+          store.saveProjectConfig('demo', { ...previous, simpleModeMax: 42 });
+          request.end(body);
+        });
+        request.flushHeaders();
+      });
+      expect(status).toBe(200);
+      expect(store.getProjectConfig('demo')).toMatchObject({ simpleModeMax: 42, aircraftLockout: config });
+    } finally {
+      store.saveProjectConfig('demo', previous);
+    }
   });
 
   it('serves index.html at / and for extensionless SPA routes', async () => {
