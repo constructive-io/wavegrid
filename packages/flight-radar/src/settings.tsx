@@ -5,6 +5,16 @@ import { useState } from 'react';
 
 import { DEFAULT_CONFIG, type RadarConfig } from './model';
 
+const configDraft = (config: RadarConfig) => ({
+  lat: String(config.lat),
+  lon: String(config.lon),
+  radiusYards: String(config.radiusYards),
+  searchRadiusNm: String(config.searchRadiusNm),
+  pollSeconds: String(config.pollSeconds),
+  holdMinutes: String(config.holdMinutes),
+  release: config.release
+});
+
 export function Settings({
   config,
   disabled,
@@ -14,7 +24,7 @@ export function Settings({
   disabled: boolean;
   onSave: (cfg: RadarConfig) => Promise<void>;
 }) {
-  const [draft, setDraft] = useState(config);
+  const [draft, setDraft] = useState(() => configDraft(config));
   const field = (
     key: keyof Omit<RadarConfig, 'release'>,
     name: string,
@@ -36,7 +46,7 @@ export function Settings({
         onChange={(e) =>
           setDraft({
             ...draft,
-            [key]: e.target.value === '' ? NaN : Number(e.target.value)
+            [key]: e.target.value
           })
         }
       />
@@ -46,7 +56,15 @@ export function Settings({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        void onSave(draft);
+        void onSave({
+          ...draft,
+          lat: Number(draft.lat),
+          lon: Number(draft.lon),
+          radiusYards: Number(draft.radiusYards),
+          searchRadiusNm: Number(draft.searchRadiusNm),
+          pollSeconds: Number(draft.pollSeconds),
+          holdMinutes: Number(draft.holdMinutes)
+        });
       }}
     >
       <div className="settings-grid">
@@ -88,7 +106,7 @@ export function Settings({
         <Button
           type="button"
           variant="ghost"
-          onClick={() => setDraft({ ...DEFAULT_CONFIG })}
+          onClick={() => setDraft(configDraft(DEFAULT_CONFIG))}
           disabled={disabled}
         >
           Reset fields
