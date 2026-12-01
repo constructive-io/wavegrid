@@ -25,6 +25,7 @@
     "dev:ui": "pnpm --filter @wavegrid/ui run dev",
     "dev:webgl": "pnpm --filter @wavegrid/webgl run dev",
     "dev:debug": "pnpm --filter @wavegrid/debug run dev",
+    "dev:radar": "pnpm --filter @wavegrid/flight-radar run dev",
     "gen:config": "node deploy/gen-config.js",
     "build:ui": "pnpm --filter @wavegrid/ui run build",
     "build:receiver": "pnpm --filter @wavegrid/receiver... run build",
