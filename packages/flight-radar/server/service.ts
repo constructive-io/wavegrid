@@ -145,7 +145,6 @@ export class RadarService {
       this.mode = mode;
       this.snapshot = undefined;
       this.error = undefined;
-      this.nextPollAtMs = undefined;
       this.holdingSince = undefined;
       this.engine = new AircraftLockout(lockoutConfig(config), this.clock);
     }
@@ -157,8 +156,14 @@ export class RadarService {
 
   async poll(): Promise<void> {
     if (this.mode !== 'live' || !this.liveAllowed || this.request) return;
-    if (this.nextPollAtMs && this.clock() < this.nextPollAtMs) return;
+    if (this.nextPollAtMs && this.clock() < this.nextPollAtMs) {
+      this.schedulePoll();
+      return;
+    }
     clearTimeout(this.timer);
+    // Reserve the interval before awaiting fetch so resetting settings while a
+    // request is in flight cannot immediately issue another provider request.
+    this.nextPollAtMs = this.clock() + this.config.pollSeconds * 1000;
     const revision = this.revision;
     const request = new AbortController();
     this.request = request;
@@ -198,13 +203,18 @@ export class RadarService {
       clearTimeout(timeout);
       if (revision === this.revision) {
         this.request = undefined;
-        this.timer = setTimeout(
-          () => void this.poll(),
-          Math.max(1, (this.nextPollAtMs ?? this.clock()) - this.clock())
-        );
-        this.timer.unref();
+        this.schedulePoll();
       }
     }
+  }
+
+  private schedulePoll(): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(
+      () => void this.poll(),
+      Math.max(1, (this.nextPollAtMs ?? this.clock()) - this.clock())
+    );
+    this.timer.unref();
   }
 
   state(): RadarState {
@@ -284,7 +294,7 @@ export class RadarService {
         })
         .sort((a, b) => a.distanceYards - b.distanceYards),
       snapshotAtMs: this.snapshot?.generatedAtMs,
-      nextPollAtMs: this.nextPollAtMs,
+      nextPollAtMs: this.mode === 'live' ? this.nextPollAtMs : undefined,
       holdRemainingMs:
         this.holdingSince === undefined
           ? 0

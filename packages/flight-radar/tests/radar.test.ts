@@ -136,6 +136,12 @@ test('live is explicit, uses a server-only header, caches reads, and inhibits on
     assert.equal(service.state().status.reason, 'clear');
     for (let i = 0; i < 5; i++) assert.equal(service.state().mode, 'live');
     assert.equal(calls, 2);
+    const nextPoll = service.state().nextPollAtMs;
+    await service.control({ config: { ...DEFAULT_CONFIG, pollSeconds: 5, release: 'on-exit', radiusYards: 200 } });
+    await service.control({ mode: 'demo' });
+    await service.control({ mode: 'live' });
+    assert.equal(calls, 2);
+    assert.equal(service.state().nextPollAtMs, nextPoll);
     assert(
       !JSON.stringify(service.state()).includes('test-only-not-a-real-key')
     );
@@ -179,6 +185,11 @@ test('CI cannot call the live provider even with an injected key; 429 observes b
     assert.equal(limited.state().nextPollAtMs, now + 120_000);
     await limited.poll();
     assert.equal(calls, 1);
+    await limited.control({ config: { ...DEFAULT_CONFIG, radiusYards: 200 } });
+    await limited.control({ mode: 'demo' });
+    await limited.control({ mode: 'live' });
+    assert.equal(calls, 1);
+    assert.equal(limited.state().nextPollAtMs, now + 120_000);
     now += 120_000;
     await limited.poll();
     assert.equal(calls, 2);
