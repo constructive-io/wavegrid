@@ -3,7 +3,7 @@ import L from 'leaflet';
 import { LocateFixed, Scan } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 
-import type { RadarState } from './model';
+import { DEFAULT_CONFIG, type RadarState } from './model';
 
 export function FlightMap({
   state,
@@ -19,6 +19,9 @@ export function FlightMap({
   const layer = useRef<L.LayerGroup | undefined>(undefined);
   const markers = useRef(new Map<string, L.Marker>());
   const { lat, lon, radiusYards } = state.config;
+  const siteName = lat === DEFAULT_CONFIG.lat && lon === DEFAULT_CONFIG.lon
+    ? 'Civic Center Plaza'
+    : 'Custom monitoring site';
 
   useEffect(() => {
     if (!element.current) return;
@@ -53,8 +56,7 @@ export function FlightMap({
 
   useEffect(() => {
     const overlays = layer.current;
-    const instance = map.current;
-    if (!overlays || !instance) return;
+    if (!overlays) return;
     overlays.clearLayers();
     L.circle([lat, lon], {
       radius: radiusYards * 0.9144,
@@ -74,6 +76,11 @@ export function FlightMap({
         direction: 'top'
       })
       .addTo(overlays);
+  }, [lat, lon, radiusYards]);
+
+  useEffect(() => {
+    const instance = map.current;
+    if (!instance) return;
     const ids = new Set(state.tracks.map(track => track.id));
     for (const [id, marker] of markers.current) {
       if (!ids.has(id)) {
@@ -105,7 +112,7 @@ export function FlightMap({
         markers.current.set(track.id, marker);
       }
     }
-  }, [state, selected, onSelect, lat, lon, radiusYards]);
+  }, [state.tracks, selected, onSelect]);
 
   useEffect(() => {
     if (selected) markers.current.get(selected)?.openPopup();
@@ -116,15 +123,12 @@ export function FlightMap({
       <div
         ref={element}
         className="flight-map"
-        aria-label="Aircraft map centered on Civic Center Plaza"
+        role="region"
+        aria-label={`Aircraft map: ${siteName}`}
       />
       <div className="map-heading">
         <span className="eyebrow">MONITORING SITE</span>
-        <strong>
-          {lat === 37.7795 && lon === -122.4176
-            ? 'Civic Center Plaza'
-            : 'Custom monitoring site'}
-        </strong>
+        <strong>{siteName}</strong>
         <span>
           {Math.abs(lat).toFixed(4)}° {lat >= 0 ? 'N' : 'S'} /{' '}
           {Math.abs(lon).toFixed(4)}° {lon >= 0 ? 'E' : 'W'}

@@ -62,6 +62,9 @@ test('HTTP demo protects a 100-yard zone, holds after departure, and fails close
       config: { ...DEFAULT_CONFIG, radiusYards: -1 }
     });
     assert.equal(invalid.status, 400);
+    const invalidScenario = await control({ scenario: ['inside'] });
+    assert.equal(invalidScenario.status, 400);
+    assert.equal((await state()).scenario, 'clear');
     const crossOrigin = await fetch(url, {
       method: 'POST',
       headers: {
@@ -100,6 +103,36 @@ test('demo departure clears even the largest configurable critical zone', async 
     assert.equal(service.state().tracks.some(track => track.inZone), false);
     now++;
     assert.equal(service.state().status.reason, 'clear');
+  } finally {
+    service.dispose();
+  }
+});
+
+test('manual blackout survives settings and feed changes until explicitly released', async () => {
+  let now = 1_800_000_000_000;
+  const service = new RadarService({
+    clock: () => now,
+    env: { ADSB_LOL_API_KEY: 'test-only' },
+    fetcher: async () => new Response(JSON.stringify({ now: now / 1000, ac: [] }))
+  });
+  try {
+    await service.control({ manual: true });
+    for (const config of [DEFAULT_CONFIG, { ...DEFAULT_CONFIG, radiusYards: 200, release: 'on-exit' as const }]) {
+      const current = await service.control({ config });
+      assert.equal(current.status.reason, 'manual');
+      assert.equal(current.status.inhibited, true);
+    }
+    for (const mode of ['live', 'demo'] as const) {
+      const current = await service.control({ mode });
+      assert.equal(current.status.reason, 'manual');
+    }
+    now += 10_000;
+    assert.equal(service.state().status.reason, 'manual');
+    await service.control({ manual: false });
+    now++;
+    assert.equal(service.state().status.reason, 'clear');
+    await service.control({ manual: true });
+    assert.notEqual((await service.control({ config: DEFAULT_CONFIG, manual: false })).status.reason, 'manual');
   } finally {
     service.dispose();
   }

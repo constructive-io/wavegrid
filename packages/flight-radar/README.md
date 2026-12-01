@@ -18,7 +18,7 @@ Open `http://127.0.0.1:3010`. The app always starts with synthetic demo data and
 
 For live testing, set `ADSB_LOL_API_KEY` in the server's environment before starting it, or put it in `packages/flight-radar/.env.local` (gitignored). Never prefix it with `VITE_`. The browser receives only a configured/not-configured flag; it cannot read or set the credential. The existing adsb.lol adapter sends the key in the server-side `x-api-key` header. No credentials or settings are saved to a show project.
 
-The local API is also installed by `pnpm --filter @wavegrid/flight-radar preview` after building. A static-only host cannot serve the local API. Both dev and preview bind to loopback by default; this is not a production service or a publicly deployed app.
+The local API is also installed by `pnpm --filter @wavegrid/flight-radar preview` after building. A static-only host cannot serve the local API. Both dev and preview bind to loopback by default; this is not a production service or a publicly deployed app. The lab trusts local callers that can reach the listener: they can read/change its shared in-memory state and explicitly activate the configured provider account. Loopback Host validation and same-origin writes prevent remote browser access, not access by other programs on the same machine. Run it only on a machine whose local users and programs you trust; do not publish or reverse-proxy the listener.
 
 ## Defaults and behavior
 
@@ -27,7 +27,7 @@ The local API is also installed by `pnpm --filter @wavegrid/flight-radar preview
 - Default release: **10 continuous minutes of fresh clear observations after the last detection**. Aircraft still inside never release just because a timer expires. The alternative, **on exit**, still requires a newer usable clear snapshot. Both modes start inhibited while establishing a clear feed.
 - Live polling: **30 seconds** by default (120 calls/hour), configurable from 5 to 120 seconds. The browser reads cached state every second, not the upstream API. Live polling continues until **Use demo** or server shutdown; keep provider quotas in mind. A 429 honors `Retry-After` and never retries faster than the configured interval.
 - Position age is limited to 30 seconds; snapshots expire after three polling intervals. Outages, stale data, and manual blackout inhibit the preview. The timer cannot clear an outage. Missing positions never establish absence of aircraft.
-- Demo scenarios cover entry, departure, and feed outage. Switching feeds or applying settings resets the preview/clear hold. Settings are in-memory only and reset on server restart.
+- Demo scenarios cover entry, departure, and feed outage. Switching feeds or applying settings resets the preview/clear hold but preserves manual blackout until explicitly released. Settings and manual blackout are in-memory only and reset on server restart.
 
 This is a feed explorer and behavior simulator, **not a hardware interlock or an airspace-clearance system**. A small radius and slow remote snapshots can miss aircraft crossing between observations. The app intentionally never sends output commands.
 
