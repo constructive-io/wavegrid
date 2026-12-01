@@ -1,0 +1,35 @@
+{
+  "name": "@wavegrid/flight-radar",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone local aircraft feed explorer and blackout simulator",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src server tests vite.config.ts --fix",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@constructive-io/ui": "^0.16.1",
+    "@base-ui/react": "^1.0.0",
+    "@wavegrid/aircraft-lockout": "workspace:*",
+    "@xyflow/react": "^12.10.0",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^0.525.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.10",
+    "@types/leaflet": "^1.9.21",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.1.10",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vite": "^6.0.7"
+  }
+}
