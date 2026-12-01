@@ -99,6 +99,7 @@ export class RadarService {
   private revision = 0;
   private liveRequests = 0;
   private holdingSince?: number;
+  private manual = false;
   private events: RadarState['events'] = [];
 
   constructor(options: Options = {}) {
@@ -120,7 +121,8 @@ export class RadarService {
       throw new Error('Invalid mode');
     if (
       body.scenario !== undefined &&
-      !['clear', 'inside', 'outage'].includes(String(body.scenario))
+      (typeof body.scenario !== 'string' ||
+        !['clear', 'inside', 'outage'].includes(body.scenario))
     )
       throw new Error('Invalid scenario');
     if (body.manual !== undefined && typeof body.manual !== 'boolean')
@@ -156,9 +158,13 @@ export class RadarService {
       this.error = undefined;
       this.holdingSince = undefined;
       this.engine = new AircraftLockout(lockoutConfig(config), this.clock);
+      this.engine.setManual(this.manual);
     }
     if (body.scenario !== undefined) this.scenario = body.scenario as Scenario;
-    if (typeof body.manual === 'boolean') this.engine.setManual(body.manual);
+    if (typeof body.manual === 'boolean') {
+      this.manual = body.manual;
+      this.engine.setManual(this.manual);
+    }
     if (mode === 'live' && reset) await this.poll();
     return this.state();
   }
