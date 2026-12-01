@@ -17,6 +17,7 @@ export function FlightMap({
   const element = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | undefined>(undefined);
   const layer = useRef<L.LayerGroup | undefined>(undefined);
+  const markers = useRef(new Map<string, L.Marker>());
   const { lat, lon, radiusYards } = state.config;
 
   useEffect(() => {
@@ -40,6 +41,7 @@ export function FlightMap({
     return () => {
       observer.disconnect();
       instance.remove();
+      markers.current.clear();
       map.current = undefined;
     };
     // The map persists while polling; site changes are handled below.
@@ -51,7 +53,8 @@ export function FlightMap({
 
   useEffect(() => {
     const overlays = layer.current;
-    if (!overlays) return;
+    const instance = map.current;
+    if (!overlays || !instance) return;
     overlays.clearLayers();
     L.circle([lat, lon], {
       radius: radiusYards * 0.9144,
@@ -71,6 +74,13 @@ export function FlightMap({
         direction: 'top'
       })
       .addTo(overlays);
+    const ids = new Set(state.tracks.map(track => track.id));
+    for (const [id, marker] of markers.current) {
+      if (!ids.has(id)) {
+        marker.remove();
+        markers.current.delete(id);
+      }
+    }
     for (const track of state.tracks) {
       const icon = L.divIcon({
         className: `aircraft-marker ${track.inZone ? 'threat' : ''} ${track.stale ? 'stale' : ''} ${selected === track.id ? 'selected' : ''}`,
@@ -80,17 +90,26 @@ export function FlightMap({
       });
       const text = document.createElement('div');
       text.textContent = `${track.id} · ${Math.round(track.distanceYards).toLocaleString()} yd from site · ${track.barometricFt === undefined ? 'altitude unknown' : `${track.barometricFt.toLocaleString()} ft barometric`}${track.stale ? ' · STALE' : ''}`;
-      const marker = L.marker([track.lat, track.lon], {
-        icon,
-        title: track.id,
-        alt: `Aircraft ${track.id}`
-      })
-        .bindPopup(text)
-        .on('click', () => onSelect(track.id))
-        .addTo(overlays);
-      if (selected === track.id) marker.openPopup();
+      const existing = markers.current.get(track.id);
+      if (existing) {
+        existing.setLatLng([track.lat, track.lon]).setIcon(icon).setPopupContent(text);
+      } else {
+        const marker = L.marker([track.lat, track.lon], {
+          icon,
+          title: track.id,
+          alt: `Aircraft ${track.id}`
+        })
+          .bindPopup(text, { autoPan: false })
+          .on('click', () => onSelect(track.id))
+          .addTo(instance);
+        markers.current.set(track.id, marker);
+      }
     }
   }, [state, selected, onSelect, lat, lon, radiusYards]);
+
+  useEffect(() => {
+    if (selected) markers.current.get(selected)?.openPopup();
+  }, [selected]);
 
   return (
     <div className="map-shell">
