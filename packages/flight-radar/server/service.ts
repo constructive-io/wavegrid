@@ -247,7 +247,10 @@ export class RadarService {
                   }
                 ]
                 : [])
-            ]
+            ].filter(track =>
+              track.id === 'DEMO-ZONE' ||
+              distanceNm(this.config, track) * YARDS_PER_NM > this.config.radiusYards
+            )
           };
       this.engine.update('adsb-lol', this.snapshot ?? null);
     }

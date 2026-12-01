@@ -89,6 +89,22 @@ test('HTTP demo protects a 100-yard zone, holds after departure, and fails close
   }
 });
 
+test('demo departure clears even the largest configurable critical zone', async () => {
+  let now = 1_800_000_000_000;
+  const service = new RadarService({ clock: () => now, env: {} });
+  try {
+    await service.control({ config: { ...DEFAULT_CONFIG, radiusYards: 20_000, release: 'on-exit' }, scenario: 'inside' });
+    assert.equal(service.state().status.reason, 'aircraft-nearby');
+    now++;
+    await service.control({ scenario: 'clear' });
+    assert.equal(service.state().tracks.some(track => track.inZone), false);
+    now++;
+    assert.equal(service.state().status.reason, 'clear');
+  } finally {
+    service.dispose();
+  }
+});
+
 test('live is explicit, uses a server-only header, caches reads, and inhibits on stale data', async () => {
   let now = 1_800_000_000_000;
   let calls = 0;
