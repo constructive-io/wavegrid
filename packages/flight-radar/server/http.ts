@@ -22,6 +22,15 @@ export function createRadarMiddleware(service: RadarService) {
       res.statusCode = code;
       res.end(JSON.stringify(value));
     };
+    // This middleware runs before Vite's own host check. Enforce the local
+    // boundary here too, including reads, to prevent DNS rebinding.
+    let localHost = false;
+    try {
+      const host = new URL(`http://${req.headers.host ?? ''}`);
+      localHost = ['localhost', '127.0.0.1', '[::1]'].includes(host.hostname) &&
+        !host.username && !host.password;
+    } catch { /* Invalid/missing Host is rejected below. */ }
+    if (!localHost) return send(403, { error: 'Local hosts only' });
     if (req.method === 'GET') return send(200, service.state());
     if (req.method !== 'POST') return send(405, { error: 'Use GET or POST' });
     // Local-only tool: reject cross-site writes and require JSON (no form posts).

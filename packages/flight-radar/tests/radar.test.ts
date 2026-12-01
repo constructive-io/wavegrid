@@ -3,7 +3,7 @@
 // A misplaced browser credential, missing CI guard, stale-feed clear, or unit
 // conversion error must fail here without making any external request.
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
+import { createServer, request } from 'node:http';
 import { test } from 'node:test';
 
 import { createRadarMiddleware } from '../server/http';
@@ -71,6 +71,16 @@ test('HTTP demo protects a 100-yard zone, holds after departure, and fails close
       body: '{}'
     });
     assert.equal(crossOrigin.status, 403);
+    for (const method of ['GET', 'POST']) {
+      const statusCode = await new Promise<number | undefined>((resolve, reject) => {
+        const req = request(url, { method, headers: {
+          Host: 'attacker.invalid', Origin: 'http://attacker.invalid', 'Content-Type': 'application/json'
+        } }, res => { res.resume(); resolve(res.statusCode); });
+        req.on('error', reject);
+        req.end(method === 'POST' ? '{}' : undefined);
+      });
+      assert.equal(statusCode, 403);
+    }
     current = await state();
     assert.equal(current.config.radiusYards, 100);
   } finally {
