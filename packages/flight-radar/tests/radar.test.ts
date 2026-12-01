@@ -197,3 +197,31 @@ test('CI cannot call the live provider even with an injected key; 429 observes b
     limited.dispose();
   }
 });
+
+test('increasing the poll interval delays the next live request without discarding backoff', async () => {
+  const start = 1_800_000_000_000;
+  let now = start;
+  let calls = 0;
+  const service = new RadarService({
+    clock: () => now,
+    env: { ADSB_LOL_API_KEY: 'test-only' },
+    fetcher: async () => {
+      calls++;
+      return new Response(JSON.stringify({ now: now / 1000, ac: [] }));
+    }
+  });
+  try {
+    await service.control({ mode: 'live' });
+    now += 1_000;
+    await service.control({ config: { ...DEFAULT_CONFIG, pollSeconds: 120 } });
+    assert.equal(service.state().nextPollAtMs, start + 120_000);
+    now = start + 30_000;
+    await service.poll();
+    assert.equal(calls, 1);
+    now = start + 120_000;
+    await service.poll();
+    assert.equal(calls, 2);
+  } finally {
+    service.dispose();
+  }
+});

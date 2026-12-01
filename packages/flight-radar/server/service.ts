@@ -93,6 +93,7 @@ export class RadarService {
   private snapshot?: AircraftSnapshot;
   private error?: string;
   private nextPollAtMs?: number;
+  private lastPollAtMs?: number;
   private timer?: ReturnType<typeof setTimeout>;
   private request?: AbortController;
   private revision = 0;
@@ -141,6 +142,14 @@ export class RadarService {
     const reset = mode !== this.mode || body.config !== undefined;
     if (reset) {
       this.dispose();
+      if (this.lastPollAtMs !== undefined) {
+        // Recalculate for a longer interval, but never shorten an outstanding
+        // interval or provider Retry-After when settings/mode change.
+        this.nextPollAtMs = Math.max(
+          this.nextPollAtMs ?? 0,
+          this.lastPollAtMs + config.pollSeconds * 1000
+        );
+      }
       this.config = config;
       this.mode = mode;
       this.snapshot = undefined;
@@ -163,7 +172,8 @@ export class RadarService {
     clearTimeout(this.timer);
     // Reserve the interval before awaiting fetch so resetting settings while a
     // request is in flight cannot immediately issue another provider request.
-    this.nextPollAtMs = this.clock() + this.config.pollSeconds * 1000;
+    this.lastPollAtMs = this.clock();
+    this.nextPollAtMs = this.lastPollAtMs + this.config.pollSeconds * 1000;
     const revision = this.revision;
     const request = new AbortController();
     this.request = request;
@@ -186,7 +196,8 @@ export class RadarService {
       this.snapshot = snapshot;
       this.engine.update('adsb-lol', snapshot);
       this.error = undefined;
-      this.nextPollAtMs = this.clock() + this.config.pollSeconds * 1000;
+      this.lastPollAtMs = this.clock();
+      this.nextPollAtMs = this.lastPollAtMs + this.config.pollSeconds * 1000;
     } catch (error) {
       if (revision !== this.revision) return;
       this.engine.update('adsb-lol', null);
@@ -195,8 +206,9 @@ export class RadarService {
         error instanceof ProviderRateLimit
           ? 'Rate limited by adsb.lol; waiting before retry.'
           : 'Feed unavailable: check the key, connectivity, or provider response.';
+      this.lastPollAtMs = this.clock();
       this.nextPollAtMs = Math.max(
-        this.clock() + this.config.pollSeconds * 1000,
+        this.lastPollAtMs + this.config.pollSeconds * 1000,
         error instanceof ProviderRateLimit ? error.retryAtMs : 0
       );
     } finally {
