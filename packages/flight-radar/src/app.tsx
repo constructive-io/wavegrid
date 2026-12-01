@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { requestRadar } from './api';
 import { FlightMap } from './map';
 import type { RadarState, Scenario } from './model';
 import { Settings } from './settings';
@@ -47,12 +48,7 @@ export function App() {
     const controller = new AbortController();
     const read = async () => {
       try {
-        const response = await fetch('/api/radar', {
-          signal: controller.signal,
-          cache: 'no-store'
-        });
-        if (!response.ok) throw new Error('Local radar server unavailable');
-        const data = await response.json();
+        const data = await requestRadar(undefined, controller.signal);
         if (active) {
           setState(data);
           setOffline(false);
@@ -75,13 +71,7 @@ export function App() {
     setPending(true);
     setError('');
     try {
-      const response = await fetch('/api/radar', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      const value = await response.json();
-      if (!response.ok) throw new Error(value.error ?? 'Request failed');
+      const value = await requestRadar(body);
       setState(value);
       setOffline(false);
     } catch (err) {

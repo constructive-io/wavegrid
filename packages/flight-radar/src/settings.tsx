@@ -97,7 +97,7 @@ export function Settings({
       </div>
       <p className="hint">
         All altitudes count. The radius is horizontal distance, not height.
-        Changes restart the simulation and clear hold.
+        Changes restart the simulation and clear hold, but preserve manual blackout.
       </p>
       <div className="form-actions">
         <Button type="submit" disabled={disabled}>
