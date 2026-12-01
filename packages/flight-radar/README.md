@@ -2,6 +2,8 @@
 
 A standalone Vite + React app using the [Constructive Blocks UI](https://github.com/constructive-io/blocks) npm package. It reuses `@wavegrid/aircraft-lockout` for provider normalization and blackout decisions, but does **not** connect to a WaveGrid brain, receiver, OSC endpoint, or physical laser output.
 
+The [adsb.lol API reference](./adsb-lol.md) preserves the supplied request examples, current plan limits, and 429/backoff guidance without any credential or private dashboard link.
+
 ## Run locally
 
 Use Node 22 and pnpm 10 (matching CI). From the repository root:
