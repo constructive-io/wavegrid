@@ -272,6 +272,30 @@ h1 {
   gap: 6px;
   align-items: center;
 }
+.map-legend {
+  flex-wrap: wrap;
+}
+.trail-key {
+  width: 18px;
+  border-top: 2px solid #a2e4d2;
+}
+.map-visualization {
+  position: absolute;
+  left: 18px;
+  bottom: 76px;
+  z-index: 500;
+  display: flex;
+  gap: 6px;
+}
+.map-visualization button {
+  height: 28px;
+  font-size: 10px;
+  background: #17212bea;
+}
+.map-visualization button[aria-pressed='true'] {
+  border-color: #a2e4d2;
+  color: #a2e4d2;
+}
 .map-footer {
   font-size: 10px;
   color: #94a3af;
