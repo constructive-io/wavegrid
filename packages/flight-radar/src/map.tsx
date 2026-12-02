@@ -9,7 +9,7 @@ import { DEFAULT_CONFIG, type RadarState } from './model';
 export function FlightMap({
   state,
   selected,
-  onSelect,
+  onSelect
 }: {
   state: RadarState;
   selected?: string;
@@ -36,12 +36,12 @@ export function FlightMap({
     const instance = L.map(element.current, {
       center: [lat, lon],
       zoom: 13,
-      zoomControl: false,
+      zoomControl: false
     });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution:
         '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      maxZoom: 19,
+      maxZoom: 19
     }).addTo(instance);
     L.control.zoom({ position: 'bottomright' }).addTo(instance);
     L.control.scale({ position: 'bottomleft', imperial: true }).addTo(instance);
@@ -73,17 +73,17 @@ export function FlightMap({
       color: '#ffbb64',
       weight: 2,
       fillOpacity: 0.16,
-      dashArray: '5 5',
+      dashArray: '5 5'
     }).addTo(overlays);
     L.circleMarker([lat, lon], {
       radius: 5,
       color: '#fff',
       fillColor: '#ffbb64',
       fillOpacity: 1,
-      weight: 2,
+      weight: 2
     })
       .bindTooltip(`Monitoring site · ${radiusYards} yd zone`, {
-        direction: 'top',
+        direction: 'top'
       })
       .addTo(overlays);
   }, [lat, lon, radiusYards]);
@@ -95,7 +95,7 @@ export function FlightMap({
   useEffect(() => {
     aircraft.current?.update(state.tracks, selected, onSelect, {
       trails,
-      motion: motion && !reducedMotion && !state.error,
+      motion: motion && !reducedMotion && !state.error
     });
   }, [
     state.tracks,
@@ -105,7 +105,7 @@ export function FlightMap({
     motion,
     reducedMotion,
     state.error,
-    feedSite,
+    feedSite
   ]);
 
   return (
