@@ -34,6 +34,7 @@ interface AircraftEntry {
     toAtMs: number;
     startedAt: number;
     duration: number;
+    path: Observation[];
   };
 }
 
@@ -121,11 +122,22 @@ export class AircraftLayer {
       } else if (changed) {
         entry.history.push(observation);
         if (motion && !track.stale) {
+          // Rendering retention must not discard a segment that is still being animated.
+          const pending = [
+            ...(entry.movement?.path ?? []),
+            ...entry.history
+          ].filter(point => point.atMs > entry.displayedAtMs);
+          const path = [
+            { position: entry.marker.getLatLng(), atMs: entry.displayedAtMs },
+            ...[...new Map(pending.map(point => [point.atMs, point])).values()]
+              .sort((a, b) => a.atMs - b.atMs)
+          ];
           entry.movement = {
             fromAtMs: entry.displayedAtMs,
             toAtMs: observation.atMs,
             startedAt: performance.now(),
-            duration: Math.min(elapsed, this.options.maxAnimationMs)
+            duration: Math.min(elapsed, this.options.maxAnimationMs),
+            path
           };
         } else {
           entry.movement = undefined;
@@ -217,11 +229,11 @@ export class AircraftLayer {
         );
         entry.displayedAtMs =
           movement.fromAtMs + (movement.toAtMs - movement.fromAtMs) * progress;
-        const nextIndex = entry.history.findIndex(
+        const nextIndex = movement.path.findIndex(
           (point) => point.atMs >= entry.displayedAtMs
         );
-        const to = entry.history[nextIndex] ?? entry.latest;
-        const from = entry.history[Math.max(0, nextIndex - 1)] ?? to;
+        const to = movement.path[nextIndex] ?? entry.latest;
+        const from = movement.path[Math.max(0, nextIndex - 1)] ?? to;
         const fraction =
           to.atMs === from.atMs
             ? 1
