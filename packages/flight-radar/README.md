@@ -28,12 +28,15 @@ The local API is also installed by `pnpm --filter @wavegrid/flight-radar preview
 - Live polling: **30 seconds** by default (120 calls/hour), configurable from 5 to 120 seconds. The browser reads cached state every second, not the upstream API. Live polling continues until **Use demo** or server shutdown; keep provider quotas in mind. A 429 honors `Retry-After` and never retries faster than the configured interval.
 - Position age is limited to 30 seconds; snapshots expire after three polling intervals. Outages, stale data, and manual blackout inhibit the preview. The timer cannot clear an outage. Missing positions never establish absence of aircraft.
 - Demo scenarios cover entry, departure, and feed outage. Switching feeds or applying settings resets the preview/clear hold but preserves manual blackout until explicitly released. Settings and manual blackout are in-memory only and reset on server restart.
+- The map shows up to five minutes of observed aircraft trails (bounded to 64 points per aircraft). **Motion** interpolates between received positions and stops at the last report; it does not predict future routes or extrapolate aircraft positions. **Trails** and **Motion** can be toggled independently. Reduced-motion preferences disable animation. Trails reset when the feed/site/search area changes, disappear with removed aircraft, and break across long gaps or reordered positions. Blackout decisions always use reported positions, never the visual interpolation.
 
 This is a feed explorer and behavior simulator, **not a hardware interlock or an airspace-clearance system**. A small radius and slow remote snapshots can miss aircraft crossing between observations. The app intentionally never sends output commands.
 
 ## Architecture and verification
 
 `server/service.ts` owns the provider, bounded polling, cache, and existing lockout engine. `server/http.ts` exposes a small same-origin JSON surface through a Vite plugin. `src/model.ts` is the shared type/default contract; UI, map, and settings are separate React modules. Credentials stay entirely on the Node side.
+
+`src/aircraft-layer.ts` owns the display-only marker lifecycle, bounded history, and animation scheduler. `AircraftLayerOptions` configures history retention, point limits, gap handling, and maximum animation duration independently of feed polling or lockout policy. Animation frames are scheduled only while aircraft are moving and are canceled when the layer is cleared.
 
 ```sh
 pnpm --filter @wavegrid/flight-radar build
