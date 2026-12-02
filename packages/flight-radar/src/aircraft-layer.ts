@@ -185,7 +185,8 @@ export class AircraftLayer {
     }
     if (selected && selected !== this.selected)
       this.entries.get(selected)?.marker.openPopup();
-    this.selected = selected;
+    this.selected =
+      selected && this.entries.has(selected) ? selected : undefined;
     this.startAnimation();
   }
 
@@ -247,6 +248,7 @@ export class AircraftLayer {
   clear(): void {
     if (this.frame !== undefined) cancelAnimationFrame(this.frame);
     this.frame = undefined;
+    this.selected = undefined;
     for (const entry of this.entries.values()) {
       entry.marker.remove();
       entry.trail.remove();
