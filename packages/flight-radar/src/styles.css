@@ -242,11 +242,22 @@ h1 {
   font-size: 8px;
   color: #d3ad7a;
 }
-.map-actions {
+.map-tools {
   position: absolute;
-  top: 20px;
-  right: 18px;
+  bottom: 34px;
+  left: 18px;
+  right: 60px;
   z-index: 500;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+.map-tools button {
+  pointer-events: auto;
+}
+.map-actions {
   display: flex;
   gap: 6px;
 }
@@ -255,10 +266,7 @@ h1 {
   background: #17212bea;
 }
 .map-legend {
-  position: absolute;
-  bottom: 34px;
-  left: 18px;
-  z-index: 500;
+  flex-basis: 100%;
   display: flex;
   gap: 16px;
   padding: 8px 11px;
@@ -271,6 +279,26 @@ h1 {
   display: flex;
   gap: 6px;
   align-items: center;
+}
+.map-legend {
+  flex-wrap: wrap;
+}
+.trail-key {
+  width: 18px;
+  border-top: 2px solid #a2e4d2;
+}
+.map-visualization {
+  display: flex;
+  gap: 6px;
+}
+.map-visualization button {
+  height: 28px;
+  font-size: 10px;
+  background: #17212bea;
+}
+.map-visualization button[aria-pressed='true'] {
+  border-color: #a2e4d2;
+  color: #a2e4d2;
 }
 .map-footer {
   font-size: 10px;
@@ -661,12 +689,6 @@ select {
     grid-template-columns: minmax(0, 1fr) 275px;
     gap: 15px;
   }
-  .map-actions {
-    top: auto;
-    bottom: 70px;
-    left: 18px;
-    right: auto;
-  }
   .settings-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -762,7 +784,10 @@ select {
   .map-legend {
     gap: 9px;
     font-size: 9px;
+  }
+  .map-tools {
     left: 10px;
+    right: 45px;
   }
   .map-shell {
     height: 380px;
