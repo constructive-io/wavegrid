@@ -9,7 +9,7 @@ import { DEFAULT_CONFIG, type RadarState } from './model';
 export function FlightMap({
   state,
   selected,
-  onSelect
+  onSelect,
 }: {
   state: RadarState;
   selected?: string;
@@ -36,12 +36,12 @@ export function FlightMap({
     const instance = L.map(element.current, {
       center: [lat, lon],
       zoom: 13,
-      zoomControl: false
+      zoomControl: false,
     });
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution:
         '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-      maxZoom: 19
+      maxZoom: 19,
     }).addTo(instance);
     L.control.zoom({ position: 'bottomright' }).addTo(instance);
     L.control.scale({ position: 'bottomleft', imperial: true }).addTo(instance);
@@ -73,17 +73,17 @@ export function FlightMap({
       color: '#ffbb64',
       weight: 2,
       fillOpacity: 0.16,
-      dashArray: '5 5'
+      dashArray: '5 5',
     }).addTo(overlays);
     L.circleMarker([lat, lon], {
       radius: 5,
       color: '#fff',
       fillColor: '#ffbb64',
       fillOpacity: 1,
-      weight: 2
+      weight: 2,
     })
       .bindTooltip(`Monitoring site · ${radiusYards} yd zone`, {
-        direction: 'top'
+        direction: 'top',
       })
       .addTo(overlays);
   }, [lat, lon, radiusYards]);
@@ -95,7 +95,7 @@ export function FlightMap({
   useEffect(() => {
     aircraft.current?.update(state.tracks, selected, onSelect, {
       trails,
-      motion: motion && !reducedMotion && !state.error
+      motion: motion && !reducedMotion && !state.error,
     });
   }, [
     state.tracks,
@@ -105,7 +105,7 @@ export function FlightMap({
     motion,
     reducedMotion,
     state.error,
-    feedSite
+    feedSite,
   ]);
 
   return (
@@ -124,57 +124,62 @@ export function FlightMap({
           {Math.abs(lon).toFixed(4)}° {lon >= 0 ? 'E' : 'W'}
         </span>
       </div>
-      <div className="map-actions">
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => map.current?.setView([lat, lon], 17)}
+      <div className="map-tools">
+        <div className="map-actions">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => map.current?.setView([lat, lon], 17)}
+          >
+            <LocateFixed />
+            Critical zone
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => map.current?.setView([lat, lon], 11)}
+          >
+            <Scan />
+            Regional view
+          </Button>
+        </div>
+        <div
+          className="map-visualization"
+          aria-label="Aircraft display controls"
         >
-          <LocateFixed />
-          Critical zone
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => map.current?.setView([lat, lon], 11)}
-        >
-          <Scan />
-          Regional view
-        </Button>
-      </div>
-      <div className="map-legend">
-        <span>
-          <i className="dot amber" />
-          Critical zone · {radiusYards} yd
-        </span>
-        <span>
-          <i className="dot mint" />
-          Interpolated aircraft
-        </span>
-        <span>
-          <i className="trail-key" />
-          Observed trail · 5 min
-        </span>
-      </div>
-      <div className="map-visualization" aria-label="Aircraft display controls">
-        <Button
-          size="sm"
-          variant="outline"
-          aria-pressed={trails}
-          onClick={() => setTrails(!trails)}
-        >
-          <Route /> Trails
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          aria-pressed={motion && !reducedMotion}
-          disabled={reducedMotion}
-          title="Smooth movement between reported positions; respects reduced motion"
-          onClick={() => setMotion(!motion)}
-        >
-          <Play /> Motion
-        </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-pressed={trails}
+            onClick={() => setTrails(!trails)}
+          >
+            <Route /> Trails
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            aria-pressed={motion && !reducedMotion}
+            disabled={reducedMotion}
+            title="Smooth movement between reported positions; respects reduced motion"
+            onClick={() => setMotion(!motion)}
+          >
+            <Play /> Motion
+          </Button>
+        </div>
+        <div className="map-legend">
+          <span>
+            <i className="dot amber" />
+            Critical zone · {radiusYards} yd
+          </span>
+          <span>
+            <i className="dot mint" />
+            Interpolated aircraft
+          </span>
+          <span>
+            <i className="trail-key" />
+            Observed trail · 5 min
+          </span>
+        </div>
       </div>
     </div>
   );
