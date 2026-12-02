@@ -252,6 +252,10 @@ h1 {
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 8px;
+  pointer-events: none;
+}
+.map-tools button {
+  pointer-events: auto;
 }
 .map-actions {
   display: flex;
