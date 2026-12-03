@@ -41,6 +41,8 @@ it.each([
   expect(assessment(4000).assessment.airspace).toBe('AIRCRAFT_DEPARTED');
   expect(assessment(5000).assessment.airspace).toBe('CLEAR');
   expect(assessment(6001).emergencyLatched).toBe(true);
+  expect(assessment(6002)).toMatchObject({ emergencyLatched: false, suspended: true });
+  expect(assessment(6003).suspended).toBe(false);
   expect(assessment(21000).assessment.airspace).toBe('UNKNOWN');
   expect(result.audit).toEqual(expect.arrayContaining([
     expect.objectContaining({ type: 'operator', action: 'false-positive', accepted: true, note: 'Training flight' }),
@@ -50,7 +52,7 @@ it.each([
   expect(commands).toEqual(autoOff ? [
     [1000, 'suspend'], [autoOn ? 5000 : 5002, 'resume'], [6000, 'emergency-stop'],
     [6003, 'resume'], [21000, 'suspend']
-  ] : [[6000, 'emergency-stop']]);
+  ] : [[6000, 'emergency-stop'], [6003, 'resume']]);
 });
 
 it('rejects unsupported modes and malformed recordings instead of simulating clearance', () => {

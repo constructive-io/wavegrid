@@ -79,7 +79,7 @@ export function replayAircraft(recording: unknown, settings: AircraftLockoutSett
         assessment = monitor.assess();
       } else {
         const accepted = action === 'emergency-stop' || (!!actor && (
-          action === 'reset-emergency' ? actuator.emergencyLatched : config.autoOff && canResume && actuator.suspended));
+          action === 'reset-emergency' ? actuator.emergencyLatched : canResume && actuator.suspended));
         record({ type: 'operator', atMs: now, actor, action, accepted });
         if (accepted && action === 'reset-emergency') actuator.emergencyLatched = false;
         if (accepted && action === 'resume') actuator.command('resume');
