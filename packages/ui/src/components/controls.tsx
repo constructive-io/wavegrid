@@ -8,8 +8,8 @@ export function MasterControlsToggle({ expanded, disabled, onToggle }: {
     <button type="button" aria-label="Master controls" aria-expanded={active} disabled={disabled} onClick={onToggle}
       className="flex items-center justify-center transition-all disabled:opacity-50"
       style={{
-        width: 40,
-        height: 40,
+        width: 44,
+        height: 44,
         borderRadius: 10,
         background: active ? 'rgba(74,124,255,0.15)' : '#12121a',
         border: `1px solid ${active ? '#4a7cff' : '#1a1a25'}`,

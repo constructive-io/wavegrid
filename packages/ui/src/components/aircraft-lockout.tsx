@@ -1,10 +1,11 @@
 import type { WavegridConfig } from '@wavegrid/layout';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { AircraftBasicsFields } from '@/components/aircraft-basics';
 import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
 import { AircraftStatusCard } from '@/components/aircraft-status-card';
-import { AircraftStatusPill, useAircraftDisclosure } from '@/components/aircraft-status-disclosure';
+import { AircraftStatusPill, showAircraftControl, useAircraftDisclosure } from '@/components/aircraft-status-disclosure';
 import { IntegrationSecret, type IntegrationSecretStatus } from '@/components/integration-secret';
 import type { AircraftStatus } from '@/lib/socket-state';
 
@@ -292,7 +293,7 @@ export function useAircraftSound(warning: AircraftStatus['warning'], active: boo
   return { enabled, unavailable, toggle };
 }
 
-export function AircraftLockoutControl({ status, connected, adminToken, send, sound, settingsOpen = false, onSettingsOpenChange }: {
+export function AircraftLockoutControl({ status, connected, adminToken, send, sound, settingsOpen = false, onSettingsOpenChange, pillContainer }: {
   status?: AircraftStatus;
   connected: boolean;
   adminToken: string | null;
@@ -300,6 +301,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   sound: ReturnType<typeof useAircraftSound>;
   settingsOpen?: boolean;
   onSettingsOpenChange?(open: boolean): void;
+  pillContainer?: HTMLElement | null;
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [report, setReport] = useState<{ warningId: string; note: string }>();
@@ -336,6 +338,16 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
     : warning || airspace === 'UNKNOWN' || airspace === 'AIRCRAFT_DETECTED' ? 'caution' : 'neutral';
   const pillLabel = airspace === 'CLEAR' && radius ? `Clear · ${radius}` : summary;
   const announcement = warning && !warning.acknowledgedBy ? `${warning.severity} warning. ${pillLabel}` : pillLabel;
+
+  if (!showAircraftControl(status, connected)) return null;
+
+  const pill = (
+    <AircraftStatusPill label={pillLabel} mode={modeLabel} tone={tone} buttonRef={focusDisclosureButton}
+      onExpand={() => {
+        moveDisclosureFocus.current = true;
+        disclosure.expand();
+      }} />
+  );
 
   const card = (
     <AircraftStatusCard title={summary} tone={tone} mode={modeLabel} radius={radius}
@@ -411,14 +423,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   return (
     <div className={settingsOpen ? 'flex min-h-0 flex-1 flex-col' : 'shrink-0'}>
       <span className="sr-only" role="status">Aircraft safety: {announcement}</span>
-      {disclosure.expanded ? card : <AircraftStatusPill
-        label={pillLabel}
-        mode={modeLabel} tone={tone} buttonRef={focusDisclosureButton}
-        onExpand={() => {
-          moveDisclosureFocus.current = true;
-          disclosure.expand();
-        }}
-      />}
+      {disclosure.expanded ? card : pillContainer ? createPortal(pill, pillContainer) : pillContainer === undefined ? pill : null}
       {adminToken && settingsOpen && <AircraftSettingsDialog close={closeSettings}>
         <AircraftSettings key={adminToken} token={adminToken} />
       </AircraftSettingsDialog>}

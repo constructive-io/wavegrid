@@ -49,14 +49,32 @@ it.each([
   expect(html).toMatch(/<div hidden=""[^>]*>.*Source: readsb/);
 });
 
-it.each([['CLEAR', 'Clear · 2 mi'], ['DISABLED', 'Monitoring off']])('renders a compact pill for %s', (airspace, label) => {
+it('renders a compact pill when clear', () => {
   const markup = renderToStaticMarkup(<AircraftLockoutControl
-    status={{ reason: 'holding', inhibited: false, mode: 'WARNING_ONLY', airspace, radiusNm: 2 * 1609.344 / 1852 }}
+    status={{ reason: 'holding', inhibited: false, mode: 'WARNING_ONLY', airspace: 'CLEAR', radiusNm: 2 * 1609.344 / 1852 }}
     connected adminToken={null} send={jest.fn()} sound={muted}
   />);
-  expect(markup).toContain(`role="status">Aircraft safety: ${label}</span>`);
+  expect(markup).toContain('role="status">Aircraft safety: Clear · 2 mi</span>');
   expect(markup).toMatch(/<button[^>]*aria-expanded="false"[^>]*min-h-11/);
   expect(markup).not.toContain('aria-label="Aircraft safety"');
+});
+
+it.each([undefined, { reason: 'disabled', inhibited: false, airspace: 'DISABLED' }])('renders nothing without aircraft monitoring (%j)', status => {
+  expect(renderToStaticMarkup(<AircraftLockoutControl status={status}
+    connected adminToken="fixture" send={jest.fn()} sound={muted}
+  />)).toBe('');
+});
+
+it('does not hide an active warning even when monitoring is disabled', () => {
+  const markup = renderToStaticMarkup(<AircraftLockoutControl
+    status={{
+      reason: 'disabled', inhibited: false, airspace: 'DISABLED',
+      warning: { id: 'w1', severity: 'critical', notification: 1, acknowledgementRequired: true }
+    }}
+    connected adminToken="fixture" send={jest.fn()} sound={muted}
+  />);
+  expect(markup).toContain('Acknowledge warning');
+  expect(markup).not.toContain('Enable aircraft sound');
 });
 
 it('renders a single announcement before either the pill or the full card', () => {
@@ -115,6 +133,7 @@ it('cannot dismiss an unacknowledged warning and reopens for each new warning', 
 
 it('renders the shared sound preference on a newly mounted control', () => {
   const markup = renderToStaticMarkup(<AircraftLockoutControl
+    status={{ reason: 'feed-unavailable', inhibited: false, airspace: 'UNKNOWN' }}
     connected adminToken={null} send={jest.fn()} sound={{ ...muted, enabled: true }}
   />);
   expect(markup).toContain('aria-pressed="true"');

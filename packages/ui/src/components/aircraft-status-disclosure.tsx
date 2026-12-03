@@ -15,6 +15,10 @@ interface DisclosureState {
   dismissed: boolean;
 }
 
+export function showAircraftControl(status: AircraftStatus | undefined, connected: boolean) {
+  return !!status && (status.airspace !== 'DISABLED' || (connected && !!status.warning));
+}
+
 export function aircraftDisclosure(input: DisclosureInput, previous?: DisclosureState, action?: 'expand' | 'collapse') {
   const { airspace, warning, pinned } = input;
   const warningId = warning?.id;
@@ -49,10 +53,10 @@ export function AircraftStatusPill({ label, mode, tone, onExpand, buttonRef }: {
   const dot = { clear: 'bg-emerald-300', neutral: 'bg-slate-400', caution: 'bg-amber-300', danger: 'bg-rose-300' }[tone];
   return (
     <button ref={buttonRef} type="button" aria-expanded={false} onClick={onExpand}
-      className="mx-2 my-1 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 bg-surface-2 px-3 text-sm font-semibold text-text transition-[opacity,background-color] duration-150 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-sky-300 motion-reduce:transition-none motion-safe:starting:opacity-75 sm:mx-4">
+      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-surface-2 px-2.5 text-xs font-semibold whitespace-nowrap text-text transition-[opacity,background-color] duration-150 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-sky-300 motion-reduce:transition-none motion-safe:starting:opacity-75 sm:gap-2 sm:px-3 sm:text-sm">
       <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${dot}`} />
       <span className="sr-only">Aircraft safety: </span><span>{label}</span><span className="sr-only"> · {mode}</span>
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="hidden sm:block">
         <path d="m4 6 4 4 4-4" />
       </svg>
     </button>
