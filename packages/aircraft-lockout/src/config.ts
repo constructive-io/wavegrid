@@ -30,6 +30,15 @@ export interface AircraftLockoutConfig {
 
 export type AircraftLockoutSettings = Pick<AircraftLockoutConfig, 'site' | 'radiusNm'> &
   Partial<AircraftLockoutConfig>;
+export type AircraftBasics = Pick<AircraftLockoutConfig, 'enabled' | 'site' | 'radiusNm'>;
+
+export function updateAircraftBasics(previous: AircraftLockoutSettings | undefined, basics: unknown): AircraftLockoutSettings {
+  if (!isRecord(basics) || typeof basics.enabled !== 'boolean' || basics.radiusNm === undefined) {
+    throw new Error('aircraftLockout: specify monitoring, site and protected radius');
+  }
+  const { enabled, site, radiusNm } = validateAircraftLockout({ ...previous, enabled: basics.enabled, site: basics.site, radiusNm: basics.radiusNm });
+  return { ...previous, enabled, site, radiusNm };
+}
 
 export function aircraftMode({ autoOff, autoOn }: Pick<AircraftLockoutConfig, 'autoOff' | 'autoOn'>): AircraftMode {
   return !autoOff ? 'WARNING_ONLY' : autoOn ? 'AUTO_OFF_AUTO_ON' : 'AUTO_OFF_MANUAL_ON';

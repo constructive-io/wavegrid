@@ -1,7 +1,7 @@
 // Pure helpers that translate between the flattened EditableConfig the renderer
 // binds to and the stored ProjectConfig (Partial<WavegridConfig>). Kept out of
 // ipc.ts so the mapping is unit-checkable and has no Electron/store imports.
-import { validateAircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
+import { updateAircraftBasics, validateAircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
 import {
   DEFAULT_CONFIG,
   getPresetNames,
@@ -129,9 +129,11 @@ export function applyEditable(existing: ProjectConfig | null, edit: EditableConf
   };
   if (edit.receiverServer.trim()) receiver.server = parseBrainUrl(edit.receiverServer);
   else delete receiver.server;
+  const aircraft = edit.aircraftBasics !== undefined ? updateAircraftBasics(prev.aircraftLockout, edit.aircraftBasics)
+    : edit.aircraftLockout !== undefined ? validateAircraftLockoutSettings(edit.aircraftLockout) : undefined;
   return {
     ...prev,
-    ...(edit.aircraftLockout !== undefined ? { aircraftLockout: validateAircraftLockoutSettings(edit.aircraftLockout) } : {}),
+    ...(aircraft ? { aircraftLockout: aircraft } : {}),
     layout: edit.layout.kind === 'fixtures' && prev.layout?.kind === 'fixtures' ? prev.layout : buildLayoutSpec(edit.layout),
     mode: edit.mode,
     simpleModeMax: edit.simpleModeMax,

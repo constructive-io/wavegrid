@@ -132,6 +132,26 @@ describe('createHttpApp', () => {
     }
   });
 
+  it('saves only basic aircraft fields and leaves omitted advanced values automatic', async () => {
+    const admin = await login('admin', 'secretpw');
+    const store = openStore();
+    const previous = store.getProjectConfig('demo')!;
+    const saved = { site: { lat: 0, lon: 0 }, radiusNm: 2, autoOff: true, notificationIntervalMs: 20000 };
+    const basics = { enabled: true, site: { lat: 1, lon: 2 }, radiusNm: 3 };
+    try {
+      store.saveProjectConfig('demo', { ...previous, aircraftLockout: saved });
+      const response = await fetch(`${base}/api/admin/aircraft-lockout`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${admin.token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ basics })
+      });
+      expect(response.status).toBe(200);
+      expect(store.getProjectConfig('demo')?.aircraftLockout).toEqual({ ...saved, ...basics });
+    } finally {
+      store.saveProjectConfig('demo', previous);
+    }
+  });
+
   it('preserves unrelated config edits made while an aircraft policy PATCH is uploading', async () => {
     const admin = await login('admin', 'secretpw');
     const config: AircraftLockoutSettings = {

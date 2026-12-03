@@ -69,6 +69,7 @@ export interface NewProjectInput {
 export interface EditableConfig {
   stations?: import('@wavegrid/stations').Station[];
   aircraftLockout?: import('@wavegrid/aircraft-lockout').AircraftLockoutSettings;
+  aircraftBasics?: import('@wavegrid/aircraft-lockout').AircraftBasics;
   layout: LayoutChoice;
   mode: 'auto' | 'simple' | 'distributed';
   simpleModeMax: number;

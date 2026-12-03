@@ -16,6 +16,7 @@ const LABELS: Record<string, string> = {
   CLEAR: 'No nearby tracks reported'
 };
 const WARNINGS_ONLY = 'Warnings only';
+const MILES_PER_NM = 1852 / 1609.344;
 const PROVIDERS = ['readsb', 'adsb-lol', 'adsb-fi', 'opensky'] as const;
 const CREDENTIALS = [
   { name: 'adsbLolApiKey', label: 'adsb.lol API key', url: 'https://www.adsb.lol/request' },
@@ -35,6 +36,7 @@ function AircraftSettings({ token }: { token: string }) {
   const [version, setVersion] = useState(0);
   const [enabled, setEnabled] = useState(false);
   const [selected, setSelected] = useState<Provider['id'][]>([]);
+  const simpleForm = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     const request = new AbortController();
@@ -45,7 +47,7 @@ function AircraftSettings({ token }: { token: string }) {
       const result: AircraftSettingsData = await response.json();
       if (request.signal.aborted) return;
       setData(result);
-      setEnabled(result.config?.enabled ?? true);
+      setEnabled(result.config?.enabled ?? false);
       setSelected(result.config?.providers?.map(p => p.id) ?? ['adsb-fi']);
     }).catch(() => {
       if (!request.signal.aborted) setMessage('Could not load aircraft settings.');
@@ -80,8 +82,20 @@ function AircraftSettings({ token }: { token: string }) {
 
   const config = data?.config;
   const readsb = config?.providers?.find(p => p.id === 'readsb');
+  const radiusMi = config && Number((config.radiusNm * MILES_PER_NM).toFixed(3));
+  function readBasics(form: HTMLFormElement) {
+    const fields = new FormData(form);
+    const miles = Number(fields.get('radiusMi'));
+    return {
+      enabled,
+      site: { lat: Number(fields.get('lat')), lon: Number(fields.get('lon')) },
+      radiusNm: config && miles === radiusMi ? config.radiusNm : miles / MILES_PER_NM
+    };
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!simpleForm.current?.reportValidity()) return;
     const fields = new FormData(event.currentTarget);
     const string = (key: string) => String(fields.get(key) ?? '').trim();
     const number = (key: string) => string(key) ? Number(string(key)) : NaN;
@@ -92,7 +106,7 @@ function AircraftSettings({ token }: { token: string }) {
     }));
     void save({ config: {
       ...config,
-      enabled, site: { lat: number('lat'), lon: number('lon') }, radiusNm: number('radiusNm'),
+      ...readBasics(simpleForm.current),
       autoOff: fields.get('autoOff') === 'on', autoOn: fields.get('autoOn') === 'on',
       warningRadiusNm: optional('warningRadiusNm'),
       altitudeCeilingFt: optional('altitudeCeilingFt'), altitudeReference: string('altitudeReference') || undefined,
@@ -134,19 +148,27 @@ function AircraftSettings({ token }: { token: string }) {
       <h2 className="font-semibold">Aircraft safety settings</h2>
       <p className="text-slate-300">Live mode: {WARNINGS_ONLY}. Keep approved site controls and observers in place.</p>
       {data && <>
-        <form key={version} className="my-3 space-y-3" onSubmit={submit}>
+        <form key={version} ref={simpleForm} className="my-3 space-y-3" onSubmit={event => {
+          event.preventDefault();
+          void save({ basics: readBasics(event.currentTarget) }, true);
+        }}>
           <fieldset disabled={busy} className="space-y-3">
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} />
-              Monitor aircraft on next start
+              Monitor aircraft
             </label>
             <div className="flex flex-wrap gap-3">
               {field('lat', 'Latitude', config?.site.lat, true)}
               {field('lon', 'Longitude', config?.site.lon, true)}
-              {field('radiusNm', 'Protected radius (NM)', config?.radiusNm, true)}
+              {field('radiusMi', 'Protected radius (mi)', radiusMi, true)}
             </div>
-            <details className="space-y-3 rounded border border-white/15 p-2">
-              <summary className="cursor-pointer">Advanced monitoring and simulation</summary>
+            <button className="rounded border border-white/30 px-2 py-1" type="submit">Save aircraft settings</button>
+          </fieldset>
+        </form>
+        <details className="space-y-3 rounded border border-white/15 p-2">
+          <summary className="cursor-pointer">Advanced</summary>
+          <form key={version} onSubmit={submit}>
+            <fieldset disabled={busy} className="space-y-3">
               <div className="flex flex-wrap gap-3">
                 <label className="flex items-center gap-2"><input type="checkbox" name="autoOff" defaultChecked={config?.autoOff} /> Simulate auto-off</label>
                 <label className="flex items-center gap-2"><input type="checkbox" name="autoOn" defaultChecked={config?.autoOn} /> Simulate auto-on</label>
@@ -197,16 +219,16 @@ function AircraftSettings({ token }: { token: string }) {
               {selected.includes('readsb') && <label className="flex flex-wrap gap-2">readsb file path or loopback URL
                 <input className="rounded border border-white/30 px-1" name="readsb" defaultValue={readsb?.path ?? readsb?.url} required />
               </label>}
-            </details>
-            <button className="rounded border border-white/30 px-2 py-1" type="submit">Save aircraft policy</button>
-          </fieldset>
-        </form>
-        <h3 className="font-semibold">Integration API credentials</h3>
-        <p>adsb.lol and OpenSky are inactive without their credentials.</p>
-        <div className="mt-2 space-y-2">
-          {CREDENTIALS.map(({ name, label, url }) => <IntegrationSecret key={name} label={label} url={url} status={data.secrets[name]} busy={busy}
-            save={value => save({ secrets: { [name]: value } }, false)} />)}
-        </div>
+              <button className="rounded border border-white/30 px-2 py-1" type="submit">Save aircraft policy</button>
+            </fieldset>
+          </form>
+          <h3 className="font-semibold">Integration API credentials</h3>
+          <p>adsb.lol and OpenSky are inactive without their credentials.</p>
+          <div className="mt-2 space-y-2">
+            {CREDENTIALS.map(({ name, label, url }) => <IntegrationSecret key={name} label={label} url={url} status={data.secrets[name]} busy={busy}
+              save={value => save({ secrets: { [name]: value } }, false)} />)}
+          </div>
+        </details>
       </>}
       <p className="mt-2" role="status">{message || (busy ? 'Loading…' : '')}</p>
     </section>
@@ -270,26 +292,29 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   sound: ReturnType<typeof useAircraftSound>;
 }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [report, setReport] = useState<{ warningId: string; note: string }>();
   const airspace = connected ? status?.airspace ?? 'UNKNOWN' : 'UNKNOWN';
   const mode = connected ? status?.mode : undefined;
   const modeLabel = mode === 'WARNING_ONLY' ? WARNINGS_ONLY
     : mode === 'AUTO_OFF_MANUAL_ON' ? 'Auto-off, manual resume' : 'Mode unknown';
   const warning = connected ? status?.warning : undefined;
+  const radius = connected && status?.radiusNm ? `${Number((status.radiusNm * MILES_PER_NM).toFixed(3))} mi` : undefined;
+  const summary = airspace === 'CLEAR' ? (radius ? `Clear (no aircraft reported within ${radius})` : 'Clear (no nearby aircraft reported)')
+    : airspace === 'POTENTIAL_HAZARD' || airspace === 'AIRCRAFT_DETECTED'
+      ? radius && status?.insideProtectedRadius ? `Aircraft within ${radius}`
+        : radius ? (airspace === 'POTENTIAL_HAZARD' ? `Possible aircraft entry into ${radius} zone` : `Aircraft near ${radius} zone`)
+          : LABELS[airspace]
+      : airspace === 'UNKNOWN' || !LABELS[airspace] ? 'No aircraft data — status unknown' : LABELS[airspace];
 
   return (
     <div className="relative px-3 py-1 text-xs">
       <div className="flex flex-wrap items-center gap-2">
         <span role="status" className={airspace === 'POTENTIAL_HAZARD' ? 'font-semibold text-red-300'
           : airspace === 'UNKNOWN' || warning ? 'text-amber-200' : 'text-slate-300'}>
-          Aircraft · {modeLabel} · {LABELS[airspace] ?? LABELS.UNKNOWN}
-          {!connected ? ' · Disconnected' : status?.source ? ` · ${status.source}` : ''}
-          {connected && airspace === 'UNKNOWN' && status?.providers?.length === 0 ? ' · No feed configured' : ''}
+          {summary}
         </span>
-        {connected && status?.lastSnapshotAtMs !== undefined &&
-          <span title={new Date(status.lastSnapshotAtMs).toISOString()}>
-            · Last data {Math.max(0, Math.floor((Date.now() - status.lastSnapshotAtMs) / 1000))} s ago
-          </span>}
+        <span className="rounded border border-white/20 px-1 text-slate-300">{modeLabel}</span>
         {airspace !== 'DISABLED' && <button type="button" aria-pressed={sound.enabled} className="underline" onClick={() => void sound.toggle()}>
           {sound.enabled ? 'Mute aircraft alerts' : 'Enable aircraft sound'}
         </button>}
@@ -307,6 +332,9 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
         {adminToken && <button type="button" aria-expanded={settingsOpen} className="underline" onClick={() => setSettingsOpen(!settingsOpen)}>
           {settingsOpen ? 'Close aircraft settings' : 'Aircraft settings'}
         </button>}
+        <button type="button" aria-expanded={detailsOpen} className="underline" onClick={() => setDetailsOpen(!detailsOpen)}>
+          Aircraft details
+        </button>
       </div>
       {warning && report?.warningId === warning.id && <form className="mt-1 flex gap-2" onSubmit={event => {
         event.preventDefault();
@@ -322,13 +350,25 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
       {sound.unavailable && <p role="alert">Aircraft sound unavailable in this browser. Keep visual monitoring active.</p>}
       {connected && status?.configurationError && <p role="alert">{status.configurationError}</p>}
       {connected && status?.auditUnavailable && <p role="alert">Aircraft audit write failed. Check the brain logs directory.</p>}
-      {mode === 'WARNING_ONLY' && status?.configuredMode && status.configuredMode !== 'WARNING_ONLY' && <p>
-        {status.configuredMode} is simulation only
-      </p>}
-      {connected && !!status?.missingTrackIds?.length && <p>Position no longer reported for {status.missingTrackIds.length} nearby track(s).</p>}
-      {connected && !!status?.providers?.length && <p>
-        Feeds: {status.providers.map(({ id, health }) => `${id}: ${health.replaceAll('-', ' ')}`).join(' · ')}
-      </p>}
+      <div hidden={!detailsOpen} className="mt-1">
+        <p>
+          {LABELS[airspace] ?? LABELS.UNKNOWN}
+          {!connected ? ' · Disconnected' : status?.source ? ` · Source: ${status.source}` : ''}
+          {warning ? ` · Priority: ${warning.severity}` : ''}
+          {connected && airspace === 'UNKNOWN' && status?.providers?.length === 0 ? ' · No feed configured' : ''}
+          {connected && status?.lastSnapshotAtMs !== undefined &&
+            <span title={new Date(status.lastSnapshotAtMs).toISOString()}>
+              {' · '}Last data {Math.max(0, Math.floor((Date.now() - status.lastSnapshotAtMs) / 1000))} s ago
+            </span>}
+        </p>
+        {mode === 'WARNING_ONLY' && status?.configuredMode && status.configuredMode !== 'WARNING_ONLY' && <p>
+          {status.configuredMode} is simulation only
+        </p>}
+        {connected && !!status?.missingTrackIds?.length && <p>Position no longer reported for {status.missingTrackIds.length} nearby track(s).</p>}
+        {connected && !!status?.providers?.length && <p>
+          Feeds: {status.providers.map(({ id, health }) => `${id}: ${health.replaceAll('-', ' ')}`).join(' · ')}
+        </p>}
+      </div>
       {adminToken && settingsOpen && <div className="absolute z-50 mt-2 w-[min(820px,94vw)] shadow-lg">
         <AircraftSettings key={adminToken} token={adminToken} />
       </div>}

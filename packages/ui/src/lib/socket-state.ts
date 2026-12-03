@@ -60,6 +60,8 @@ export interface AircraftStatus {
   lastSnapshotAtMs?: number;
   providers?: { id: string; health: string }[];
   airspace?: string;
+  radiusNm?: number;
+  insideProtectedRadius?: boolean;
   mode?: string;
   configuredMode?: string;
   configurationError?: string;
@@ -90,6 +92,8 @@ function aircraftStatus(value: unknown): AircraftStatus | undefined {
     lastSnapshotAtMs: typeof data.lastSnapshotAtMs === 'number' && Number.isFinite(data.lastSnapshotAtMs) ? data.lastSnapshotAtMs : undefined,
     providers,
     airspace: text(data.airspace),
+    radiusNm: typeof data.radiusNm === 'number' && Number.isFinite(data.radiusNm) && data.radiusNm > 0 ? data.radiusNm : undefined,
+    insideProtectedRadius: typeof data.insideProtectedRadius === 'boolean' ? data.insideProtectedRadius : undefined,
     mode: text(data.mode),
     configuredMode: text(data.configuredMode),
     configurationError: text(data.configurationError),

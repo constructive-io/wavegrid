@@ -31,6 +31,13 @@ describe('buildLayoutSpec', () => {
 });
 
 describe('editable round-trip', () => {
+  it('merges simple aircraft edits without pinning advanced defaults', () => {
+    const previous = { aircraftLockout: { site: { lat: 0, lon: 0 }, radiusNm: 2, autoOff: true } };
+    const basics = { enabled: false, site: { lat: 1, lon: 2 }, radiusNm: 3 };
+    const stored = applyEditable(previous, { ...toEditable(previous), aircraftBasics: basics });
+    expect(stored.aircraftLockout).toEqual({ ...previous.aircraftLockout, ...basics });
+  });
+
   it('preserves a newer stored aircraft policy when the desktop save omits it', () => {
     const policy = {
       enabled: true, site: { lat: 0, lon: 0 }, radiusNm: 2, pollIntervalMs: 1000,
