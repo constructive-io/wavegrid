@@ -2,7 +2,7 @@ import { presets } from '@wavegrid/layout/client';
 import { DEFAULT_POOL_SETTINGS, type PoolColor, type PoolSettings } from '@wavegrid/pool';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { AircraftLockoutControl } from '@/components/aircraft-lockout';
+import { AircraftLockoutControl, useAircraftSound } from '@/components/aircraft-lockout';
 import { BottomSheet, type SnapPoint } from '@/components/bottom-sheet';
 import { useBrightnessAnimation } from '@/components/brightness-tab';
 import { useDrops } from '@/components/drops-tab';
@@ -273,6 +273,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
     useCallback(() => setConfigRev((n) => n + 1), [])
   );
   const isPhone = useIsPhone();
+  const aircraftSound = useAircraftSound(connection.state === 'open' ? aircraftLockout?.warning : undefined, !!user);
 
   const NUM_CANNONS = config?.numCannons ?? 49;
   const GRID_COLUMNS = config?.gridColumns ?? 7;
@@ -776,7 +777,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
         </div>
 
         {/* Expandable master sliders */}
-        <AircraftLockoutControl status={aircraftLockout} connected={connection.state === 'open'} adminToken={auth.role === 'admin' ? token : null} send={send} />
+        <AircraftLockoutControl status={aircraftLockout} connected={connection.state === 'open'} adminToken={auth.role === 'admin' ? token : null} send={send} sound={aircraftSound} />
         <StationModeControl mode={stationMode} open={stationOpen} send={send} />
         {showMasterSliders && (
           <div style={{ background: '#0c0c12', borderBottom: '1px solid #1a1a25' }}>
@@ -1052,7 +1053,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
         </div>
 
         {/* Row 2: master sliders (full width, always visible) */}
-        <AircraftLockoutControl status={aircraftLockout} connected={connection.state === 'open'} adminToken={auth.role === 'admin' ? token : null} send={send} />
+        <AircraftLockoutControl status={aircraftLockout} connected={connection.state === 'open'} adminToken={auth.role === 'admin' ? token : null} send={send} sound={aircraftSound} />
         <StationModeControl mode={stationMode} open={stationOpen} send={send} />
         <div
           className="flex items-center gap-4 px-5"

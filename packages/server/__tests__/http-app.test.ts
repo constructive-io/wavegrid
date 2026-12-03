@@ -1,4 +1,4 @@
-import type { AircraftLockoutConfig } from '@wavegrid/aircraft-lockout';
+import type { AircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
 import { loadWavegridConfig } from '@wavegrid/layout';
 import { openStore } from '@wavegrid/settings';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
@@ -86,7 +86,7 @@ describe('createHttpApp', () => {
     const config = {
       enabled: true, site: { lat: 0, lon: 0 }, radiusNm: 2, pollIntervalMs: 1000,
       maxSnapshotAgeMs: 3000, maxPositionAgeMs: 3000, clearHoldMs: 3000,
-      providers: [{ id: 'adsb-lol' }]
+      providers: [{ id: 'adsb-lol' }], autoOff: false, autoOn: false
     };
     const patch = (body: unknown) => fetch(path, { method: 'PATCH', headers, body: JSON.stringify(body) });
     const res = await patch({ config, secrets: { adsbLolApiKey: fixture, openSkyClientId: 'tiny' } });
@@ -102,11 +102,39 @@ describe('createHttpApp', () => {
     expect((await patch({ enabled: false, secrets: { adsbLolApiKey: null, openSkyClientId: null } })).status).toBe(200);
     expect(store.getIntegrationSecret('demo', 'adsbLolApiKey')).toBeUndefined();
     expect(store.getProjectConfig('demo')?.aircraftLockout?.enabled).toBe(false);
+    const audit = readFileSync(join(store.logsDir('demo'), 'aircraft-safety.jsonl'), 'utf8');
+    expect(audit).toContain('save-requested');
+    expect(audit).toContain('credentials-update-requested');
+    expect(audit).not.toContain(fixture);
+  });
+
+  it('preserves automatic proximity when saving a larger protected radius, but retains explicit values', async () => {
+    const admin = await login('admin', 'secretpw');
+    const path = `${base}/api/admin/aircraft-lockout`;
+    const headers = { Authorization: `Bearer ${admin.token}`, 'Content-Type': 'application/json' };
+    const patch = (body: unknown) => fetch(path, { method: 'PATCH', headers, body: JSON.stringify(body) });
+    const store = openStore();
+    const previous = store.getProjectConfig('demo')!;
+    try {
+      const config = { site: { lat: 0, lon: 0 }, radiusNm: 2, providers: [] as const };
+      expect((await patch({ config })).status).toBe(200);
+      expect((await patch({ enabled: false })).status).toBe(200);
+      const current = (await (await fetch(path, { headers })).json()).config;
+      expect((await patch({ config: { ...current, radiusNm: 4 } })).status).toBe(200);
+      expect(store.getProjectConfig('demo')?.aircraftLockout?.warningRadiusNm).toBeUndefined();
+
+      expect((await patch({ config: { ...config, warningRadiusNm: 3 } })).status).toBe(200);
+      const custom = (await (await fetch(path, { headers })).json()).config;
+      expect(custom.warningRadiusNm).toBe(3);
+      expect((await patch({ config: { ...custom, radiusNm: 4 } })).status).toBe(400);
+    } finally {
+      store.saveProjectConfig('demo', previous);
+    }
   });
 
   it('preserves unrelated config edits made while an aircraft policy PATCH is uploading', async () => {
     const admin = await login('admin', 'secretpw');
-    const config: AircraftLockoutConfig = {
+    const config: AircraftLockoutSettings = {
       enabled: false, site: { lat: 0, lon: 0 }, radiusNm: 2, pollIntervalMs: 1000,
       maxSnapshotAgeMs: 3000, maxPositionAgeMs: 3000, clearHoldMs: 3000, providers: []
     };

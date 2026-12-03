@@ -7,7 +7,7 @@
  * the server can resolve it once and broadcast it to every client over the wire.
  */
 
-import type { AircraftLockoutConfig } from '@wavegrid/aircraft-lockout';
+import type { AircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
 import type { StationConfig } from '@wavegrid/stations';
 
 import type { UnifiedRouting } from './routing';
@@ -228,7 +228,7 @@ export interface SyncConfig {
 export interface WavegridConfig {
   layout: LayoutSpec;
   stations?: StationConfig;
-  aircraftLockout?: AircraftLockoutConfig;
+  aircraftLockout?: AircraftLockoutSettings;
   /**
    * 'auto' derives the run profile from the cannon count:
    * < `simpleModeMax` → 'simple' (one process, LAN-only, no sharding),

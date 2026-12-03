@@ -1,4 +1,4 @@
-import { AircraftLockout, aircraftExtension, createProvider, distanceNm, normalizeOpenSky, normalizeReadsb, ProviderRateLimit, validateAircraftLockout } from '../src';
+import { AircraftLockout, aircraftExtension, aircraftMode, createProvider, distanceNm, normalizeOpenSky, normalizeReadsb, ProviderRateLimit, validateAircraftLockout } from '../src';
 import type { AircraftSnapshot, AircraftTrack } from '../src';
 
 const config = validateAircraftLockout({
@@ -22,6 +22,16 @@ it('validates provider count, local endpoints, altitude reference and site bound
   expect(validateAircraftLockout({ ...config, maxSnapshotAgeMs: 2 * config.pollIntervalMs }).maxSnapshotAgeMs).toBe(2 * config.pollIntervalMs);
 });
 
+it('defaults a site-and-radius policy to monitoring and rejects invalid mode and warning limits', () => {
+  const input = { site: config.site, radiusNm: 2 };
+  const defaults = validateAircraftLockout(input);
+  expect(defaults).toMatchObject({ enabled: true, autoOff: false, autoOn: false, warningRadiusNm: 3 });
+  expect(aircraftMode(defaults)).toBe('WARNING_ONLY');
+  expect(() => validateAircraftLockout({ ...input, autoOn: true })).toThrow('autoOn requires autoOff');
+  expect(() => validateAircraftLockout({ ...input, warningRadiusNm: 1 })).toThrow('warningRadiusNm');
+  expect(() => validateAircraftLockout({ ...input, notificationIntervalMs: 0 })).toThrow('notificationIntervalMs');
+});
+
 it('waits for new clear observations, honors an inside track with unknown altitude, and fails on stale or unhealthy data', () => {
   let now = epoch;
   const lock = new AircraftLockout(config, () => now);
@@ -35,9 +45,14 @@ it('waits for new clear observations, honors an inside track with unknown altitu
   expect(lock.update('adsb-fi', snapshot(now, [track(now)])).reason).toBe('aircraft-nearby');
   now += 1000;
   lock.update('adsb-fi', snapshot(now));
-  expect(lock.update('readsb', snapshot(now)).reason).toBe('holding');
+  expect(lock.update('readsb', snapshot(now))).toMatchObject({ airspace: 'UNKNOWN', missingTrackIds: ['abc123'] });
+  now += 500;
+  expect(lock.update('readsb', snapshot(now, [track(now, { lon: 0.1 })]))).toMatchObject({
+    reason: 'holding', airspace: 'AIRCRAFT_DEPARTED'
+  });
   now += 1000;
   expect(lock.update('readsb', snapshot(now, [track(now, { barometricFt: 1001 })])).reason).toBe('clear');
+  lock.update('adsb-fi', snapshot(now, [track(now, { barometricFt: 1001 })]));
   expect(lock.update('readsb', null)).toMatchObject({ reason: 'holding', source: 'adsb-fi' });
   now += 1000;
   expect(lock.update('readsb', snapshot(now)).reason).toBe('holding');
@@ -120,7 +135,8 @@ it('publishes unavailable without a provider key, never broadcasts permits, and 
     const hooks = extension.extension.setup({ getProject: () => null, publish });
     hooks.start?.();
     expect(publish).toHaveBeenCalledWith('operator', expect.objectContaining({
-      reason: 'feed-unavailable', inhibited: true, providers: [{ id: 'adsb-lol', health: 'missing-credentials' }]
+      reason: 'feed-unavailable', airspace: 'UNKNOWN', inhibited: false, mode: 'WARNING_ONLY',
+      providers: [{ id: 'adsb-lol', health: 'missing-credentials' }]
     }));
     expect(publish).not.toHaveBeenCalledWith('receiver', expect.objectContaining({ action: 'aircraftPermit' }));
     hooks.stop?.();

@@ -1,4 +1,4 @@
-import { validateAircraftLockout } from '@wavegrid/aircraft-lockout/config';
+import { validateAircraftLockoutSettings } from '@wavegrid/aircraft-lockout/config';
 
 export function parseAircraftPolicy(text: string, hasSavedPolicy: boolean) {
   if (!text.trim()) {
@@ -11,7 +11,7 @@ export function parseAircraftPolicy(text: string, hasSavedPolicy: boolean) {
     return { error: 'Enter valid aircraft policy JSON.' };
   }
   try {
-    return { policy: validateAircraftLockout(value) };
+    return { policy: validateAircraftLockoutSettings(value) };
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Invalid aircraft policy.' };
   }

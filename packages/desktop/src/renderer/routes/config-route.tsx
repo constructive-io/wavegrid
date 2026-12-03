@@ -213,19 +213,19 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
           <TabsTrigger value='layout'>Layout</TabsTrigger>
           <TabsTrigger value='network'>Network</TabsTrigger>
           <TabsTrigger value='receiver'>Receiver</TabsTrigger>
-          <TabsTrigger value='aircraft'>Aircraft lockout</TabsTrigger>
+          <TabsTrigger value='aircraft'>Aircraft safety</TabsTrigger>
         </TabsList>
 
         <TabsContent value='aircraft' className='flex flex-col gap-4 pt-4'>
           <p className='text-muted-foreground text-sm'>
-            Supplemental blackout only. Restart the brain and receivers to apply changes.
+            Live mode: Warnings only. Restart the brain to apply changes.
             Use Aircraft settings in the Show UI as an admin for guided setup and API credentials.
           </p>
           {aircraftConfig && typeof aircraftConfig.enabled === 'boolean' && (
             <label className='flex items-center gap-2 text-sm'>
               <input type='checkbox' checked={aircraftConfig.enabled} onChange={event =>
                 setAircraftJson(JSON.stringify({ ...aircraftConfig, enabled: event.target.checked }, null, 2))} />
-              Enable aircraft lockout on next start
+              Monitor aircraft on next start
             </label>
           )}
           <Label htmlFor='cfg-aircraft'>Policy JSON (no credentials)</Label>

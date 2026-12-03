@@ -795,11 +795,12 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   // so UI and receiver render/route from the same fixtures the server uses.
   sendToClient(ws, JSON.stringify({ type: 'layout', layout, runMode: RUN_MODE }));
   // Send initial state + orientation
-  const initGrid = remapGridForUi(
+  const initGrid = maskInhibitedOutput(remapGridForUi(
     grid.map(c => ({ h: c.h, s: c.s, b: c.b })),
     GRID_COLUMNS, GRID_ROWS, orientation
-  );
-  sendToClient(ws, JSON.stringify(extensions.fullState(maskInhibitedOutput(initGrid))));
+  ));
+  const initialState = extensions.stateFor(ws, extensions.fullState(initGrid), initGrid);
+  if (initialState) sendToClient(ws, JSON.stringify(initialState));
   sendToClient(ws, JSON.stringify({ type: 'orientation', ...orientation }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setOrientation', rotation: orientation.rotation, flipH: orientation.flipH, flipV: orientation.flipV }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setSmoothness', value: currentAlpha }));
