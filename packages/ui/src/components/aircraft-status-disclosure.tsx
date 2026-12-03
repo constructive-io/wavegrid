@@ -51,7 +51,7 @@ export function AircraftStatusPill({ label, mode, tone, onExpand, buttonRef }: {
     <button ref={buttonRef} type="button" aria-expanded={false} onClick={onExpand}
       className="mx-2 my-1 inline-flex min-h-11 items-center gap-2 rounded-full border border-white/15 bg-surface-2 px-3 text-sm font-semibold text-text transition-[opacity,background-color] duration-150 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-sky-300 motion-reduce:transition-none motion-safe:starting:opacity-75 sm:mx-4">
       <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${dot}`} />
-      <span className="sr-only">Aircraft safety: </span><span role="status">{label}</span><span className="sr-only"> · {mode}</span>
+      <span className="sr-only">Aircraft safety: </span><span>{label}</span><span className="sr-only"> · {mode}</span>
       <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
         <path d="m4 6 4 4 4-4" />
       </svg>

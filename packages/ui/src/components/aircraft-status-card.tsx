@@ -34,7 +34,7 @@ export function AircraftStatusCard({ title, tone, mode, radius, actions, warning
               <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] leading-none text-slate-200">{mode}</span>
             </div>
             <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-              <span role="status" className="text-lg leading-tight font-semibold tracking-tight text-white sm:text-xl">{title}</span>
+              <span className="text-lg leading-tight font-semibold tracking-tight text-white sm:text-xl">{title}</span>
               {radius && <span className="text-xs text-slate-300 sm:text-sm">{radius} protected radius</span>}
             </div>
           </div>

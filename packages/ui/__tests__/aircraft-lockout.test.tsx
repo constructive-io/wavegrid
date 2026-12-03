@@ -54,9 +54,25 @@ it.each([['CLEAR', 'Clear · 2 mi'], ['DISABLED', 'Monitoring off']])('renders a
     status={{ reason: 'holding', inhibited: false, mode: 'WARNING_ONLY', airspace, radiusNm: 2 * 1609.344 / 1852 }}
     connected adminToken={null} send={jest.fn()} sound={muted}
   />);
-  expect(markup).toContain(`role="status">${label}</span>`);
+  expect(markup).toContain(`role="status">Aircraft safety: ${label}</span>`);
   expect(markup).toMatch(/<button[^>]*aria-expanded="false"[^>]*min-h-11/);
   expect(markup).not.toContain('aria-label="Aircraft safety"');
+});
+
+it('renders a single announcement before either the pill or the full card', () => {
+  const clear = { reason: 'holding', inhibited: false, mode: 'WARNING_ONLY', airspace: 'CLEAR' };
+  const hazard = {
+    ...clear, airspace: 'POTENTIAL_HAZARD', radiusNm: 2 * 1609.344 / 1852, insideProtectedRadius: true,
+    warning: { id: 'w1', severity: 'critical' as const, notification: 1, acknowledgementRequired: true }
+  };
+  const render = (status: typeof clear) => renderToStaticMarkup(
+    <AircraftLockoutControl status={status} connected adminToken={null} send={jest.fn()} sound={muted} />
+  );
+  const collapsed = render(clear);
+  const expanded = render(hazard);
+  expect(collapsed).toMatch(/role="status">Aircraft safety: Clear<\/span><button/);
+  expect(expanded).toMatch(/role="status">Aircraft safety: critical warning\. Aircraft within 2 mi<\/span><section/);
+  for (const markup of [collapsed, expanded]) expect(markup.match(/role="status"/g)).toHaveLength(1);
 });
 
 it('allows manual expansion and collapse and keeps settings and details open', () => {
@@ -141,7 +157,7 @@ it('lets the settings workspace shrink and scroll without scrolling the active w
     }}
     connected adminToken="fixture" send={jest.fn()} sound={muted} settingsOpen onSettingsOpenChange={jest.fn()}
   />);
-  expect(markup).toMatch(/^<div class="flex min-h-0 flex-1 flex-col"><section aria-label="Aircraft safety"[^>]*shrink-0/);
+  expect(markup).toMatch(/^<div class="flex min-h-0 flex-1 flex-col">.*<section aria-label="Aircraft safety"[^>]*shrink-0/);
   expect(markup).toMatch(/Acknowledge warning<\/button>.*<\/section><section id="aircraft-settings-panel"[^>]*min-h-0[^>]*overflow-y-auto/);
   expect(markup).not.toMatch(/class="[^"]*sticky/);
   expect(markup).not.toContain('aria-label="Aircraft details"');

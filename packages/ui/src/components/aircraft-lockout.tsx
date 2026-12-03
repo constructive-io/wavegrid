@@ -334,6 +334,8 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
       : airspace === 'UNKNOWN' ? 'No data — status unknown' : LABELS[airspace];
   const tone = airspace === 'CLEAR' && !warning ? 'clear' : airspace === 'POTENTIAL_HAZARD' ? 'danger'
     : warning || airspace === 'UNKNOWN' || airspace === 'AIRCRAFT_DETECTED' ? 'caution' : 'neutral';
+  const pillLabel = airspace === 'CLEAR' && radius ? `Clear · ${radius}` : summary;
+  const announcement = warning && !warning.acknowledgedBy ? `${warning.severity} warning. ${pillLabel}` : pillLabel;
 
   const card = (
     <AircraftStatusCard title={summary} tone={tone} mode={modeLabel} radius={radius}
@@ -408,8 +410,9 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
 
   return (
     <div className={settingsOpen ? 'flex min-h-0 flex-1 flex-col' : 'shrink-0'}>
+      <span className="sr-only" role="status">Aircraft safety: {announcement}</span>
       {disclosure.expanded ? card : <AircraftStatusPill
-        label={airspace === 'CLEAR' && radius ? `Clear · ${radius}` : summary}
+        label={pillLabel}
         mode={modeLabel} tone={tone} buttonRef={focusDisclosureButton}
         onExpand={() => {
           moveDisclosureFocus.current = true;
