@@ -213,31 +213,28 @@ function AircraftSettings({ token }: { token: string }) {
   );
 }
 
-export function AircraftLockoutControl({ status, connected, adminToken, send }: {
-  status?: AircraftStatus;
-  connected: boolean;
-  adminToken: string | null;
-  send(message: Record<string, unknown>): void;
-}) {
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [sound, setSound] = useState(false);
-  const [audioError, setAudioError] = useState(false);
-  const [report, setReport] = useState<{ warningId: string; note: string }>();
+export function useAircraftSound(warning: AircraftStatus['warning'], active: boolean) {
+  const [enabled, setEnabled] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
   const audio = useRef<AudioContext | null>(null);
   const played = useRef<string | undefined>(undefined);
-  const airspace = connected ? status?.airspace ?? 'UNKNOWN' : 'UNKNOWN';
-  const mode = connected ? status?.mode : undefined;
-  const modeLabel = mode === 'WARNING_ONLY' ? WARNINGS_ONLY
-    : mode === 'AUTO_OFF_MANUAL_ON' ? 'Auto-off, manual resume' : 'Mode unknown';
-  const warning = connected ? status?.warning : undefined;
   const soundId = warning && !warning.acknowledgedBy ? `${warning.id}:${warning.notification}` : undefined;
   const severity = warning?.severity;
   useEffect(() => {
-    return () => { void audio.current?.close().catch(() => undefined); };
-  }, []);
+    if (!active) {
+      setEnabled(false);
+      setUnavailable(false);
+      return;
+    }
+    return () => {
+      void audio.current?.close().catch(() => undefined);
+      audio.current = null;
+      played.current = undefined;
+    };
+  }, [active]);
   useEffect(() => {
     const context = audio.current;
-    if (!sound || !soundId || played.current === soundId || !context || context.state !== 'running') return;
+    if (!enabled || !soundId || played.current === soundId || !context || context.state !== 'running') return;
     played.current = soundId;
     const oscillator = context.createOscillator();
     const gain = context.createGain();
@@ -247,19 +244,38 @@ export function AircraftLockoutControl({ status, connected, adminToken, send }: 
     oscillator.connect(gain).connect(context.destination);
     oscillator.start();
     oscillator.stop(context.currentTime + 0.3);
-  }, [sound, soundId, severity]);
+  }, [enabled, soundId, severity]);
 
-  async function toggleSound() {
-    if (sound) { setSound(false); return; }
+  async function toggle() {
+    if (enabled) { setEnabled(false); return; }
     try {
-      audio.current ??= new AudioContext();
-      await audio.current.resume();
-      setSound(audio.current.state === 'running');
-      setAudioError(audio.current.state !== 'running');
+      const context = audio.current ??= new AudioContext();
+      await context.resume();
+      if (audio.current !== context) return;
+      setEnabled(context.state === 'running');
+      setUnavailable(context.state !== 'running');
     } catch {
-      setAudioError(true);
+      setUnavailable(true);
     }
   }
+
+  return { enabled, unavailable, toggle };
+}
+
+export function AircraftLockoutControl({ status, connected, adminToken, send, sound }: {
+  status?: AircraftStatus;
+  connected: boolean;
+  adminToken: string | null;
+  send(message: Record<string, unknown>): void;
+  sound: ReturnType<typeof useAircraftSound>;
+}) {
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [report, setReport] = useState<{ warningId: string; note: string }>();
+  const airspace = connected ? status?.airspace ?? 'UNKNOWN' : 'UNKNOWN';
+  const mode = connected ? status?.mode : undefined;
+  const modeLabel = mode === 'WARNING_ONLY' ? WARNINGS_ONLY
+    : mode === 'AUTO_OFF_MANUAL_ON' ? 'Auto-off, manual resume' : 'Mode unknown';
+  const warning = connected ? status?.warning : undefined;
 
   return (
     <div className="relative px-3 py-1 text-xs">
@@ -274,8 +290,8 @@ export function AircraftLockoutControl({ status, connected, adminToken, send }: 
           <span title={new Date(status.lastSnapshotAtMs).toISOString()}>
             · Last data {Math.max(0, Math.floor((Date.now() - status.lastSnapshotAtMs) / 1000))} s ago
           </span>}
-        {airspace !== 'DISABLED' && <button type="button" aria-pressed={sound} className="underline" onClick={() => void toggleSound()}>
-          {sound ? 'Mute aircraft alerts' : 'Enable aircraft sound'}
+        {airspace !== 'DISABLED' && <button type="button" aria-pressed={sound.enabled} className="underline" onClick={() => void sound.toggle()}>
+          {sound.enabled ? 'Mute aircraft alerts' : 'Enable aircraft sound'}
         </button>}
         {warning && !warning.acknowledgedBy && <button type="button" className="underline"
           onClick={() => send({ type: 'aircraft_acknowledge', warningId: warning.id })}>
@@ -303,7 +319,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send }: 
         <button type="submit" className="underline">Send report</button>
         <button type="button" className="underline" onClick={() => setReport(undefined)}>Cancel</button>
       </form>}
-      {audioError && <p role="alert">Aircraft sound unavailable in this browser. Keep visual monitoring active.</p>}
+      {sound.unavailable && <p role="alert">Aircraft sound unavailable in this browser. Keep visual monitoring active.</p>}
       {connected && status?.configurationError && <p role="alert">{status.configurationError}</p>}
       {connected && status?.auditUnavailable && <p role="alert">Aircraft audit write failed. Check the brain logs directory.</p>}
       {mode === 'WARNING_ONLY' && status?.configuredMode && status.configuredMode !== 'WARNING_ONLY' && <p>
