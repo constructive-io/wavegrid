@@ -1,17 +1,35 @@
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, useLayoutEffect, useRef } from 'react';
 
 export function AircraftSettingsDialog({ children, close }: { children: ReactNode; close(): void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog || dialog.open) return;
-    dialog.showModal();
-    return () => dialog.close();
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const sheet = ref.current;
+    const anchor = sheet?.parentElement;
+    if (!sheet || !anchor) return;
+    const viewport = window.visualViewport;
+    const fit = () => {
+      const bottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      sheet.style.maxHeight = `${Math.max(0, bottom - anchor.getBoundingClientRect().bottom - 8)}px`;
+    };
+    fit();
+    sheet.focus({ preventScroll: true });
+    const observer = new ResizeObserver(fit);
+    observer.observe(anchor);
+    window.addEventListener('resize', fit);
+    viewport?.addEventListener('resize', fit);
+    viewport?.addEventListener('scroll', fit);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', fit);
+      viewport?.removeEventListener('resize', fit);
+      viewport?.removeEventListener('scroll', fit);
+    };
   }, []);
 
   return (
-    <dialog ref={ref} aria-labelledby="aircraft-settings-title" onCancel={event => { event.preventDefault(); close(); }}
-      className="fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[90dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-t-3xl border border-white/15 bg-surface-2 p-0 text-text shadow-2xl backdrop:bg-black/70 sm:inset-y-0 sm:my-auto sm:h-fit sm:max-h-[calc(100dvh-3rem)] sm:w-[calc(100%-3rem)] sm:rounded-3xl">
+    <section ref={ref} id="aircraft-settings-panel" role="dialog" aria-modal="false" aria-labelledby="aircraft-settings-title" tabIndex={-1}
+      onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close(); } }}
+      className="absolute inset-x-2 top-full mx-auto max-w-2xl overflow-y-auto overscroll-contain rounded-3xl border border-white/20 bg-surface-2 text-text shadow-2xl outline-none sm:inset-x-4">
       <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/10 bg-surface-2 px-4 py-3 sm:px-6">
         <div>
           <p className="text-xs font-semibold tracking-wide text-sky-300">Aircraft safety</p>
@@ -22,6 +40,6 @@ export function AircraftSettingsDialog({ children, close }: { children: ReactNod
         </button>
       </header>
       {children}
-    </dialog>
+    </section>
   );
 }

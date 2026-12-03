@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { AircraftBasicsFields } from '@/components/aircraft-basics';
 import { AircraftLockoutControl } from '@/components/aircraft-lockout';
+import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
 
 const muted = { enabled: false, unavailable: false, toggle: jest.fn() };
 
@@ -77,4 +78,15 @@ it('makes acknowledgment available without opening diagnostics', () => {
   expect(markup).toMatch(/<button[^>]*w-full[^>]*>Acknowledge warning<\/button>/);
   expect(markup).toContain('aria-label="Report false positive"');
   expect(markup).toMatch(/<div hidden=""[^>]*>.*Priority: critical/);
+});
+
+it('renders settings as a non-modal sheet outside the warning card', () => {
+  const markup = renderToStaticMarkup(<div>
+    <button type="button">Stop</button>
+    <button type="button">Acknowledge warning</button>
+    <AircraftSettingsDialog close={jest.fn()}>Settings fields</AircraftSettingsDialog>
+  </div>);
+  expect(markup).toMatch(/Stop<\/button><button[^>]*>Acknowledge warning<\/button><section[^>]*role="dialog" aria-modal="false"/);
+  expect(markup).not.toContain('<dialog');
+  expect(markup).not.toContain('inert');
 });
