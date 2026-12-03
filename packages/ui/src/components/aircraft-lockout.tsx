@@ -21,6 +21,7 @@ const LABELS: Record<string, string> = {
   CLEAR: 'No nearby tracks reported'
 };
 const WARNINGS_ONLY = 'Warnings only';
+const ANNOUNCEMENT_PREFIX = { advisory: 'advisory', warning: 'warning', critical: 'critical warning' };
 const MILES_PER_NM = 1852 / 1609.344;
 const SECONDARY_ACTION = 'min-h-11 rounded-xl px-2.5 text-sm font-medium text-slate-200 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-sky-300';
 const SAVE_ACTION = 'min-h-11 w-full rounded-xl bg-accent px-4 text-base font-semibold text-[#050508] hover:bg-blue-400 focus-visible:ring-2 focus-visible:ring-sky-300';
@@ -338,7 +339,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   const tone = airspace === 'CLEAR' && !warning ? 'clear' : airspace === 'POTENTIAL_HAZARD' ? 'danger'
     : warning || airspace === 'UNKNOWN' || airspace === 'AIRCRAFT_DETECTED' ? 'caution' : 'neutral';
   const statusLabel = airspace === 'CLEAR' && radius ? `Clear · ${radius}` : summary;
-  const announcement = warning && !warning.acknowledgedBy ? `${warning.severity} warning. ${statusLabel}` : statusLabel;
+  const announcement = warning && !warning.acknowledgedBy ? `${ANNOUNCEMENT_PREFIX[warning.severity]}. ${statusLabel}` : statusLabel;
 
   if (!showAircraftControl(status, connected) && !(adminToken && settingsOpen)) return null;
 

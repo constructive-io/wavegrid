@@ -111,6 +111,20 @@ it('renders a single announcement in both the collapsed and expanded states', ()
   for (const markup of [collapsed, expanded]) expect(markup.match(/role="status"/g)).toHaveLength(1);
 });
 
+it.each([
+  ['AIRCRAFT_DETECTED', 'advisory', undefined, 'advisory. Aircraft detected nearby'],
+  ['UNKNOWN', 'warning', undefined, 'warning. No data — status unknown'],
+  ['POTENTIAL_HAZARD', 'critical', 'operator', 'Potential aircraft hazard'],
+  ['UNKNOWN', undefined, undefined, 'No data — status unknown']
+] as const)('announces %s with severity %s and acknowledgment %s', (airspace, severity, acknowledgedBy, expected) => {
+  const markup = renderToStaticMarkup(<AircraftLockoutControl
+    status={{ reason: 'holding', inhibited: false, airspace,
+      warning: severity ? { id: 'w1', severity, notification: 1, acknowledgementRequired: true, acknowledgedBy } : undefined }}
+    connected adminToken={null} send={jest.fn()} sound={muted}
+  />);
+  expect(markup).toContain(`role="status">Aircraft safety: ${expected}</span>`);
+});
+
 it('allows manual expansion and collapse and keeps settings and details open', () => {
   const clear = { airspace: 'CLEAR', pinned: false };
   expect(aircraftDisclosure(clear).expanded).toBe(false);
