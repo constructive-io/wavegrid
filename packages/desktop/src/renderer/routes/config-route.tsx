@@ -18,6 +18,8 @@ import {
 } from '@/renderer/lib/aircraft-policy';
 import type { EditableConfig, LayoutChoice } from '@/types/ipc';
 
+import { AircraftBasicsFields } from '../../../../ui/src/components/aircraft-basics';
+
 type Shape = 'preset' | 'grid' | 'ring' | 'annulus' | 'rings' | 'filledRing' | 'fixtures';
 
 /** Cannons per ring, outermost first — "12,8,4,1". */
@@ -206,7 +208,7 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
               Revert
             </Button>
           )}
-          <Button size='sm' disabled={busy || !valid || !dirty} onClick={save}>
+          <Button size='sm' className='min-h-11 px-4' disabled={busy || !valid || !dirty} onClick={save}>
             <Save />
             Save
           </Button>
@@ -218,44 +220,37 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
           <TabsTrigger value='layout'>Layout</TabsTrigger>
           <TabsTrigger value='network'>Network</TabsTrigger>
           <TabsTrigger value='receiver'>Receiver</TabsTrigger>
-          <TabsTrigger value='aircraft'>Aircraft safety</TabsTrigger>
+          <TabsTrigger value='aircraft' className='min-h-11'>Aircraft safety</TabsTrigger>
         </TabsList>
 
         <TabsContent value='aircraft' className='flex flex-col gap-4 pt-4'>
-          <p className='text-muted-foreground text-sm'>
-            Live mode: Warnings only. Restart the brain to apply changes.
-          </p>
-          <label className='flex items-center gap-2 text-sm'>
-            <input type='checkbox' disabled={!basicsEditable} checked={aircraftDraft.enabled} onChange={event =>
-              setAircraftEditor(editPolicyBasics(aircraftEditor, { enabled: event.target.checked }))} />
-            Monitor aircraft
-          </label>
-          <div className='flex flex-wrap gap-4' role='group' aria-label='Site and protected radius'
-            aria-describedby={basicError ? 'cfg-aircraft-basics-error' : undefined}>
-            {([['lat', 'Latitude'], ['lon', 'Longitude'], ['radiusMi', 'Protected radius (mi)']] as const).map(([field, label]) => (
-              <div key={field} className='flex flex-col gap-1.5'>
-                <Label htmlFor={`aircraft-${field}`}>{label}</Label>
-                <Input id={`aircraft-${field}`} className='w-32' type='number' step='any' disabled={!basicsEditable} value={aircraftDraft[field]}
-                  onChange={event => setAircraftEditor(editPolicyBasics(aircraftEditor, { [field]: event.target.value }))} />
+          <section className='max-w-2xl space-y-4 rounded-3xl border bg-card p-4 sm:p-6'>
+            <header>
+              <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
+                <h2 className='text-xl font-semibold tracking-tight'>Monitoring settings</h2>
+                <span className='rounded-full border bg-white/5 px-2.5 py-1 text-xs font-medium'>Warnings only</span>
               </div>
-            ))}
-          </div>
-          {basicError && <p id='cfg-aircraft-basics-error' role='alert' className='text-destructive text-sm'>{basicError}</p>}
-          <details className='space-y-3 rounded-md border p-3'>
-            <summary className='cursor-pointer text-sm font-medium'>Advanced</summary>
-            <p className='text-muted-foreground text-sm'>Use Aircraft settings in the Show UI as an admin for guided setup and API credentials.</p>
-            <Label htmlFor='cfg-aircraft'>Policy JSON (no credentials)</Label>
-            <textarea
-              id='cfg-aircraft'
-              className='border-input w-full rounded-md border bg-transparent p-2 font-mono text-sm'
-              rows={12}
-              value={aircraftJson}
-              onChange={event => setAircraftEditor(editPolicyJson(aircraftEditor, event.target.value, savedAircraft.json))}
-              aria-invalid={!!advancedError}
-              aria-describedby={advancedError ? 'cfg-aircraft-error' : undefined}
-            />
-            {advancedError && <p id='cfg-aircraft-error' role='alert' className='text-destructive text-sm'>{advancedError}</p>}
-          </details>
+              <p className='text-muted-foreground mt-1 text-sm'>Restart the brain after saving to apply changes.</p>
+            </header>
+            <AircraftBasicsFields value={aircraftDraft} disabled={!basicsEditable} errorId={basicError ? 'cfg-aircraft-basics-error' : undefined}
+              onChange={change => setAircraftEditor(editor => editPolicyBasics(editor, change))} />
+            {basicError && <p id='cfg-aircraft-basics-error' role='alert' className='text-destructive text-sm'>{basicError}</p>}
+            <details className='space-y-3 rounded-2xl border bg-white/[0.035] px-4'>
+              <summary className='min-h-11 cursor-pointer rounded-xl py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-sky-300'>Advanced</summary>
+              <p className='text-muted-foreground text-sm'>Use Settings on the Show screen as an admin for guided setup and API credentials.</p>
+              <Label htmlFor='cfg-aircraft'>Policy JSON (no credentials)</Label>
+              <textarea
+                id='cfg-aircraft'
+                className='border-input w-full rounded-xl border bg-black/20 p-3 font-mono text-sm focus-visible:ring-2 focus-visible:ring-sky-300'
+                rows={12}
+                value={aircraftJson}
+                onChange={event => setAircraftEditor(editPolicyJson(aircraftEditor, event.target.value, savedAircraft.json))}
+                aria-invalid={!!advancedError}
+                aria-describedby={advancedError ? 'cfg-aircraft-error' : undefined}
+              />
+              {advancedError && <p id='cfg-aircraft-error' role='alert' className='text-destructive pb-3 text-sm'>{advancedError}</p>}
+            </details>
+          </section>
         </TabsContent>
 
         <TabsContent value='layout' className='flex flex-col gap-4 pt-4'>

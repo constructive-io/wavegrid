@@ -1,6 +1,9 @@
 import type { WavegridConfig } from '@wavegrid/layout';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 
+import { AircraftBasicsFields } from '@/components/aircraft-basics';
+import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
+import { AircraftStatusCard } from '@/components/aircraft-status-card';
 import { IntegrationSecret, type IntegrationSecretStatus } from '@/components/integration-secret';
 import type { AircraftStatus } from '@/lib/socket-state';
 
@@ -17,6 +20,9 @@ const LABELS: Record<string, string> = {
 };
 const WARNINGS_ONLY = 'Warnings only';
 const MILES_PER_NM = 1852 / 1609.344;
+const SECONDARY_ACTION = 'min-h-11 rounded-xl px-2.5 text-sm font-medium text-slate-200 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-sky-300';
+const SAVE_ACTION = 'min-h-11 w-full rounded-xl bg-accent px-4 text-base font-semibold text-[#050508] hover:bg-blue-400 focus-visible:ring-2 focus-visible:ring-sky-300';
+const ADVANCED_INPUT = 'min-h-11 max-w-full rounded-xl border border-white/15 bg-surface px-3 text-base focus-visible:ring-2 focus-visible:ring-sky-300';
 const PROVIDERS = ['readsb', 'adsb-lol', 'adsb-fi', 'opensky'] as const;
 const CREDENTIALS = [
   { name: 'adsbLolApiKey', label: 'adsb.lol API key', url: 'https://www.adsb.lol/request' },
@@ -34,7 +40,7 @@ function AircraftSettings({ token }: { token: string }) {
   const [busy, setBusy] = useState(true);
   const [message, setMessage] = useState('');
   const [version, setVersion] = useState(0);
-  const [enabled, setEnabled] = useState(false);
+  const [basics, setBasics] = useState({ enabled: false, lat: '', lon: '', radiusMi: '' });
   const [selected, setSelected] = useState<Provider['id'][]>([]);
   const simpleForm = useRef<HTMLFormElement>(null);
 
@@ -47,7 +53,7 @@ function AircraftSettings({ token }: { token: string }) {
       const result: AircraftSettingsData = await response.json();
       if (request.signal.aborted) return;
       setData(result);
-      setEnabled(result.config?.enabled ?? false);
+      setBasics(settingsBasics(result.config));
       setSelected(result.config?.providers?.map(p => p.id) ?? ['adsb-fi']);
     }).catch(() => {
       if (!request.signal.aborted) setMessage('Could not load aircraft settings.');
@@ -69,7 +75,10 @@ function AircraftSettings({ token }: { token: string }) {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Could not save settings.');
       setData(result);
-      if (policy) setVersion(v => v + 1);
+      if (policy) {
+        setBasics(settingsBasics(result.config));
+        setVersion(v => v + 1);
+      }
       setMessage('Saved. Restart the brain to apply.');
       return true;
     } catch (error) {
@@ -87,7 +96,7 @@ function AircraftSettings({ token }: { token: string }) {
     const fields = new FormData(form);
     const miles = Number(fields.get('radiusMi'));
     return {
-      enabled,
+      enabled: basics.enabled,
       site: { lat: Number(fields.get('lat')), lon: Number(fields.get('lon')) },
       radiusNm: config && miles === radiusMi ? config.radiusNm : miles / MILES_PER_NM
     };
@@ -137,48 +146,37 @@ function AircraftSettings({ token }: { token: string }) {
     });
   }
 
-  function field(name: string, label: string, value?: number, required = false) {
+  function field(name: string, label: string, value?: number) {
     return <label className="flex flex-col gap-1">{label}
-      <input className="w-28 rounded border border-white/30 px-1" type="number" name={name} step="any" defaultValue={value} required={required} />
+      <input className={`${ADVANCED_INPUT} w-32`} type="number" name={name} step="any" defaultValue={value} />
     </label>;
   }
 
   return (
-    <section className="max-h-[65dvh] overflow-auto rounded border border-white/30 bg-[#111118] p-3 text-sm">
-      <h2 className="font-semibold">Aircraft safety settings</h2>
-      <p className="text-slate-300">Live mode: {WARNINGS_ONLY}. Keep approved site controls and observers in place.</p>
+    <section className="space-y-4 px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-base sm:p-6">
+      <p className="text-sm text-slate-300"><strong className="font-semibold text-white">{WARNINGS_ONLY}.</strong> Keep approved site controls and observers in place.</p>
       {data && <>
         <form key={version} ref={simpleForm} className="my-3 space-y-3" onSubmit={event => {
           event.preventDefault();
           void save({ basics: readBasics(event.currentTarget) }, true);
         }}>
-          <fieldset disabled={busy} className="space-y-3">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={enabled} onChange={e => setEnabled(e.target.checked)} />
-              Monitor aircraft
-            </label>
-            <div className="flex flex-wrap gap-3">
-              {field('lat', 'Latitude', config?.site.lat, true)}
-              {field('lon', 'Longitude', config?.site.lon, true)}
-              {field('radiusMi', 'Protected radius (mi)', radiusMi, true)}
-            </div>
-            <button className="rounded border border-white/30 px-2 py-1" type="submit">Save aircraft settings</button>
-          </fieldset>
+          <AircraftBasicsFields value={basics} onChange={change => setBasics(previous => ({ ...previous, ...change }))} required disabled={busy} />
+          <button className={SAVE_ACTION} disabled={busy} type="submit">Save aircraft settings</button>
         </form>
-        <details className="space-y-3 rounded border border-white/15 p-2">
-          <summary className="cursor-pointer">Advanced</summary>
-          <form key={version} onSubmit={submit}>
+        <details className="rounded-2xl border border-white/10 bg-white/[0.035] px-3 sm:px-4">
+          <summary className="min-h-11 cursor-pointer rounded-xl py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-sky-300">Advanced</summary>
+          <form key={version} onSubmit={submit} className="pb-3 text-sm">
             <fieldset disabled={busy} className="space-y-3">
               <div className="flex flex-wrap gap-3">
-                <label className="flex items-center gap-2"><input type="checkbox" name="autoOff" defaultChecked={config?.autoOff} /> Simulate auto-off</label>
-                <label className="flex items-center gap-2"><input type="checkbox" name="autoOn" defaultChecked={config?.autoOn} /> Simulate auto-on</label>
+                <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="autoOff" defaultChecked={config?.autoOff} /> Simulate auto-off</label>
+                <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="autoOn" defaultChecked={config?.autoOn} /> Simulate auto-on</label>
               </div>
               <p className="text-slate-400">Auto-on requires auto-off. Neither setting controls live lasers.</p>
               <div className="flex flex-wrap gap-3">
                 {field('warningRadiusNm', 'Proximity warning (NM)', config?.warningRadiusNm)}
-                {field('altitudeCeilingFt', 'Ceiling (ft, optional)', config?.altitudeCeilingFt, false)}
+                {field('altitudeCeilingFt', 'Ceiling (ft, optional)', config?.altitudeCeilingFt)}
                 <label className="flex flex-col gap-1">Altitude reference
-                  <select className="rounded border border-white/30 bg-[#111118]" name="altitudeReference" defaultValue={config?.altitudeReference ?? ''}>
+                  <select className={ADVANCED_INPUT} name="altitudeReference" defaultValue={config?.altitudeReference ?? ''}>
                     <option value="">None</option><option value="barometric">Barometric</option><option value="geometric">WGS84 ellipsoid</option>
                   </select>
                 </label>
@@ -186,23 +184,23 @@ function AircraftSettings({ token }: { token: string }) {
                 {field('maxSnapshotAgeMs', 'Max feed age (ms)', config?.maxSnapshotAgeMs)}
                 {field('maxPositionAgeMs', 'Max position age (ms)', config?.maxPositionAgeMs)}
                 {field('clearHoldMs', 'Clear hold (ms)', config?.clearHoldMs)}
-                {field('lookaheadSec', 'Lookahead (s, optional)', config?.lookaheadSec, false)}
+                {field('lookaheadSec', 'Lookahead (s, optional)', config?.lookaheadSec)}
                 {field('notificationIntervalMs', 'Reminder interval (ms)', config?.notificationIntervalMs)}
                 <label className="flex flex-col gap-1">Nearby track priority
-                  <select className="rounded border border-white/30 bg-[#111118]" name="proximitySeverity" defaultValue={config?.proximitySeverity ?? 'advisory'}>
+                  <select className={ADVANCED_INPUT} name="proximitySeverity" defaultValue={config?.proximitySeverity ?? 'advisory'}>
                     <option value="advisory">Advisory</option><option value="warning">Warning</option>
                   </select>
                 </label>
                 <label className="flex flex-col gap-1">Unknown airspace priority
-                  <select className="rounded border border-white/30 bg-[#111118]" name="unknownSeverity" defaultValue={config?.unknownSeverity ?? 'warning'}>
+                  <select className={ADVANCED_INPUT} name="unknownSeverity" defaultValue={config?.unknownSeverity ?? 'warning'}>
                     <option value="warning">Warning</option><option value="critical">Critical</option>
                   </select>
                 </label>
-                <label className="flex items-center gap-2"><input type="checkbox" name="acknowledgementRequired" defaultChecked={config?.acknowledgementRequired ?? true} /> Require acknowledgment</label>
-                <label className="flex items-center gap-2"><input type="checkbox" name="falsePositiveReporting" defaultChecked={config?.falsePositiveReporting ?? true} /> Allow false-positive reports</label>
+                <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="acknowledgementRequired" defaultChecked={config?.acknowledgementRequired ?? true} /> Require acknowledgment</label>
+                <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="falsePositiveReporting" defaultChecked={config?.falsePositiveReporting ?? true} /> Allow false-positive reports</label>
               </div>
               <div className="flex flex-wrap gap-3">
-                {PROVIDERS.map(id => <label className="flex items-center gap-1" key={id}>
+                {PROVIDERS.map(id => <label className="flex min-h-11 items-center gap-2" key={id}>
                   <input type="checkbox" checked={selected.includes(id)} onChange={event => selectProvider(id, event.target.checked)} />{id}
                 </label>)}
               </div>
@@ -211,20 +209,20 @@ function AircraftSettings({ token }: { token: string }) {
                 <ol className="list-decimal pl-5">
                   {selected.map((id, index) => <li key={id}>
                     {id}{' '}
-                    <button type="button" className="underline disabled:opacity-40" aria-label={`Move ${id} up`} disabled={!index} onClick={() => moveProvider(index, -1)}>Up</button>{' '}
-                    <button type="button" className="underline disabled:opacity-40" aria-label={`Move ${id} down`} disabled={index === selected.length - 1} onClick={() => moveProvider(index, 1)}>Down</button>
+                    <button type="button" className={`${SECONDARY_ACTION} disabled:opacity-40`} aria-label={`Move ${id} up`} disabled={!index} onClick={() => moveProvider(index, -1)}>Up</button>{' '}
+                    <button type="button" className={`${SECONDARY_ACTION} disabled:opacity-40`} aria-label={`Move ${id} down`} disabled={index === selected.length - 1} onClick={() => moveProvider(index, 1)}>Down</button>
                   </li>)}
                 </ol>
               </div>}
               {selected.includes('readsb') && <label className="flex flex-wrap gap-2">readsb file path or loopback URL
-                <input className="rounded border border-white/30 px-1" name="readsb" defaultValue={readsb?.path ?? readsb?.url} required />
+                <input className={`${ADVANCED_INPUT} w-full`} name="readsb" defaultValue={readsb?.path ?? readsb?.url} required />
               </label>}
-              <button className="rounded border border-white/30 px-2 py-1" type="submit">Save aircraft policy</button>
+              <button className={SAVE_ACTION} type="submit">Save aircraft policy</button>
             </fieldset>
           </form>
           <h3 className="font-semibold">Integration API credentials</h3>
           <p>adsb.lol and OpenSky are inactive without their credentials.</p>
-          <div className="mt-2 space-y-2">
+          <div className="mt-2 mb-4 space-y-2">
             {CREDENTIALS.map(({ name, label, url }) => <IntegrationSecret key={name} label={label} url={url} status={data.secrets[name]} busy={busy}
               save={value => save({ secrets: { [name]: value } }, false)} />)}
           </div>
@@ -233,6 +231,15 @@ function AircraftSettings({ token }: { token: string }) {
       <p className="mt-2" role="status">{message || (busy ? 'Loading…' : '')}</p>
     </section>
   );
+}
+
+function settingsBasics(config?: Policy) {
+  return {
+    enabled: config?.enabled ?? false,
+    lat: String(config?.site.lat ?? ''),
+    lon: String(config?.site.lon ?? ''),
+    radiusMi: config ? String(Number((config.radiusNm * MILES_PER_NM).toFixed(3))) : ''
+  };
 }
 
 export function useAircraftSound(warning: AircraftStatus['warning'], active: boolean) {
@@ -300,57 +307,55 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
     : mode === 'AUTO_OFF_MANUAL_ON' ? 'Auto-off, manual resume' : 'Mode unknown';
   const warning = connected ? status?.warning : undefined;
   const radius = connected && status?.radiusNm ? `${Number((status.radiusNm * MILES_PER_NM).toFixed(3))} mi` : undefined;
-  const summary = airspace === 'CLEAR' ? (radius ? `Clear (no aircraft reported within ${radius})` : 'Clear (no nearby aircraft reported)')
+  const summary = airspace === 'CLEAR' ? 'Clear'
     : airspace === 'POTENTIAL_HAZARD' || airspace === 'AIRCRAFT_DETECTED'
       ? radius && status?.insideProtectedRadius ? `Aircraft within ${radius}`
         : radius ? (airspace === 'POTENTIAL_HAZARD' ? `Possible aircraft entry into ${radius} zone` : `Aircraft near ${radius} zone`)
           : LABELS[airspace]
-      : airspace === 'UNKNOWN' || !LABELS[airspace] ? 'No aircraft data — status unknown' : LABELS[airspace];
+      : airspace === 'UNKNOWN' || !LABELS[airspace] ? 'No data — status unknown' : LABELS[airspace];
+  const tone = airspace === 'CLEAR' && !warning ? 'clear' : airspace === 'POTENTIAL_HAZARD' ? 'danger'
+    : warning || airspace === 'UNKNOWN' || airspace === 'AIRCRAFT_DETECTED' ? 'caution' : 'neutral';
 
   return (
-    <div className="relative px-3 py-1 text-xs">
-      <div className="flex flex-wrap items-center gap-2">
-        <span role="status" className={airspace === 'POTENTIAL_HAZARD' ? 'font-semibold text-red-300'
-          : airspace === 'UNKNOWN' || warning ? 'text-amber-200' : 'text-slate-300'}>
-          {summary}
-        </span>
-        <span className="rounded border border-white/20 px-1 text-slate-300">{modeLabel}</span>
-        {airspace !== 'DISABLED' && <button type="button" aria-pressed={sound.enabled} className="underline" onClick={() => void sound.toggle()}>
-          {sound.enabled ? 'Mute aircraft alerts' : 'Enable aircraft sound'}
+    <AircraftStatusCard title={summary} tone={tone} mode={modeLabel} radius={radius}
+      actions={<div className="flex flex-wrap items-center gap-0.5 rounded-xl bg-black/20 p-0.5">
+        {airspace !== 'DISABLED' && <button type="button" aria-pressed={sound.enabled}
+          aria-label={sound.enabled ? 'Mute aircraft alerts' : 'Enable aircraft sound'}
+          className={SECONDARY_ACTION} onClick={() => void sound.toggle()}>
+          {sound.enabled ? 'Mute' : 'Enable sound'}
         </button>}
-        {warning && !warning.acknowledgedBy && <button type="button" className="underline"
-          onClick={() => send({ type: 'aircraft_acknowledge', warningId: warning.id })}>
-          {warning.acknowledgementRequired ? 'Acknowledge warning' : 'Acknowledge'}
-        </button>}
-        {warning?.acknowledgedBy && <span>Acknowledged by {warning.acknowledgedBy}</span>}
-        {warning && status?.falsePositiveReporting && <button type="button" className="underline"
-          onClick={() => setReport({ warningId: warning.id, note: '' })}>Report false positive</button>}
-        {connected && status?.mode === 'AUTO_OFF_MANUAL_ON' && <button type="button" className="underline"
-          onClick={() => send({ type: 'aircraft_manual_blackout', inhibited: !status.inhibited })}>
-          {status.inhibited ? 'Confirm resume' : 'Suspend output'}
-        </button>}
-        {adminToken && <button type="button" aria-expanded={settingsOpen} className="underline" onClick={() => setSettingsOpen(!settingsOpen)}>
-          {settingsOpen ? 'Close aircraft settings' : 'Aircraft settings'}
-        </button>}
-        <button type="button" aria-expanded={detailsOpen} className="underline" onClick={() => setDetailsOpen(!detailsOpen)}>
-          Aircraft details
-        </button>
-      </div>
-      {warning && report?.warningId === warning.id && <form className="mt-1 flex gap-2" onSubmit={event => {
+        {adminToken && <button type="button" aria-label="Aircraft settings" aria-expanded={settingsOpen} className={SECONDARY_ACTION}
+          onClick={() => setSettingsOpen(true)}>Settings</button>}
+        <button type="button" aria-label="Aircraft details" aria-expanded={detailsOpen} className={SECONDARY_ACTION}
+          onClick={() => setDetailsOpen(!detailsOpen)}>Details</button>
+        {warning && status?.falsePositiveReporting && <button type="button" aria-label="Report false positive" className={SECONDARY_ACTION}
+          onClick={() => setReport({ warningId: warning.id, note: '' })}>Report</button>}
+      </div>}
+      warningAction={warning && !warning.acknowledgedBy && <button type="button"
+        className={`mt-2 min-h-11 w-full rounded-xl px-3 text-base font-semibold text-slate-950 focus-visible:ring-2 focus-visible:ring-white ${tone === 'danger' ? 'bg-rose-300 hover:bg-rose-200' : 'bg-amber-200 hover:bg-amber-100'}`}
+        onClick={() => send({ type: 'aircraft_acknowledge', warningId: warning.id })}>
+        {warning.acknowledgementRequired ? 'Acknowledge warning' : 'Acknowledge'}
+      </button>}>
+      {warning?.acknowledgedBy && <p className="mt-2 text-sm text-slate-300">Acknowledged by {warning.acknowledgedBy}</p>}
+      {connected && status?.mode === 'AUTO_OFF_MANUAL_ON' && <button type="button" className={SECONDARY_ACTION}
+        onClick={() => send({ type: 'aircraft_manual_blackout', inhibited: !status.inhibited })}>
+        {status.inhibited ? 'Confirm resume' : 'Suspend output'}
+      </button>}
+      {warning && report?.warningId === warning.id && <form className="mt-2 flex flex-wrap gap-2" onSubmit={event => {
         event.preventDefault();
         if (!report.note.trim()) return;
         send({ type: 'aircraft_false_positive', warningId: warning.id, note: report.note });
         setReport(undefined);
       }}>
-        <input aria-label="False-positive report note" placeholder="Describe what you observed" className="rounded border px-1"
+        <input aria-label="False-positive report note" placeholder="Describe what you observed" className={`${ADVANCED_INPUT} min-w-0 flex-1`}
           required maxLength={500} value={report.note} onChange={event => setReport({ ...report, note: event.target.value })} />
-        <button type="submit" className="underline">Send report</button>
-        <button type="button" className="underline" onClick={() => setReport(undefined)}>Cancel</button>
+        <button type="submit" className={SECONDARY_ACTION}>Send report</button>
+        <button type="button" className={SECONDARY_ACTION} onClick={() => setReport(undefined)}>Cancel</button>
       </form>}
       {sound.unavailable && <p role="alert">Aircraft sound unavailable in this browser. Keep visual monitoring active.</p>}
       {connected && status?.configurationError && <p role="alert">{status.configurationError}</p>}
       {connected && status?.auditUnavailable && <p role="alert">Aircraft audit write failed. Check the brain logs directory.</p>}
-      <div hidden={!detailsOpen} className="mt-1">
+      <div hidden={!detailsOpen} className="mt-2 max-h-[26dvh] space-y-1 overflow-auto rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-slate-300">
         <p>
           {LABELS[airspace] ?? LABELS.UNKNOWN}
           {!connected ? ' · Disconnected' : status?.source ? ` · Source: ${status.source}` : ''}
@@ -369,9 +374,9 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
           Feeds: {status.providers.map(({ id, health }) => `${id}: ${health.replaceAll('-', ' ')}`).join(' · ')}
         </p>}
       </div>
-      {adminToken && settingsOpen && <div className="absolute z-50 mt-2 w-[min(820px,94vw)] shadow-lg">
+      {adminToken && settingsOpen && <AircraftSettingsDialog close={() => setSettingsOpen(false)}>
         <AircraftSettings key={adminToken} token={adminToken} />
-      </div>}
-    </div>
+      </AircraftSettingsDialog>}
+    </AircraftStatusCard>
   );
 }

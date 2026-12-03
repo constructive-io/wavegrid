@@ -4,9 +4,9 @@
 
 ## Set up in warning-only mode
 
-Open **Aircraft settings** as an admin in the Show UI, or **Layout → Aircraft safety** on desktop. Turn monitoring on, enter site latitude and longitude and a protected radius in statute miles (mi), save, and restart the brain. Simple saves keep advanced choices unchanged. Open **Advanced** for provider, simulation and other settings; policy JSON continues to use nautical miles (NM). The operator bar shows a short radius-based status; open **Aircraft details** for feed health, warning priority and timestamps. “Clear” means no aircraft were reported inside the radius, not that the airspace is safe.
+Open **Settings** on the Aircraft safety card as an admin in the Show UI, or **Layout → Aircraft safety** in the desktop app. Turn on monitoring, enter your site latitude and longitude, and pick a protected radius in statute miles (mi) using a preset, the slider, or the number field. Save and restart the brain. Simple saves keep advanced choices unchanged. Open **Advanced** for provider, simulation and other settings; policy JSON continues to use nautical miles (NM). The card shows the current state and protected radius, with a prominent **Acknowledge** action during warnings. Open **Details** for feed health, warning priority and timestamps. “Clear” means no aircraft were reported inside the radius, not that the airspace is safe.
 
-On the operator console, select **Enable aircraft sound** and verify audio when running a test scenario; browsers require a user gesture before playing sounds. Use a feed you are authorized to use: configure a licensed source or on-site readsb for a commercial show rather than assuming rights to the default public feed. Source access and polling quotas are documented in the [provider guide](../packages/aircraft-lockout/README.md).
+On the operator console, select **Enable sound** and verify audio when running a test scenario; browsers require a user gesture before playing sounds. Use a feed you are authorized to use: configure a licensed source or on-site readsb for a commercial show rather than assuming rights to the default public feed. Source access and polling quotas are documented in the [provider guide](../packages/aircraft-lockout/README.md).
 
 | `autoOff` | `autoOn` | Requested mode | Offline behavior |
 | --- | --- | --- | --- |

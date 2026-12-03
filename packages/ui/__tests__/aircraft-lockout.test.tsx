@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { AircraftBasicsFields } from '@/components/aircraft-basics';
 import { AircraftLockoutControl } from '@/components/aircraft-lockout';
 
 const muted = { enabled: false, unavailable: false, toggle: jest.fn() };
@@ -23,17 +24,17 @@ it('does not present the last reported mode as active after disconnect', () => {
     status={{ reason: 'holding', inhibited: false, mode: 'WARNING_ONLY' }}
     connected={false} adminToken={null} send={jest.fn()} sound={muted}
   />);
-  expect(markup).toContain('No aircraft data — status unknown');
+  expect(markup).toContain('No data — status unknown');
   expect(markup).toContain('Mode unknown');
   expect(markup).toContain('Airspace status unknown · Disconnected');
 });
 
 it.each([
-  ['CLEAR', false, 'Clear (no aircraft reported within 2 mi)'],
+  ['CLEAR', false, 'Clear'],
   ['POTENTIAL_HAZARD', true, 'Aircraft within 2 mi'],
   ['POTENTIAL_HAZARD', false, 'Possible aircraft entry into 2 mi zone'],
   ['AIRCRAFT_DETECTED', false, 'Aircraft near 2 mi zone'],
-  ['UNKNOWN', false, 'No aircraft data — status unknown']
+  ['UNKNOWN', false, 'No data — status unknown']
 ])('summarizes %s with inside=%s without treating a projected entry as present', (airspace, insideProtectedRadius, summary) => {
   const html = renderToStaticMarkup(<AircraftLockoutControl
     status={{ reason: 'holding', inhibited: false, mode: 'WARNING_ONLY', airspace, insideProtectedRadius,
@@ -41,6 +42,7 @@ it.each([
     connected adminToken={null} send={jest.fn()} sound={muted}
   />);
   expect(html).toContain(summary);
+  expect(html).toContain('2 mi protected radius');
   expect(html).toMatch(/<div hidden=""[^>]*>.*Source: readsb/);
 });
 
@@ -50,4 +52,29 @@ it('renders the shared sound preference on a newly mounted control', () => {
   />);
   expect(markup).toContain('aria-pressed="true"');
   expect(markup).toContain('Mute aircraft alerts');
+});
+
+it('offers the same mile presets and exact radius input with a monitoring switch', () => {
+  const markup = renderToStaticMarkup(<AircraftBasicsFields required
+    value={{ enabled: true, lat: '37.77', lon: '-122.42', radiusMi: '2' }} onChange={jest.fn()}
+  />);
+  expect(markup).toContain('role="switch"');
+  expect(markup).toContain('type="range"');
+  expect(markup).toMatch(/name="radiusMi"[^>]*value="2"/);
+  for (const preset of [1, 2, 5, 10]) {
+    expect(markup).toMatch(new RegExp(`aria-pressed="${preset === 2}"[^>]*>${preset} mi</button>`));
+  }
+});
+
+it('makes acknowledgment available without opening diagnostics', () => {
+  const markup = renderToStaticMarkup(<AircraftLockoutControl
+    status={{
+      reason: 'aircraft-nearby', inhibited: false, mode: 'WARNING_ONLY', airspace: 'POTENTIAL_HAZARD', falsePositiveReporting: true,
+      warning: { id: 'w1', severity: 'critical', notification: 1, acknowledgementRequired: true }
+    }}
+    connected adminToken={null} send={jest.fn()} sound={muted}
+  />);
+  expect(markup).toMatch(/<button[^>]*w-full[^>]*>Acknowledge warning<\/button>/);
+  expect(markup).toContain('aria-label="Report false positive"');
+  expect(markup).toMatch(/<div hidden=""[^>]*>.*Priority: critical/);
 });
