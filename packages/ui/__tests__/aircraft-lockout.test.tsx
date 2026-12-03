@@ -104,3 +104,14 @@ it('lets the settings workspace shrink and scroll without scrolling the active w
   expect(markup).not.toMatch(/class="[^"]*sticky/);
   expect(markup).not.toContain('aria-label="Aircraft details"');
 });
+
+it('keeps false-positive reporting available with monitoring settings open', () => {
+  const markup = renderToStaticMarkup(<AircraftLockoutControl
+    status={{
+      reason: 'aircraft-nearby', inhibited: false, mode: 'WARNING_ONLY', airspace: 'POTENTIAL_HAZARD', falsePositiveReporting: true,
+      warning: { id: 'w1', severity: 'critical', notification: 1, acknowledgementRequired: true }
+    }}
+    connected adminToken="fixture" send={jest.fn()} sound={muted} settingsOpen onSettingsOpenChange={jest.fn()}
+  />);
+  expect(markup).toMatch(/aria-label="Report false positive".*id="aircraft-settings-panel"/);
+});

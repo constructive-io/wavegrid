@@ -335,7 +335,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
           onClick={() => settingsOpen ? closeSettings() : onSettingsOpenChange?.(true)}>Settings</button>}
         {!settingsOpen && <button type="button" aria-label="Aircraft details" aria-expanded={detailsOpen} className={SECONDARY_ACTION}
           onClick={() => setDetailsOpen(!detailsOpen)}>Details</button>}
-        {!settingsOpen && warning && status?.falsePositiveReporting && <button type="button" aria-label="Report false positive" className={SECONDARY_ACTION}
+        {warning && status?.falsePositiveReporting && <button type="button" aria-label="Report false positive" className={SECONDARY_ACTION}
           onClick={() => setReport({ warningId: warning.id, note: '' })}>Report</button>}
       </div>}
       warningAction={warning && !warning.acknowledgedBy && <button type="button"
@@ -348,7 +348,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
         onClick={() => send({ type: 'aircraft_manual_blackout', inhibited: !status.inhibited })}>
         {status.inhibited ? 'Confirm resume' : 'Suspend output'}
       </button>}
-      {!settingsOpen && warning && report?.warningId === warning.id && <form className="mt-2 flex flex-wrap gap-2" onSubmit={event => {
+      {warning && report?.warningId === warning.id && <form className="mt-2 flex flex-wrap gap-2" onSubmit={event => {
         event.preventDefault();
         if (!report.note.trim()) return;
         send({ type: 'aircraft_false_positive', warningId: warning.id, note: report.note });
