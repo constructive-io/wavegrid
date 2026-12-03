@@ -1,9 +1,11 @@
 import type { WavegridConfig } from '@wavegrid/layout';
 import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 import { AircraftBasicsFields } from '@/components/aircraft-basics';
 import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
 import { AircraftStatusCard } from '@/components/aircraft-status-card';
+import { AircraftToolbarButton, showAircraftControl, useAircraftDisclosure } from '@/components/aircraft-status-disclosure';
 import { IntegrationSecret, type IntegrationSecretStatus } from '@/components/integration-secret';
 import type { AircraftStatus } from '@/lib/socket-state';
 
@@ -19,6 +21,7 @@ const LABELS: Record<string, string> = {
   CLEAR: 'No nearby tracks reported'
 };
 const WARNINGS_ONLY = 'Warnings only';
+const ANNOUNCEMENT_PREFIX = { advisory: 'advisory', warning: 'warning', critical: 'critical warning' };
 const MILES_PER_NM = 1852 / 1609.344;
 const SECONDARY_ACTION = 'min-h-11 rounded-xl px-2.5 text-sm font-medium text-slate-200 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-sky-300';
 const SAVE_ACTION = 'min-h-11 w-full rounded-xl bg-accent px-4 text-base font-semibold text-[#050508] hover:bg-blue-400 focus-visible:ring-2 focus-visible:ring-sky-300';
@@ -291,7 +294,7 @@ export function useAircraftSound(warning: AircraftStatus['warning'], active: boo
   return { enabled, unavailable, toggle };
 }
 
-export function AircraftLockoutControl({ status, connected, adminToken, send, sound, settingsOpen = false, onSettingsOpenChange }: {
+export function AircraftLockoutControl({ status, connected, adminToken, send, sound, settingsOpen = false, onSettingsOpenChange, toolbarContainer }: {
   status?: AircraftStatus;
   connected: boolean;
   adminToken: string | null;
@@ -299,32 +302,73 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   sound: ReturnType<typeof useAircraftSound>;
   settingsOpen?: boolean;
   onSettingsOpenChange?(open: boolean): void;
+  toolbarContainer?: HTMLElement | null;
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [report, setReport] = useState<{ warningId: string; note: string }>();
   const settingsButton = useRef<HTMLButtonElement>(null);
+  const toolbarButton = useRef<HTMLButtonElement>(null);
+  const moveDisclosureFocus = useRef(false);
+  const focusDisclosureButton = (button: HTMLButtonElement | null) => {
+    if (!button || !moveDisclosureFocus.current) return;
+    moveDisclosureFocus.current = false;
+    button.focus({ preventScroll: true });
+  };
   const closeSettings = () => {
     onSettingsOpenChange?.(false);
     settingsButton.current?.focus();
   };
-  const airspace = connected ? status?.airspace ?? 'UNKNOWN' : 'UNKNOWN';
+  const airspace = connected && status?.airspace && Object.hasOwn(LABELS, status.airspace) ? status.airspace : 'UNKNOWN';
   const mode = connected ? status?.mode : undefined;
   const modeLabel = mode === 'WARNING_ONLY' ? WARNINGS_ONLY
     : mode === 'AUTO_OFF_MANUAL_ON' ? 'Auto-off, manual resume' : 'Mode unknown';
   const warning = connected ? status?.warning : undefined;
+  const reporting = !!warning && report?.warningId === warning.id;
+  const disclosure = useAircraftDisclosure({
+    airspace, warning,
+    pinned: settingsOpen || detailsOpen || reporting || sound.unavailable ||
+      !!(connected && (status?.configurationError || status?.auditUnavailable || mode === 'AUTO_OFF_MANUAL_ON'))
+  });
   const radius = connected && status?.radiusNm ? `${Number((status.radiusNm * MILES_PER_NM).toFixed(3))} mi` : undefined;
   const summary = airspace === 'CLEAR' ? 'Clear'
     : airspace === 'POTENTIAL_HAZARD' || airspace === 'AIRCRAFT_DETECTED'
       ? radius && status?.insideProtectedRadius ? `Aircraft within ${radius}`
         : radius ? (airspace === 'POTENTIAL_HAZARD' ? `Possible aircraft entry into ${radius} zone` : `Aircraft near ${radius} zone`)
           : LABELS[airspace]
-      : airspace === 'UNKNOWN' || !LABELS[airspace] ? 'No data — status unknown' : LABELS[airspace];
+      : airspace === 'UNKNOWN' ? 'No data — status unknown' : LABELS[airspace];
   const tone = airspace === 'CLEAR' && !warning ? 'clear' : airspace === 'POTENTIAL_HAZARD' ? 'danger'
     : warning || airspace === 'UNKNOWN' || airspace === 'AIRCRAFT_DETECTED' ? 'caution' : 'neutral';
+  const statusLabel = airspace === 'CLEAR' && radius ? `Clear · ${radius}` : summary;
+  const announcement = warning && !warning.acknowledgedBy ? `${ANNOUNCEMENT_PREFIX[warning.severity]}. ${statusLabel}` : statusLabel;
+
+  if (!showAircraftControl(status, connected) && !(adminToken && settingsOpen)) return null;
+
+  const toolbarTone = airspace === 'UNKNOWN' ? 'caution'
+    : airspace === 'POTENTIAL_HAZARD' || (connected && status?.insideProtectedRadius) ? 'danger' : 'neutral';
+  const toggle = !!status && airspace !== 'DISABLED' && (
+    <AircraftToolbarButton label={statusLabel} tone={toolbarTone} buttonRef={toolbarButton}
+      expanded={disclosure.expanded} canCollapse={disclosure.canCollapse}
+      onToggle={() => {
+        if (disclosure.expanded) disclosure.collapse();
+        else {
+          moveDisclosureFocus.current = true;
+          disclosure.expand();
+        }
+      }} />
+  );
 
   const card = (
     <AircraftStatusCard title={summary} tone={tone} mode={modeLabel} radius={radius}
       actions={<div className="flex flex-wrap items-center gap-0.5 rounded-xl bg-black/20 p-0.5">
+        {disclosure.canCollapse && <button type="button" ref={focusDisclosureButton} aria-label="Collapse aircraft status" aria-expanded
+          className={SECONDARY_ACTION} onClick={() => {
+            disclosure.collapse();
+            toolbarButton.current?.focus({ preventScroll: true });
+          }}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path d="m4 10 4-4 4 4" />
+          </svg>
+        </button>}
         {!settingsOpen && airspace !== 'DISABLED' && <button type="button" aria-pressed={sound.enabled}
           aria-label={sound.enabled ? 'Mute aircraft alerts' : 'Enable aircraft sound'}
           className={SECONDARY_ACTION} onClick={() => void sound.toggle()}>
@@ -348,7 +392,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
         onClick={() => send({ type: 'aircraft_manual_blackout', inhibited: !status.inhibited })}>
         {status.inhibited ? 'Confirm resume' : 'Suspend output'}
       </button>}
-      {warning && report?.warningId === warning.id && <form className="mt-2 flex flex-wrap gap-2" onSubmit={event => {
+      {reporting && <form className="mt-2 flex flex-wrap gap-2" onSubmit={event => {
         event.preventDefault();
         if (!report.note.trim()) return;
         send({ type: 'aircraft_false_positive', warningId: warning.id, note: report.note });
@@ -386,7 +430,9 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
 
   return (
     <div className={settingsOpen ? 'flex min-h-0 flex-1 flex-col' : 'shrink-0'}>
-      {card}
+      <span className="sr-only" role="status">Aircraft safety: {announcement}</span>
+      {toolbarContainer ? createPortal(toggle, toolbarContainer) : toolbarContainer === undefined ? toggle : null}
+      {disclosure.expanded && card}
       {adminToken && settingsOpen && <AircraftSettingsDialog close={closeSettings}>
         <AircraftSettings key={adminToken} token={adminToken} />
       </AircraftSettingsDialog>}

@@ -3,6 +3,7 @@ import { DEFAULT_POOL_SETTINGS, type PoolColor, type PoolSettings } from '@waveg
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AircraftLockoutControl, useAircraftSound } from '@/components/aircraft-lockout';
+import { keepAircraftSettingsOpen } from '@/components/aircraft-status-disclosure';
 import { BottomSheet, type SnapPoint } from '@/components/bottom-sheet';
 import { useBrightnessAnimation } from '@/components/brightness-tab';
 import { MasterControlsToggle } from '@/components/controls';
@@ -28,6 +29,8 @@ import { useSocket } from '@/lib/use-socket';
 
 // Stands in only until /api/config answers, and matches useConfig's own fallback.
 const FALLBACK_LAYOUT = presets['grid-7x7']();
+const TOP_BUTTON = 'inline-flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-transparent transition-colors hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-accent';
+const TOP_GROUP = 'flex shrink-0 items-center gap-px rounded-xl bg-surface-2 px-0.5 ring-1 ring-inset ring-border';
 
 type PanelLayout = 'bottom' | 'right';
 type TrailFadeEntry = {
@@ -276,12 +279,14 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const isPhone = useIsPhone();
   const aircraftSound = useAircraftSound(connection.state === 'open' ? aircraftLockout?.warning : undefined, !!user);
   const [aircraftSettingsOpen, setAircraftSettingsOpen] = useState(false);
+  const [aircraftToolbarSlot, setAircraftToolbarSlot] = useState<HTMLDivElement | null>(null);
   const aircraftAdminToken = auth.role === 'admin' ? token : null;
-  const showAircraftSettings = !!aircraftAdminToken && aircraftSettingsOpen;
+  const showAircraftSettings = !!aircraftAdminToken &&
+    keepAircraftSettingsOpen(aircraftSettingsOpen, aircraftLockout, connection.state === 'open');
   const operatorClass = showAircraftSettings ? 'flex flex-col overflow-clip' : 'flex flex-col';
   const aircraftControl = <AircraftLockoutControl status={aircraftLockout} connected={connection.state === 'open'}
     adminToken={aircraftAdminToken} send={send} sound={aircraftSound}
-    settingsOpen={showAircraftSettings} onSettingsOpenChange={setAircraftSettingsOpen} />;
+    settingsOpen={showAircraftSettings} onSettingsOpenChange={setAircraftSettingsOpen} toolbarContainer={aircraftToolbarSlot} />;
 
   const NUM_CANNONS = config?.numCannons ?? 49;
   const GRID_COLUMNS = config?.gridColumns ?? 7;
@@ -719,40 +724,32 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
       <div className={operatorClass} style={{ background: '#050508', height: '100dvh' }}>
         {/* Minimal top bar */}
         <header
-          className="flex items-center justify-between px-4 shrink-0"
-          style={{ background: '#0c0c12', borderBottom: '1px solid #1a1a25', paddingTop: 'max(8px, env(safe-area-inset-top))', paddingBottom: 8 }}
+          className="flex shrink-0 items-center justify-between gap-2 border-b border-border bg-surface px-3 pb-1.5"
+          style={{ paddingTop: 'max(6px, calc(env(safe-area-inset-top) - 2px))' }}
         >
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium" style={{ color: '#888898' }}>Wavegrid</span>
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="shrink-0 text-sm font-medium text-text-2 max-[360px]:hidden">Wavegrid</span>
             <StatusDot info={connection} compact />
             {(audio.state.playing || audio.state.micActive) && (
               <span className="text-sm animate-pulse" style={{ color: '#4a7cff' }}>{audio.state.micActive ? '🎤' : '♪'}</span>
             )}
-            <span className="text-xs" style={{ color: '#555' }}>
+            <span className="truncate text-xs" style={{ color: '#555' }}>
               {user}
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={handleClear}
-              className="flex items-center justify-center transition-all"
-              title="Clear"
-              style={{ height: 36, borderRadius: 10, paddingLeft: 12, paddingRight: 12, background: '#12121a', border: '1px solid #1a1a25', color: '#d44', fontSize: 13, fontWeight: 600 }}
-            >
-              Clear
-            </button>
-            <button
-              onClick={handleGlobalStop}
-              className="flex items-center justify-center transition-all"
-              title="Stop"
-              style={{ width: 36, height: 36, borderRadius: 10, background: 'rgba(255,80,80,0.12)', border: '1px solid rgba(255,80,80,0.4)', color: '#ff6b6b', fontSize: 16 }}
-            >
-              ⏹
-            </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <div className={TOP_GROUP}>
+              <button onClick={handleClear} className={`${TOP_BUTTON} px-2 text-xs font-semibold text-danger`} title="Clear">Clear</button>
+              <button onClick={handleGlobalStop} className={`${TOP_BUTTON} bg-rose-500/10 text-rose-300 hover:bg-rose-500/20`} title="Stop">
+                <span aria-hidden="true" className="size-2.5 rounded-xs bg-current" />
+              </button>
+            </div>
+            <div ref={setAircraftToolbarSlot} className="mx-0.5 empty:hidden" />
             <MasterControlsToggle expanded={showMasterSliders} disabled={showAircraftSettings}
               onToggle={() => setShowMasterSliders(open => !open)} />
           </div>
         </header>
+        {aircraftControl}
 
         {/* Always-visible fade slider on mobile */}
         <div className={showAircraftSettings ? 'hidden' : 'flex items-center gap-2 px-4 py-2 shrink-0'} style={{ background: '#0a0a10', borderBottom: '1px solid #1a1a25' }}>
@@ -772,7 +769,6 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
         </div>
 
         {/* Expandable master sliders */}
-        {aircraftControl}
         <div className={showAircraftSettings ? 'hidden' : 'contents'}>
           <StationModeControl mode={stationMode} open={stationOpen} send={send} />
           {showMasterSliders && (
@@ -954,16 +950,6 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   }
 
   /* ---------- TABLET / DESKTOP LAYOUT ---------- */
-  const headerBtnStyle = {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    background: '#12121a',
-    border: '1px solid #1a1a25',
-    color: '#888898',
-    fontSize: 16
-  } as const;
-
   return (
     <div className={operatorClass} style={{ background: '#050508', height: '100dvh' }}>
       {/* Top Bar — two rows: brand row + controls row */}
@@ -973,10 +959,10 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
       >
         {/* Row 1: brand + identity */}
         <div
-          className="flex shrink-0 items-center justify-between px-5"
+          className="flex shrink-0 items-center justify-between gap-3 px-5"
           style={{ paddingTop: 10, paddingBottom: 6 }}
         >
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <span
               className="text-sm font-medium tracking-wider"
               style={{ color: '#888898', letterSpacing: '0.04em' }}
@@ -987,33 +973,29 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
             {(audio.state.playing || audio.state.micActive) && (
               <span className="text-sm animate-pulse" style={{ color: '#4a7cff' }}>{audio.state.micActive ? '🎤' : '♪'}</span>
             )}
-            <span className="text-xs" style={{ color: '#555' }}>
+            <span className="truncate text-xs" style={{ color: '#555' }}>
               {user}
             </span>
           </div>
 
           {/* Orientation + layout + stop buttons (always visible top-right) */}
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 items-center gap-2 text-text-2">
             {/* Orientation group */}
-            <div className="flex items-center gap-1" style={{ background: 'rgba(255,255,255,0.03)', borderRadius: 12, padding: '2px 3px' }}>
-              <button onClick={() => handleRotate('ccw')} className="flex items-center justify-center transition-all" title="Rotate 90° CCW" style={headerBtnStyle}>↺</button>
-              <button onClick={() => handleRotate('cw')} className="flex items-center justify-center transition-all" title="Rotate 90° CW" style={headerBtnStyle}>↻</button>
-              <button onClick={() => handleMirror('horizontal')} className="flex items-center justify-center transition-all" title="Mirror horizontal" style={headerBtnStyle}>⇔</button>
-              <button onClick={() => handleMirror('vertical')} className="flex items-center justify-center transition-all" title="Mirror vertical" style={headerBtnStyle}>⇕</button>
+            <div className={TOP_GROUP}>
+              <button onClick={() => handleRotate('ccw')} className={TOP_BUTTON} title="Rotate 90° CCW">↺</button>
+              <button onClick={() => handleRotate('cw')} className={TOP_BUTTON} title="Rotate 90° CW">↻</button>
+              <button onClick={() => handleMirror('horizontal')} className={TOP_BUTTON} title="Mirror horizontal">⇔</button>
+              <button onClick={() => handleMirror('vertical')} className={TOP_BUTTON} title="Mirror vertical">⇕</button>
               <button
                 onClick={toggleViewFlip}
-                className="flex items-center justify-center transition-all"
+                className={`${TOP_BUTTON} aria-pressed:border-accent/40 aria-pressed:bg-accent/15 aria-pressed:text-accent`}
+                aria-pressed={viewFlip}
                 title={viewFlip ? 'View: flipped (your perspective)' : 'View: sky perspective'}
-                style={{
-                  ...headerBtnStyle,
-                  background: viewFlip ? 'rgba(74,124,255,0.15)' : headerBtnStyle.background,
-                  border: viewFlip ? '1px solid #4a7cff' : headerBtnStyle.border,
-                  color: viewFlip ? '#4a7cff' : headerBtnStyle.color
-                }}
               >
                 {viewFlip ? '⊙' : '◎'}
               </button>
             </div>
+            <div ref={setAircraftToolbarSlot} className="mx-0.5 empty:hidden" />
             {/* Layout toggle */}
             <button
               onClick={() =>
@@ -1023,29 +1005,21 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
                   return next;
                 })
               }
-              className="flex items-center justify-center transition-all"
+              className={`${TOP_BUTTON} bg-surface-2 ring-1 ring-inset ring-border`}
               title={layout === 'bottom' ? 'Panel: right side' : 'Panel: bottom'}
-              style={headerBtnStyle}
             >
               {layout === 'bottom' ? '⊟' : '⊞'}
             </button>
-            <button
-              onClick={handleClear}
-              className="flex items-center justify-center transition-all"
-              title="Clear"
-              style={{ ...headerBtnStyle, width: 64, background: '#12121a', border: '1px solid #1a1a25', color: '#d44', fontSize: 13, fontWeight: 600 }}
-            >
-              Clear
-            </button>
-            {/* Global stop animation */}
-            <button
-              onClick={handleGlobalStop}
-              className="flex items-center justify-center transition-all"
-              title={`Stop ${activeAnim ?? activeScene ?? flags.activeFlag ?? (audio.state.micActive ? 'mic' : audio.state.playing ? 'audio' : 'animation')}`}
-              style={{ ...headerBtnStyle, background: 'rgba(255,80,80,0.12)', border: '1px solid rgba(255,80,80,0.4)', color: '#ff6b6b' }}
-            >
-              ⏹
-            </button>
+            <div className={TOP_GROUP}>
+              <button onClick={handleClear} className={`${TOP_BUTTON} px-2 text-xs font-semibold text-danger`} title="Clear">Clear</button>
+              <button
+                onClick={handleGlobalStop}
+                className={`${TOP_BUTTON} bg-rose-500/10 text-rose-300 hover:bg-rose-500/20`}
+                title={`Stop ${activeAnim ?? activeScene ?? flags.activeFlag ?? (audio.state.micActive ? 'mic' : audio.state.playing ? 'audio' : 'animation')}`}
+              >
+                <span aria-hidden="true" className="size-2.5 rounded-xs bg-current" />
+              </button>
+            </div>
           </div>
         </div>
 

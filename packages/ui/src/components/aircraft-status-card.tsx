@@ -18,7 +18,7 @@ export function AircraftStatusCard({ title, tone, mode, radius, actions, warning
 }) {
   const theme = TONES[tone];
   return (
-    <section aria-label="Aircraft safety" className={`mx-2 my-1.5 shrink-0 rounded-2xl border bg-gradient-to-br to-surface-2 p-2.5 sm:mx-4 sm:px-4 sm:py-3 ${theme.surface}`}>
+    <section aria-label="Aircraft safety" className={`mx-2 my-1.5 shrink-0 rounded-2xl border bg-gradient-to-br to-surface-2 p-2.5 motion-safe:transition-opacity motion-safe:duration-150 motion-safe:starting:opacity-75 sm:mx-4 sm:px-4 sm:py-3 ${theme.surface}`}>
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 items-start gap-2.5 sm:items-center sm:gap-3">
           <div className={`grid size-10 shrink-0 place-items-center rounded-xl sm:size-11 ${theme.icon}`}>
@@ -34,7 +34,7 @@ export function AircraftStatusCard({ title, tone, mode, radius, actions, warning
               <span className="rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[11px] leading-none text-slate-200">{mode}</span>
             </div>
             <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
-              <span role="status" className="text-lg leading-tight font-semibold tracking-tight text-white sm:text-xl">{title}</span>
+              <span className="text-lg leading-tight font-semibold tracking-tight text-white sm:text-xl">{title}</span>
               {radius && <span className="text-xs text-slate-300 sm:text-sm">{radius} protected radius</span>}
             </div>
           </div>
