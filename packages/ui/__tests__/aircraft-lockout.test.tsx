@@ -86,6 +86,14 @@ it('allows manual expansion and collapse and keeps settings and details open', (
   expect(aircraftDisclosure(clear, opened.state, 'collapse').expanded).toBe(false);
 });
 
+it('puts the focused collapse button before the newly revealed controls', () => {
+  const markup = renderToStaticMarkup(<AircraftLockoutControl
+    status={{ reason: 'aircraft-nearby', inhibited: false, mode: 'WARNING_ONLY', airspace: 'AIRCRAFT_DETECTED' }}
+    connected adminToken="fixture" send={jest.fn()} sound={muted}
+  />);
+  expect(markup).toMatch(/aria-label="Collapse aircraft status".*aria-label="Enable aircraft sound".*aria-label="Aircraft settings".*aria-label="Aircraft details"/);
+});
+
 it.each(['UNKNOWN', 'AIRCRAFT_DETECTED', 'POTENTIAL_HAZARD'])('opens the pill on %s', airspace => {
   const clear = { airspace: 'CLEAR', pinned: false };
   const dismissed = aircraftDisclosure(clear, undefined, 'collapse');

@@ -340,6 +340,15 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   const card = (
     <AircraftStatusCard title={summary} tone={tone} mode={modeLabel} radius={radius}
       actions={<div className="flex flex-wrap items-center gap-0.5 rounded-xl bg-black/20 p-0.5">
+        {disclosure.canCollapse && <button type="button" ref={focusDisclosureButton} aria-label="Collapse aircraft status" aria-expanded
+          className={SECONDARY_ACTION} onClick={() => {
+            moveDisclosureFocus.current = true;
+            disclosure.collapse();
+          }}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path d="m4 10 4-4 4 4" />
+          </svg>
+        </button>}
         {!settingsOpen && airspace !== 'DISABLED' && <button type="button" aria-pressed={sound.enabled}
           aria-label={sound.enabled ? 'Mute aircraft alerts' : 'Enable aircraft sound'}
           className={SECONDARY_ACTION} onClick={() => void sound.toggle()}>
@@ -352,15 +361,6 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
           onClick={() => setDetailsOpen(!detailsOpen)}>Details</button>}
         {warning && status?.falsePositiveReporting && <button type="button" aria-label="Report false positive" className={SECONDARY_ACTION}
           onClick={() => setReport({ warningId: warning.id, note: '' })}>Report</button>}
-        {disclosure.canCollapse && <button type="button" ref={focusDisclosureButton} aria-label="Collapse aircraft status" aria-expanded
-          className={SECONDARY_ACTION} onClick={() => {
-            moveDisclosureFocus.current = true;
-            disclosure.collapse();
-          }}>
-          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-            <path d="m4 10 4-4 4 4" />
-          </svg>
-        </button>}
       </div>}
       warningAction={warning && !warning.acknowledgedBy && <button type="button"
         className={`mt-2 min-h-11 w-full rounded-xl px-3 text-base font-semibold text-slate-950 focus-visible:ring-2 focus-visible:ring-white ${tone === 'danger' ? 'bg-rose-300 hover:bg-rose-200' : 'bg-amber-200 hover:bg-amber-100'}`}
