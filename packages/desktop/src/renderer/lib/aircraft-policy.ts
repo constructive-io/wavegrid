@@ -1,5 +1,5 @@
 import {
-  type AircraftLockoutSettings, isRecord, updateAircraftBasics, validateAircraftLockoutSettings
+  type AircraftLockoutSettings, isRecord, MIN_PROTECTED_RADIUS_NM, updateAircraftBasics, validateAircraftLockoutSettings
 } from '@wavegrid/aircraft-lockout/config';
 
 const MILES_PER_NM = 1852 / 1609.344;
@@ -29,7 +29,6 @@ interface AircraftPolicyEditor {
   json: string;
   basics: ReturnType<typeof aircraftFields>;
   advancedEdited: boolean;
-  lastEditWasBasic?: boolean;
 }
 
 export function aircraftPolicyEditor(policy?: AircraftLockoutSettings): AircraftPolicyEditor {
@@ -65,8 +64,7 @@ export function editPolicyBasics(editor: AircraftPolicyEditor, change: Partial<A
   return {
     ...editor,
     json: JSON.stringify(policy, null, 2),
-    basics: { ...editor.basics, ...change },
-    lastEditWasBasic: true
+    basics: { ...editor.basics, ...change }
   };
 }
 
@@ -94,6 +92,10 @@ export function parseAircraftPolicy(text: string, hasSavedPolicy: boolean) {
   } catch {
     return { error: 'Enter valid aircraft policy JSON.' };
   }
+  return validatePolicyValue(value);
+}
+
+function validatePolicyValue(value: unknown) {
   try {
     return { policy: validateAircraftLockoutSettings(value) };
   } catch (error) {
@@ -108,10 +110,21 @@ export function validatePolicyEditor(editor: AircraftPolicyEditor, saved?: Aircr
   let advancedError: string | undefined;
   let policy: AircraftLockoutSettings | undefined;
   if (editor.advancedEdited) {
-    const parsed = parseAircraftPolicy(editor.json, !!saved);
-    policy = parsed.policy;
-    if (editor.lastEditWasBasic) basicError = parsed.error;
-    else advancedError = parsed.error;
+    const raw = readPolicyObject(editor.json);
+    if (!raw || !editor.json.trim()) {
+      advancedError = parseAircraftPolicy(editor.json, !!saved).error;
+    } else {
+      const { enabled, site, radiusNm } = raw;
+      basicError = validatePolicyValue({ enabled, site, radiusNm }).error;
+      advancedError = validatePolicyValue({
+        ...raw, enabled: true, site: { lat: 0, lon: 0 }, radiusNm: MIN_PROTECTED_RADIUS_NM
+      }).error;
+      if (!basicError && !advancedError) {
+        const combined = validatePolicyValue(raw);
+        policy = combined.policy;
+        basicError = advancedError = combined.error;
+      }
+    }
   } else if (basicsDirty) {
     try { updateAircraftBasics(saved, basics); }
     catch (error) { basicError = error instanceof Error ? error.message : 'Invalid aircraft settings.'; }

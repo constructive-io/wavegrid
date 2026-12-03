@@ -62,6 +62,41 @@ describe('desktop aircraft policy validation', () => {
       advancedError: 'Enter valid aircraft policy JSON.'
     });
   });
+
+  it('keeps an Advanced validation error in the JSON editor when basic settings change', () => {
+    const policy = { site: { lat: 10, lon: 20 }, radiusNm: 2 };
+    const saved = aircraftPolicyEditor(policy);
+    const invalidAdvanced = editPolicyJson(saved, JSON.stringify({ ...policy, lookaheadSec: 999 }), saved.json);
+    const invalidBoth = editPolicyBasics(invalidAdvanced, { radiusMi: '0' });
+    expect(validatePolicyEditor(invalidBoth, policy)).toMatchObject({
+      basicError: expect.stringContaining('radiusNm must be between'),
+      advancedError: expect.stringContaining('lookaheadSec must be between'),
+      policy: undefined
+    });
+    const validBasics = editPolicyBasics(invalidBoth, { radiusMi: '4', lat: '11' });
+    expect(validatePolicyEditor(validBasics, policy)).toMatchObject({
+      basicError: undefined,
+      advancedError: expect.stringContaining('lookaheadSec must be between'),
+      policy: undefined
+    });
+  });
+
+  it('reports a conflict between a valid protected radius and a valid warning radius in both sections', () => {
+    const policy = { site: { lat: 10, lon: 20 }, radiusNm: 2 };
+    const saved = aircraftPolicyEditor(policy);
+    const advanced = editPolicyJson(saved, JSON.stringify({ ...policy, warningRadiusNm: 2 }), saved.json);
+    expect(validatePolicyEditor(editPolicyBasics(advanced, { radiusMi: '4' }), policy)).toMatchObject({
+      basicError: expect.stringContaining('warningRadiusNm must be between'),
+      advancedError: expect.stringContaining('warningRadiusNm must be between'),
+      policy: undefined
+    });
+    const atMinimum = editPolicyJson(saved, JSON.stringify({ ...policy, radiusNm: 0.01, warningRadiusNm: 0.01 }), saved.json);
+    expect(validatePolicyEditor(atMinimum, policy)).toMatchObject({
+      basicError: undefined,
+      advancedError: undefined,
+      policy: { radiusNm: 0.01, warningRadiusNm: 0.01 }
+    });
+  });
 });
 
 describe('buildLayoutSpec', () => {
