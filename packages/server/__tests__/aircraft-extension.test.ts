@@ -94,11 +94,22 @@ it.each([{}, { autoOff: true }, { autoOff: true, autoOn: true }])('warns, audits
     operator.ws.send(acknowledge);
     await until(() => latest()?.warning?.acknowledgedBy === 'operator');
     expect(latest()?.airspace).toBe('POTENTIAL_HAZARD');
+    const afterAcknowledgment = await dial('key=test-aircraft-receiver');
+    await until(() => afterAcknowledgment.frames.some(packet => packet.type === 'state'));
+    expect(afterAcknowledgment.frames.find(packet => packet.type === 'state')).not.toHaveProperty('aircraftLockout');
 
     clearInterval(updateTimer);
     update();
     updateTimer = setInterval(() => update(), 75);
     await until(() => latest()?.airspace === 'UNKNOWN' && latest()?.missingTrackIds?.includes('test'));
+    const [afterDisappearance, lateOperator] = await Promise.all([
+      dial('key=test-aircraft-receiver'), dial(`token=${signJwt('operator')}`)
+    ]);
+    await until(() => [afterDisappearance, lateOperator].every(client => client.frames.some(packet => packet.type === 'state')));
+    expect(afterDisappearance.frames.find(packet => packet.type === 'state')).not.toHaveProperty('aircraftLockout');
+    expect(lateOperator.frames.find(packet => packet.type === 'state')).toMatchObject({
+      aircraftLockout: { missingTrackIds: ['test'] }
+    });
     await Promise.all([receiver, otherReceiver, operator].map(drain));
     expect([receiver, otherReceiver, operator].flatMap(client => client.frames)
       .filter(packet => packet.action === 'aircraftPermit' || packet.action === 'aircraftPermitRevoke')).toEqual([]);
