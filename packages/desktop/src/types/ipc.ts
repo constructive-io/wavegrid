@@ -68,7 +68,7 @@ export interface NewProjectInput {
  *  debug) are preserved untouched by main on save. */
 export interface EditableConfig {
   stations?: import('@wavegrid/stations').Station[];
-  aircraftLockout?: import('@wavegrid/aircraft-lockout').AircraftLockoutConfig;
+  aircraftLockout?: import('@wavegrid/aircraft-lockout').AircraftLockoutSettings;
   layout: LayoutChoice;
   mode: 'auto' | 'simple' | 'distributed';
   simpleModeMax: number;

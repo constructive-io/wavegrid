@@ -59,6 +59,20 @@ export interface AircraftStatus {
   source?: string;
   lastSnapshotAtMs?: number;
   providers?: { id: string; health: string }[];
+  airspace?: string;
+  mode?: string;
+  configuredMode?: string;
+  configurationError?: string;
+  auditUnavailable?: boolean;
+  falsePositiveReporting?: boolean;
+  missingTrackIds?: string[];
+  warning?: {
+    id: string;
+    severity: 'advisory' | 'warning' | 'critical';
+    notification: number;
+    acknowledgementRequired: boolean;
+    acknowledgedBy?: string;
+  };
 }
 
 function aircraftStatus(value: unknown): AircraftStatus | undefined {
@@ -68,11 +82,28 @@ function aircraftStatus(value: unknown): AircraftStatus | undefined {
   const providers = Array.isArray(data.providers) ? data.providers.flatMap(provider =>
     provider && typeof provider.id === 'string' && typeof provider.health === 'string'
       ? [{ id: provider.id, health: provider.health }] : []) : undefined;
+  const warning = data.warning as Record<string, unknown> | undefined;
+  const text = (value: unknown) => typeof value === 'string' ? value : undefined;
   return {
     reason: data.reason, inhibited: data.inhibited,
     source: typeof data.source === 'string' ? data.source : undefined,
     lastSnapshotAtMs: typeof data.lastSnapshotAtMs === 'number' && Number.isFinite(data.lastSnapshotAtMs) ? data.lastSnapshotAtMs : undefined,
-    providers
+    providers,
+    airspace: text(data.airspace),
+    mode: text(data.mode),
+    configuredMode: text(data.configuredMode),
+    configurationError: text(data.configurationError),
+    auditUnavailable: data.auditUnavailable === true,
+    falsePositiveReporting: data.falsePositiveReporting === true,
+    missingTrackIds: Array.isArray(data.missingTrackIds)
+      ? data.missingTrackIds.filter((id): id is string => typeof id === 'string') : undefined,
+    warning: warning && typeof warning.id === 'string' &&
+      (warning.severity === 'advisory' || warning.severity === 'warning' || warning.severity === 'critical') &&
+      typeof warning.notification === 'number' && Number.isSafeInteger(warning.notification)
+      ? {
+        id: warning.id, severity: warning.severity, notification: warning.notification,
+        acknowledgementRequired: warning.acknowledgementRequired === true, acknowledgedBy: text(warning.acknowledgedBy)
+      } : undefined
   };
 }
 

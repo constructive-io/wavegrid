@@ -73,6 +73,8 @@ function lockoutConfig(cfg: RadarConfig): AircraftLockoutConfig {
     enabled: true,
     site: { lat: cfg.lat, lon: cfg.lon },
     radiusNm: cfg.radiusYards / YARDS_PER_NM,
+    warningRadiusNm: cfg.radiusYards / YARDS_PER_NM,
+    lookaheadSec: 0,
     pollIntervalMs: cfg.pollSeconds * 1000,
     maxSnapshotAgeMs: cfg.pollSeconds * 3000,
     maxPositionAgeMs: 30_000,
@@ -90,6 +92,7 @@ export class RadarService {
   private engine: AircraftLockout;
   private mode: 'demo' | 'live' = 'demo';
   private scenario: Scenario = 'clear';
+  private demoTrackSeen = false;
   private snapshot?: AircraftSnapshot;
   private error?: string;
   private nextPollAtMs?: number;
@@ -157,6 +160,7 @@ export class RadarService {
       this.snapshot = undefined;
       this.error = undefined;
       this.holdingSince = undefined;
+      this.demoTrackSeen = false;
       this.engine = new AircraftLockout(lockoutConfig(config), this.clock);
       this.engine.setManual(this.manual);
     }
@@ -238,6 +242,7 @@ export class RadarService {
   state(): RadarState {
     const now = this.clock();
     if (this.mode === 'demo') {
+      if (this.scenario === 'inside') this.demoTrackSeen = true;
       this.snapshot =
         this.scenario === 'outage'
           ? undefined
@@ -262,11 +267,12 @@ export class RadarService {
                 groundSpeedKt: 230,
                 trackDeg: 310
               },
-              ...(this.scenario === 'inside'
+              ...(this.demoTrackSeen
                 ? [
                   {
                     id: 'DEMO-ZONE',
-                    lat: this.config.lat,
+                    lat: this.scenario === 'inside' ? this.config.lat
+                      : this.config.lat + (this.config.lat > 0 ? -0.3 : 0.3),
                     lon: this.config.lon,
                     positionAtMs: now,
                     barometricFt: 1200,

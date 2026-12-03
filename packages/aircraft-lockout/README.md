@@ -1,10 +1,10 @@
-# Aircraft proximity lockout
+# Aircraft monitoring
 
-WaveGrid's optional, **supplemental** aircraft blackout. It does not establish that airspace is clear and does not replace the approved site procedures, safety observers, a physical shutter, or an independent emergency stop. See [FAA AC 70-1B](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC70-1B_with_chg1.pdf), [FAA Form 7140-1](https://www.faa.gov/forms/index.cfm/go/document.information/documentID/186172) and [FAA Order JO 7400.2 Ch. 29](https://www.faa.gov/air_traffic/publications/atpubs/pham_html/chap29_section_2.html). FAA acceptance of automated aircraft detection/beam termination requires documentation of AS6029 compliance; WaveGrid does not claim that compliance. ADS-B has gaps, especially low-altitude or nonbroadcasting traffic. Validate the actual site, hardware, firmware, routing and required safety controls before outdoor use.
+WaveGrid's optional, **supplemental warning-only** aircraft monitor. It does not establish that airspace is clear and does not replace the approved site procedures, safety observers, a physical shutter, or an independent emergency stop. See the [aircraft safety operations guide](../../docs/aircraft-safety.md) for modes, defaults, audit records and recovery.
 
 ## Configuration
 
-Save the aircraft policy from **Aircraft settings** in the artist UI as a project admin, from the desktop project config, or via `wavegrid projects config set aircraftLockout '<json>'`. Toggle from the artist or desktop UI, or `wavegrid projects config set aircraftLockout.enabled true|false`. An absent policy leaves current projects unchanged. Stop and restart **the brain and every receiver** on any change to policy or credentials. Ship the same policy to every shard and update all components together; old or unprovisioned receivers are not protected. Verify `readsb` file/loopback configuration on the machine that runs the brain.
+Save the aircraft policy from **Aircraft settings** in the Show UI as a project admin, from the desktop project config, or via `wavegrid projects config set aircraftLockout '<json>'`. Toggle monitoring with `wavegrid projects config set aircraftLockout.enabled true|false`. An absent policy disables monitoring. Restart the brain after changing policy or credentials. Verify the configured `readsb` file or loopback URL on the brain host.
 
 Example for an offline/mock test, **not site recommendations**:
 
@@ -21,30 +21,8 @@ Example for an offline/mock test, **not site recommendations**:
 }
 ```
 
-- Use decimal latitude/longitude and nautical miles. With no ceiling, all altitudes count. To filter, set `altitudeCeilingFt` and `altitudeReference` (`barometric` pressure altitude or `geometric` WGS84 ellipsoid height, neither is AGL); unknown altitude cannot exclude a track. Optional `lookaheadSec` only adds inhibits, using ground speed and true track. Set `maxSnapshotAgeMs` to at least twice `pollIntervalMs` to allow for polling and response delays.
-- Configure only the providers you can use; the settings UI suggests `readsb → adsb-lol → adsb-fi → opensky`. The order in `providers` takes precedence. Every configured and credentialed feed is polled independently. The first healthy provider supplies clear observations; a fresh nearby track from any feed can inhibit. An enabled project starts inhibited and stays inhibited if no feed is healthy. Failover and recovery each restart the full clear hold, even if the new active feed was already reporting clear observations. A stale inside position disqualifies that feed from clearing, and disappearance of a threat requires a new hold. Neither empty snapshots nor cleared holds mean airspace is clear.
-- Manual blackout adds an inhibit; releasing it restarts the clear hold. It cannot force laser output on. A protected receiver blacks out without a short-lived signed permit from its configured brain, including on disconnection, and does not relay new light-producing cues while inhibited.
-- Repeated forced black goes to mapped WaveGrid outputs; UDP is not a hardware acknowledgement, unmapped channels and independent senders are not controlled, including raw OSC diagnostics. `StopAllNow` also stops other cue playback on the same BEYOND instance. Use a separate approved physical interlock.
-
-## Provisioning signed receiver permits
-
-Create a dedicated Ed25519 key pair for each brain/project. On the brain host, with OpenSSL:
-
-```sh
-umask 077
-openssl genpkey -algorithm ED25519 -out aircraft-brain-private.pem
-openssl pkey -in aircraft-brain-private.pem -pubout -out aircraft-brain-public.pem
-```
-
-1. Set `WG_AIRCRAFT_PERMIT_PRIVATE_KEY_FILE` in the brain process's environment to the absolute path of the private PEM. Keep the file readable only by the brain's service account. Never export or copy it to separate receiver machines.
-2. Copy the public PEM over a trusted channel to **every** receiver, including each shard. Set `WG_AIRCRAFT_PERMIT_PUBLIC_KEY_FILE` to its absolute path in each receiver process's environment. Protect the public file from unauthorized replacement. In a single-process desktop deployment running both roles, set both variables before launching WaveGrid. These files are local credentials and not part of project sync or project exports.
-3. Stop and restart the brain and every receiver after provisioning or replacing keys. Rotate a compromised key before resuming output. A receiver with the policy enabled cannot open without its matching trust key; missing, unreadable, invalid, or mismatched keys do not enable output. An intentionally disabled policy still does not require keys.
-
-Every receiver requests a new permit on connect and polls for renewals every 125 ms without waiting for the previous reply. The brain rate-limits requests per connection and signs only grants. It signs the policy ID, challenge, decision, and lifetime and returns the permit only on the requesting socket. A permit is usable only once, by the receiver that generated the challenge; disconnect discards all outstanding challenges and the lease. The receiver measures the lifetime from the time it **sent** the challenge using its monotonic clock. Transport delay consumes that lifetime, rather than extending it; clock synchronization is not required. A lease lasts at most 1.5 seconds and cannot outlive the brain's remaining snapshot validity.
-
-When the brain inhibits output, it also pushes an immediate revoke without waiting for the next poll. Receivers discard their active lease and any outstanding challenge on receipt. A revoke is unsigned and can only black out a receiver; reopening requires a fresh signed permit.
-
-Signatures authenticate only aircraft permits, not other messages or receiver credentials. Use trusted networks and `wss` where appropriate for the rest of the connection.
+- The first healthy provider supplies fresh observations; all configured feeds can contribute threats. Missing or stale data cannot establish clearance. Acknowledgment and false-positive reports only affect notification workflows.
+- WaveGrid does not issue live aircraft permits or aircraft-triggered output commands. The signed-permit primitives remain separate for a future reviewed integration.
 
 ## Providers and API credentials
 

@@ -15,8 +15,8 @@
     "test": "jest --passWithNoTests"
   },
   "dependencies": {
-    "@wavegrid/extensions": "workspace:*",
-    "@wavegrid/lockout-permits": "workspace:*"
+    "@wavegrid/aircraft-notifications": "workspace:*",
+    "@wavegrid/extensions": "workspace:*"
   },
   "devDependencies": { "makage": "^0.3.0" }
 }

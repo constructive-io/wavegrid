@@ -1,32 +1,35 @@
-import { createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 
-import type { BrainConnection, BrainExtensionRegistration } from '@wavegrid/extensions';
-import { AIRCRAFT_PERMIT_MS, AIRCRAFT_PERMIT_POLL_MS, AIRCRAFT_PERMIT_REVOKE, isAircraftPermitRequest, type PermitSigner } from '@wavegrid/lockout-permits';
+import type { BrainConnection, BrainExtensionRegistration, BrainMessage } from '@wavegrid/extensions';
 
-import { type AircraftLockoutConfig, aircraftLockoutRequired, isRecord, validateAircraftLockout } from './config';
-import { AircraftLockout, type LockoutStatus } from './decision';
+import { type AircraftLockoutConfig, aircraftLockoutRequired, aircraftMode, validateAircraftLockout } from './config';
+import { type AircraftAudit, AircraftMonitor, type AircraftMonitorStatus } from './monitor';
+import { liveAircraftPolicyId } from './permit-policy';
 import { type AircraftSecrets, createProvider, ProviderRateLimit } from './providers';
 
 const HEARTBEAT_MS = 250;
-const PERMIT_REQUEST_REFILL_MS = AIRCRAFT_PERMIT_POLL_MS / 2;
-const PERMIT_REQUEST_BURST_WINDOW_MS = AIRCRAFT_PERMIT_POLL_MS * 2;
-const PERMIT_REQUEST_CAPACITY = Math.ceil(PERMIT_REQUEST_BURST_WINDOW_MS / PERMIT_REQUEST_REFILL_MS);
 
-export function aircraftPolicyId(value: unknown): string {
-  try {
-    return createHash('sha256').update(JSON.stringify(validateAircraftLockout(value))).digest('hex');
-  } catch {
-    return 'invalid';
-  }
+export interface AircraftLiveStatus extends AircraftMonitorStatus {
+  configuredMode?: ReturnType<typeof aircraftMode>;
+  mode: 'WARNING_ONLY' | 'AUTO_OFF_MANUAL_ON';
+  configurationError?: string;
+  auditUnavailable?: boolean;
+}
+
+export interface AircraftInterlock {
+  assess(status: AircraftMonitorStatus): boolean;
+  request(message: BrainMessage, connection: BrainConnection, status: AircraftMonitorStatus): BrainMessage | undefined;
+  setSuspended(suspended: boolean, actor: string, status: AircraftMonitorStatus): void;
 }
 
 export function aircraftExtension<Store>(
   value: unknown,
-  onTransition: (status: LockoutStatus) => void,
-  { readSecrets = () => ({}), clock = Date.now, signPermit }: {
+  onTransition: (status: AircraftLiveStatus) => void,
+  { readSecrets = () => ({}), clock = Date.now, audit = () => undefined, createInterlock }: {
     readSecrets?: () => AircraftSecrets;
     clock?: () => number;
-    signPermit?: PermitSigner;
+    audit?: AircraftAudit;
+    createInterlock?: (policy: string, config: AircraftLockoutConfig, audit: AircraftAudit) => AircraftInterlock;
   } = {}
 ): BrainExtensionRegistration<Store> {
   return {
@@ -36,25 +39,42 @@ export function aircraftExtension<Store>(
       setup(ctx) {
         const enabled = aircraftLockoutRequired(value);
         let config: AircraftLockoutConfig | undefined;
-        if (enabled) {
-          try { config = validateAircraftLockout(value); } catch { /* Invalid policy remains inhibited. */ }
+        let configurationError: string | undefined;
+        if (value !== undefined) {
+          try {
+            config = validateAircraftLockout(value);
+          } catch (error) {
+            configurationError = error instanceof Error ? error.message : 'Invalid aircraft configuration';
+          }
         }
-        const machine = config && new AircraftLockout(config, clock);
-        const policy = aircraftPolicyId(value);
-        const status = (): LockoutStatus => machine?.status() ??
-          (enabled ? { reason: 'feed-unavailable', inhibited: true } : { reason: 'disabled', inhibited: false });
+        const run = randomUUID();
+        let auditUnavailable = false;
+        const writeAudit: AircraftAudit = event => {
+          try { audit({ ...event, run }); } catch { auditUnavailable = true; }
+        };
+        // An invalid policy still produces an audible/visual unknown warning without starting any feeds.
+        const machine = enabled ? new AircraftMonitor(config ?? validateAircraftLockout({
+          site: { lat: 0, lon: 0 }, radiusNm: 1, providers: []
+        }), clock, writeAudit, run) : undefined;
+        const configuredMode = config ? aircraftMode(config) : undefined;
+        const policy = liveAircraftPolicyId(value);
+        const interlock = policy && config ? createInterlock?.(policy, config, writeAudit) : undefined;
+        const mode = policy ? 'AUTO_OFF_MANUAL_ON' : 'WARNING_ONLY';
+        let current: AircraftLiveStatus = {
+          reason: enabled ? 'feed-unavailable' : 'disabled', airspace: enabled ? 'UNKNOWN' : 'DISABLED',
+          inhibited: !!policy, mode, configuredMode, configurationError
+        };
         let heartbeat: ReturnType<typeof setInterval> | undefined;
         let previous: string | undefined;
-        let wasInhibited = false;
         let stopped = false;
         const timers = new Set<ReturnType<typeof setTimeout>>();
         const requests = new Set<AbortController>();
-        const permitBudgets = new WeakMap<BrainConnection, { tokens: number; updatedAt: number }>();
-        const publish = (current = status()) => {
+        const publish = (assessment = machine?.assess()) => {
           if (stopped) return;
-          if (current.inhibited && !wasInhibited) ctx.publish('receiver', AIRCRAFT_PERMIT_REVOKE);
-          wasInhibited = current.inhibited;
-          const signature = JSON.stringify([current.reason, current.source, current.providers]);
+          const inhibited = !!policy && (!interlock || !assessment || interlock.assess(assessment));
+          current = { ...current, ...assessment, inhibited, auditUnavailable };
+          const signature = JSON.stringify([current.reason, current.airspace, current.source, current.providers,
+            current.missingTrackIds, current.warning, current.auditUnavailable, current.inhibited]);
           if (signature !== previous) {
             previous = signature;
             onTransition(current);
@@ -63,6 +83,10 @@ export function aircraftExtension<Store>(
         };
         return {
           start() {
+            if (value !== undefined) {
+              writeAudit({ type: 'configuration', atMs: clock(), action: 'activated', config, configurationError,
+                effectiveMode: mode, configuredMode });
+            }
             if (!enabled) return;
             const secrets = readSecrets();
             const sources = config?.providers.flatMap(provider => {
@@ -85,23 +109,24 @@ export function aircraftExtension<Store>(
                 const timeout = setTimeout(() => request.abort(), Math.min(settings.pollIntervalMs, 5000));
                 let delay = settings.pollIntervalMs;
                 try {
-                  const radius = settings.lookaheadSec ? 250 : settings.radiusNm;
+                  const radius = Math.min(250, Math.max(settings.warningRadiusNm + 5,
+                    settings.radiusNm + (settings.lookaheadSec + settings.maxPositionAgeMs / 1000) * 1500 / 3600));
                   const snapshot = await fetchSnapshot(settings.site, radius, request.signal);
                   if (stopped) return;
                   if (request.signal.aborted) throw new Error('Poll timed out');
-                  state.update(entry.id, snapshot);
+                  publish(state.observe(entry.id, snapshot));
                   failures = 0;
                 } catch (error) {
                   if (stopped) return;
-                  state.update(entry.id, null);
                   failures++;
+                  const diagnostic = request.signal.aborted ? 'timeout' : error instanceof ProviderRateLimit ? 'rate-limited' : 'provider-error';
+                  publish(state.observe(entry.id, null, diagnostic));
                   delay = Math.max(delay, Math.min(60_000, settings.pollIntervalMs * 2 ** Math.min(failures, 8)));
                   if (error instanceof ProviderRateLimit) delay = Math.max(delay, error.retryAtMs - startedAt);
                 } finally {
                   clearTimeout(timeout);
                   requests.delete(request);
                 }
-                publish();
                 const timer = setTimeout(() => { timers.delete(timer); void poll(); },
                   Math.min(2_147_483_647, Math.max(0, delay - (clock() - startedAt))));
                 timers.add(timer);
@@ -117,35 +142,41 @@ export function aircraftExtension<Store>(
             for (const request of requests) request.abort();
           },
           onConnect: ({ principal }) => principal
-            ? [{ type: 'aircraft_lockout', ...status() }]
+            ? [{ type: 'aircraft_lockout', ...current }]
             : [],
-          onReceiverMessage(message, connection) {
-            if (stopped || !enabled || !isAircraftPermitRequest(message, policy)) return;
-            const now = performance.now();
-            const budget = permitBudgets.get(connection);
-            const tokens = budget
-              ? Math.min(PERMIT_REQUEST_CAPACITY, budget.tokens + (now - budget.updatedAt) / PERMIT_REQUEST_REFILL_MS)
-              : PERMIT_REQUEST_CAPACITY;
-            if (tokens < 1) return;
-            permitBudgets.set(connection, { tokens: tokens - 1, updatedAt: now });
-            const current = status();
-            publish(current);
-            const remaining = config && !current.inhibited && current.lastSnapshotAtMs !== undefined
-              ? current.lastSnapshotAtMs + config.maxSnapshotAgeMs - clock() : 0;
-            const ttlMs = Math.max(0, Math.min(AIRCRAFT_PERMIT_MS, remaining));
-            if (ttlMs <= 0 || !signPermit) return AIRCRAFT_PERMIT_REVOKE;
-            return { ...signPermit({ policy, challenge: message.challenge, allowed: true, ttlMs }) };
-          },
-          projectState: state => ({ ...state, aircraftLockout: status() }),
-          onOperatorMessage(message) {
-            if (message.type !== 'aircraft_manual_blackout') return false;
-            if (machine && isRecord(message) && typeof message.inhibited === 'boolean') {
-              machine.setManual(message.inhibited);
+          onOperatorMessage(message, connection) {
+            if (message.type === 'aircraft_manual_blackout') {
+              const status = machine?.assess();
+              const actor = connection?.principal?.sub;
+              if (!stopped && interlock && status && actor && typeof message.inhibited === 'boolean') {
+                interlock.setSuspended(message.inhibited, actor, status);
+                publish(status);
+              }
+              return true;
+            }
+            if (message.type !== 'aircraft_acknowledge' && message.type !== 'aircraft_false_positive') return false;
+            const actor = connection?.principal?.sub;
+            if (machine && typeof message.warningId === 'string' && message.warningId.length <= 96) {
+              if (message.type === 'aircraft_acknowledge') {
+                machine.act(actor, { type: 'acknowledge', warningId: message.warningId });
+              } else if (typeof message.note === 'string' && message.note.length <= 500) {
+                machine.act(actor, { type: 'false-positive', warningId: message.warningId, note: message.note });
+              }
               publish();
             }
             return true;
           },
-          inhibitOutput: () => status().inhibited
+          projectState: state => ({ ...state, aircraftLockout: current }),
+          projectSocketState: (state, { principal }) => principal ? state : { ...state, aircraftLockout: undefined },
+          ...(policy ? {
+            inhibitOutput: () => { publish(); return current.inhibited; },
+            onReceiverMessage: (message: BrainMessage, connection: BrainConnection) => {
+              if (stopped || !interlock || !machine) return;
+              const assessment = machine.assess();
+              publish(assessment);
+              return interlock.request(message, connection, assessment);
+            }
+          } : {})
         };
       }
     }

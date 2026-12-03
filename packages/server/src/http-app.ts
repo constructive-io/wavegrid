@@ -12,6 +12,7 @@ import * as fs from 'fs';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { extname, join, normalize, resolve } from 'path';
 
+import { appendAircraftAudit } from './aircraft-audit';
 import { aircraftSecrets } from './aircraft-secrets';
 import { signJwt, verifyJwt } from './jwt';
 
@@ -454,9 +455,16 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
               }
               patch[name as IntegrationSecretName] = typeof raw === 'string' ? raw.trim() : null;
             }
+            appendAircraftAudit(store, caller.project, {
+              type: 'configuration', atMs: Date.now(), actor: caller.username, action: 'credentials-update-requested',
+              names: Object.keys(patch)
+            });
             store.setIntegrationSecrets(caller.project, patch);
           }
           if (next) {
+            appendAircraftAudit(store, caller.project, {
+              type: 'configuration', atMs: Date.now(), actor: caller.username, action: 'save-requested', config: next
+            });
             config.aircraftLockout = next;
             store.saveProjectConfig(caller.project, config);
           }

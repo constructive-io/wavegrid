@@ -21,6 +21,18 @@ describe('socket state snapshots', () => {
     expect(beginConnection(state, 107).aircraftLockout).toBeUndefined();
   });
 
+  it('retains warning identity and acknowledgment without treating it as airspace clearance', () => {
+    const snapshot = applySocketMessage(createSocketSnapshot(), {
+      type: 'aircraft_lockout', reason: 'aircraft-nearby', inhibited: false, airspace: 'POTENTIAL_HAZARD',
+      configuredMode: 'AUTO_OFF_AUTO_ON',
+      warning: { id: 'run:2', severity: 'critical', notification: 3, acknowledgementRequired: true, acknowledgedBy: 'operator' }
+    });
+    expect(snapshot.aircraftLockout).toMatchObject({
+      airspace: 'POTENTIAL_HAZARD', inhibited: false, configuredMode: 'AUTO_OFF_AUTO_ON',
+      warning: { id: 'run:2', severity: 'critical', notification: 3, acknowledgementRequired: true, acknowledgedBy: 'operator' }
+    });
+  });
+
   it('drops the old connection state and applies a complete fresh burst', () => {
     const old = applySocketMessage(
       applySocketMessage(
