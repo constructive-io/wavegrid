@@ -218,7 +218,7 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
 
         <TabsContent value='aircraft' className='flex flex-col gap-4 pt-4'>
           <p className='text-muted-foreground text-sm'>
-            Live monitoring warns only. Restart the brain to apply changes.
+            Live mode: Warnings only. Restart the brain to apply changes.
             Use Aircraft settings in the Show UI as an admin for guided setup and API credentials.
           </p>
           {aircraftConfig && typeof aircraftConfig.enabled === 'boolean' && (

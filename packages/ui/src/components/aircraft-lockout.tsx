@@ -15,6 +15,7 @@ const LABELS: Record<string, string> = {
   AIRCRAFT_DEPARTED: 'Aircraft departure reported',
   CLEAR: 'No nearby tracks reported'
 };
+const WARNINGS_ONLY = 'Warnings only';
 const PROVIDERS = ['readsb', 'adsb-lol', 'adsb-fi', 'opensky'] as const;
 const CREDENTIALS = [
   { name: 'adsbLolApiKey', label: 'adsb.lol API key', url: 'https://www.adsb.lol/request' },
@@ -131,7 +132,7 @@ function AircraftSettings({ token }: { token: string }) {
   return (
     <section className="max-h-[65dvh] overflow-auto rounded border border-white/30 bg-[#111118] p-3 text-sm">
       <h2 className="font-semibold">Aircraft safety settings</h2>
-      <p className="text-slate-300">Live monitoring warns only. Keep approved site controls and observers in place.</p>
+      <p className="text-slate-300">Live mode: {WARNINGS_ONLY}. Keep approved site controls and observers in place.</p>
       {data && <>
         <form key={version} className="my-3 space-y-3" onSubmit={submit}>
           <fieldset disabled={busy} className="space-y-3">
@@ -225,6 +226,9 @@ export function AircraftLockoutControl({ status, connected, adminToken, send }: 
   const audio = useRef<AudioContext | null>(null);
   const played = useRef<string | undefined>(undefined);
   const airspace = connected ? status?.airspace ?? 'UNKNOWN' : 'UNKNOWN';
+  const mode = connected ? status?.mode : undefined;
+  const modeLabel = mode === 'WARNING_ONLY' ? WARNINGS_ONLY
+    : mode === 'AUTO_OFF_MANUAL_ON' ? 'Auto-off, manual resume' : 'Mode unknown';
   const warning = connected ? status?.warning : undefined;
   const soundId = warning && !warning.acknowledgedBy ? `${warning.id}:${warning.notification}` : undefined;
   const severity = warning?.severity;
@@ -262,7 +266,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send }: 
       <div className="flex flex-wrap items-center gap-2">
         <span role="status" className={airspace === 'POTENTIAL_HAZARD' ? 'font-semibold text-red-300'
           : airspace === 'UNKNOWN' || warning ? 'text-amber-200' : 'text-slate-300'}>
-          Aircraft · {LABELS[airspace] ?? LABELS.UNKNOWN}
+          Aircraft · {modeLabel} · {LABELS[airspace] ?? LABELS.UNKNOWN}
           {!connected ? ' · Disconnected' : status?.source ? ` · ${status.source}` : ''}
           {connected && airspace === 'UNKNOWN' && status?.providers?.length === 0 ? ' · No feed configured' : ''}
         </span>
@@ -302,8 +306,8 @@ export function AircraftLockoutControl({ status, connected, adminToken, send }: 
       {audioError && <p role="alert">Aircraft sound unavailable in this browser. Keep visual monitoring active.</p>}
       {connected && status?.configurationError && <p role="alert">{status.configurationError}</p>}
       {connected && status?.auditUnavailable && <p role="alert">Aircraft audit write failed. Check the brain logs directory.</p>}
-      {connected && status?.configuredMode && status.configuredMode !== 'WARNING_ONLY' && <p>
-        {status.configuredMode} is simulation only · Live operation: warnings only
+      {mode === 'WARNING_ONLY' && status?.configuredMode && status.configuredMode !== 'WARNING_ONLY' && <p>
+        {status.configuredMode} is simulation only
       </p>}
       {connected && !!status?.missingTrackIds?.length && <p>Position no longer reported for {status.missingTrackIds.length} nearby track(s).</p>}
       {connected && !!status?.providers?.length && <p>
