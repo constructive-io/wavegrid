@@ -291,19 +291,20 @@ export function useAircraftSound(warning: AircraftStatus['warning'], active: boo
   return { enabled, unavailable, toggle };
 }
 
-export function AircraftLockoutControl({ status, connected, adminToken, send, sound }: {
+export function AircraftLockoutControl({ status, connected, adminToken, send, sound, settingsOpen = false, onSettingsOpenChange }: {
   status?: AircraftStatus;
   connected: boolean;
   adminToken: string | null;
   send(message: Record<string, unknown>): void;
   sound: ReturnType<typeof useAircraftSound>;
+  settingsOpen?: boolean;
+  onSettingsOpenChange?(open: boolean): void;
 }) {
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [report, setReport] = useState<{ warningId: string; note: string }>();
   const settingsButton = useRef<HTMLButtonElement>(null);
   const closeSettings = () => {
-    setSettingsOpen(false);
+    onSettingsOpenChange?.(false);
     settingsButton.current?.focus();
   };
   const airspace = connected ? status?.airspace ?? 'UNKNOWN' : 'UNKNOWN';
@@ -324,17 +325,17 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   const card = (
     <AircraftStatusCard title={summary} tone={tone} mode={modeLabel} radius={radius}
       actions={<div className="flex flex-wrap items-center gap-0.5 rounded-xl bg-black/20 p-0.5">
-        {airspace !== 'DISABLED' && <button type="button" aria-pressed={sound.enabled}
+        {!settingsOpen && airspace !== 'DISABLED' && <button type="button" aria-pressed={sound.enabled}
           aria-label={sound.enabled ? 'Mute aircraft alerts' : 'Enable aircraft sound'}
           className={SECONDARY_ACTION} onClick={() => void sound.toggle()}>
           {sound.enabled ? 'Mute' : 'Enable sound'}
         </button>}
         {adminToken && <button type="button" ref={settingsButton} aria-label="Aircraft settings" aria-expanded={settingsOpen}
           aria-controls={settingsOpen ? 'aircraft-settings-panel' : undefined} className={SECONDARY_ACTION}
-          onClick={() => settingsOpen ? closeSettings() : setSettingsOpen(true)}>Settings</button>}
-        <button type="button" aria-label="Aircraft details" aria-expanded={detailsOpen} className={SECONDARY_ACTION}
-          onClick={() => setDetailsOpen(!detailsOpen)}>Details</button>
-        {warning && status?.falsePositiveReporting && <button type="button" aria-label="Report false positive" className={SECONDARY_ACTION}
+          onClick={() => settingsOpen ? closeSettings() : onSettingsOpenChange?.(true)}>Settings</button>}
+        {!settingsOpen && <button type="button" aria-label="Aircraft details" aria-expanded={detailsOpen} className={SECONDARY_ACTION}
+          onClick={() => setDetailsOpen(!detailsOpen)}>Details</button>}
+        {!settingsOpen && warning && status?.falsePositiveReporting && <button type="button" aria-label="Report false positive" className={SECONDARY_ACTION}
           onClick={() => setReport({ warningId: warning.id, note: '' })}>Report</button>}
       </div>}
       warningAction={warning && !warning.acknowledgedBy && <button type="button"
@@ -347,7 +348,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
         onClick={() => send({ type: 'aircraft_manual_blackout', inhibited: !status.inhibited })}>
         {status.inhibited ? 'Confirm resume' : 'Suspend output'}
       </button>}
-      {warning && report?.warningId === warning.id && <form className="mt-2 flex flex-wrap gap-2" onSubmit={event => {
+      {!settingsOpen && warning && report?.warningId === warning.id && <form className="mt-2 flex flex-wrap gap-2" onSubmit={event => {
         event.preventDefault();
         if (!report.note.trim()) return;
         send({ type: 'aircraft_false_positive', warningId: warning.id, note: report.note });
@@ -361,7 +362,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
       {sound.unavailable && <p role="alert">Aircraft sound unavailable in this browser. Keep visual monitoring active.</p>}
       {connected && status?.configurationError && <p role="alert">{status.configurationError}</p>}
       {connected && status?.auditUnavailable && <p role="alert">Aircraft audit write failed. Check the brain logs directory.</p>}
-      <div hidden={!detailsOpen} className="mt-2 max-h-[26dvh] space-y-1 overflow-auto rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-slate-300">
+      <div hidden={!detailsOpen || settingsOpen} className="mt-2 max-h-[26dvh] space-y-1 overflow-auto rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-slate-300">
         <p>
           {LABELS[airspace] ?? LABELS.UNKNOWN}
           {!connected ? ' · Disconnected' : status?.source ? ` · Source: ${status.source}` : ''}
@@ -384,7 +385,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   );
 
   return (
-    <div className={`relative shrink-0 ${settingsOpen ? 'z-[60]' : ''}`}>
+    <div className={settingsOpen ? 'flex min-h-0 flex-1 flex-col' : 'shrink-0'}>
       {card}
       {adminToken && settingsOpen && <AircraftSettingsDialog close={closeSettings}>
         <AircraftSettings key={adminToken} token={adminToken} />

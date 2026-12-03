@@ -90,3 +90,17 @@ it('renders settings as a non-modal sheet outside the warning card', () => {
   expect(markup).not.toContain('<dialog');
   expect(markup).not.toContain('inert');
 });
+
+it('lets the settings workspace shrink and scroll without scrolling the active warning', () => {
+  const markup = renderToStaticMarkup(<AircraftLockoutControl
+    status={{
+      reason: 'aircraft-nearby', inhibited: false, mode: 'WARNING_ONLY', airspace: 'POTENTIAL_HAZARD',
+      warning: { id: 'w1', severity: 'critical', notification: 1, acknowledgementRequired: true }
+    }}
+    connected adminToken="fixture" send={jest.fn()} sound={muted} settingsOpen onSettingsOpenChange={jest.fn()}
+  />);
+  expect(markup).toMatch(/^<div class="flex min-h-0 flex-1 flex-col"><section aria-label="Aircraft safety"[^>]*shrink-0/);
+  expect(markup).toMatch(/Acknowledge warning<\/button>.*<\/section><section id="aircraft-settings-panel"[^>]*min-h-0[^>]*overflow-y-auto/);
+  expect(markup).not.toMatch(/class="[^"]*sticky/);
+  expect(markup).not.toContain('aria-label="Aircraft details"');
+});
