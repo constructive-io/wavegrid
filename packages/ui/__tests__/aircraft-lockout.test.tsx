@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { AircraftBasicsFields } from '@/components/aircraft-basics';
 import { AircraftLockoutControl } from '@/components/aircraft-lockout';
 import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
+import { aircraftDisclosure } from '@/components/aircraft-status-disclosure';
 import { MasterControlsToggle } from '@/components/controls';
 
 const muted = { enabled: false, unavailable: false, toggle: jest.fn() };
@@ -41,11 +42,51 @@ it.each([
   const html = renderToStaticMarkup(<AircraftLockoutControl
     status={{ reason: 'holding', inhibited: false, mode: 'WARNING_ONLY', airspace, insideProtectedRadius,
       radiusNm: 2 * 1609.344 / 1852, source: 'readsb' }}
-    connected adminToken={null} send={jest.fn()} sound={muted}
+    connected adminToken={null} send={jest.fn()} sound={muted} settingsOpen={airspace === 'CLEAR'}
   />);
   expect(html).toContain(summary);
   expect(html).toContain('2 mi protected radius');
   expect(html).toMatch(/<div hidden=""[^>]*>.*Source: readsb/);
+});
+
+it.each([['CLEAR', 'Clear · 2 mi'], ['DISABLED', 'Monitoring off']])('renders a compact pill for %s', (airspace, label) => {
+  const markup = renderToStaticMarkup(<AircraftLockoutControl
+    status={{ reason: 'holding', inhibited: false, mode: 'WARNING_ONLY', airspace, radiusNm: 2 * 1609.344 / 1852 }}
+    connected adminToken={null} send={jest.fn()} sound={muted}
+  />);
+  expect(markup).toContain(`role="status">${label}</span>`);
+  expect(markup).toMatch(/<button[^>]*aria-expanded="false"[^>]*min-h-11/);
+  expect(markup).not.toContain('aria-label="Aircraft safety"');
+});
+
+it('allows manual expansion and collapse and keeps settings and details open', () => {
+  const clear = { airspace: 'CLEAR', pinned: false };
+  expect(aircraftDisclosure(clear).expanded).toBe(false);
+  const opened = aircraftDisclosure(clear, undefined, 'expand');
+  expect(opened.expanded).toBe(true);
+  expect(aircraftDisclosure({ ...clear, pinned: true }, opened.state, 'collapse')).toMatchObject({
+    expanded: true, canCollapse: false
+  });
+  expect(aircraftDisclosure(clear, opened.state, 'collapse').expanded).toBe(false);
+});
+
+it.each(['UNKNOWN', 'AIRCRAFT_DETECTED', 'POTENTIAL_HAZARD'])('opens the pill on %s', airspace => {
+  const clear = { airspace: 'CLEAR', pinned: false };
+  const dismissed = aircraftDisclosure(clear, undefined, 'collapse');
+  expect(aircraftDisclosure({ ...clear, airspace }, dismissed.state).expanded).toBe(true);
+});
+
+it('cannot dismiss an unacknowledged warning and reopens for each new warning', () => {
+  const clear = { airspace: 'CLEAR', pinned: false };
+  const warning = { id: 'w1', severity: 'critical' as const, notification: 1, acknowledgementRequired: true };
+  const active = { ...clear, airspace: 'POTENTIAL_HAZARD', warning };
+  const locked = aircraftDisclosure(active, undefined, 'collapse');
+  expect(locked).toMatchObject({ expanded: true, canCollapse: false });
+  const acknowledged = { ...active, warning: { ...warning, acknowledgedBy: 'operator' } };
+  const collapsed = aircraftDisclosure(acknowledged, locked.state, 'collapse');
+  expect(aircraftDisclosure(acknowledged, collapsed.state).expanded).toBe(false);
+  expect(aircraftDisclosure(clear, locked.state).expanded).toBe(false);
+  expect(aircraftDisclosure({ ...acknowledged, warning: { ...acknowledged.warning, id: 'w2' } }, collapsed.state).expanded).toBe(true);
 });
 
 it('renders the shared sound preference on a newly mounted control', () => {

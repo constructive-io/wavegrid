@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { AircraftBasicsFields } from '@/components/aircraft-basics';
 import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
 import { AircraftStatusCard } from '@/components/aircraft-status-card';
+import { AircraftStatusPill, useAircraftDisclosure } from '@/components/aircraft-status-disclosure';
 import { IntegrationSecret, type IntegrationSecretStatus } from '@/components/integration-secret';
 import type { AircraftStatus } from '@/lib/socket-state';
 
@@ -303,22 +304,34 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [report, setReport] = useState<{ warningId: string; note: string }>();
   const settingsButton = useRef<HTMLButtonElement>(null);
+  const moveDisclosureFocus = useRef(false);
+  const focusDisclosureButton = (button: HTMLButtonElement | null) => {
+    if (!button || !moveDisclosureFocus.current) return;
+    moveDisclosureFocus.current = false;
+    button.focus({ preventScroll: true });
+  };
   const closeSettings = () => {
     onSettingsOpenChange?.(false);
     settingsButton.current?.focus();
   };
-  const airspace = connected ? status?.airspace ?? 'UNKNOWN' : 'UNKNOWN';
+  const airspace = connected && status?.airspace && Object.hasOwn(LABELS, status.airspace) ? status.airspace : 'UNKNOWN';
   const mode = connected ? status?.mode : undefined;
   const modeLabel = mode === 'WARNING_ONLY' ? WARNINGS_ONLY
     : mode === 'AUTO_OFF_MANUAL_ON' ? 'Auto-off, manual resume' : 'Mode unknown';
   const warning = connected ? status?.warning : undefined;
+  const reporting = !!warning && report?.warningId === warning.id;
+  const disclosure = useAircraftDisclosure({
+    airspace, warning,
+    pinned: settingsOpen || detailsOpen || reporting || sound.unavailable ||
+      !!(connected && (status?.configurationError || status?.auditUnavailable || mode === 'AUTO_OFF_MANUAL_ON'))
+  });
   const radius = connected && status?.radiusNm ? `${Number((status.radiusNm * MILES_PER_NM).toFixed(3))} mi` : undefined;
   const summary = airspace === 'CLEAR' ? 'Clear'
     : airspace === 'POTENTIAL_HAZARD' || airspace === 'AIRCRAFT_DETECTED'
       ? radius && status?.insideProtectedRadius ? `Aircraft within ${radius}`
         : radius ? (airspace === 'POTENTIAL_HAZARD' ? `Possible aircraft entry into ${radius} zone` : `Aircraft near ${radius} zone`)
           : LABELS[airspace]
-      : airspace === 'UNKNOWN' || !LABELS[airspace] ? 'No data — status unknown' : LABELS[airspace];
+      : airspace === 'UNKNOWN' ? 'No data — status unknown' : LABELS[airspace];
   const tone = airspace === 'CLEAR' && !warning ? 'clear' : airspace === 'POTENTIAL_HAZARD' ? 'danger'
     : warning || airspace === 'UNKNOWN' || airspace === 'AIRCRAFT_DETECTED' ? 'caution' : 'neutral';
 
@@ -337,6 +350,15 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
           onClick={() => setDetailsOpen(!detailsOpen)}>Details</button>}
         {warning && status?.falsePositiveReporting && <button type="button" aria-label="Report false positive" className={SECONDARY_ACTION}
           onClick={() => setReport({ warningId: warning.id, note: '' })}>Report</button>}
+        {disclosure.canCollapse && <button type="button" ref={focusDisclosureButton} aria-label="Collapse aircraft status" aria-expanded
+          className={SECONDARY_ACTION} onClick={() => {
+            moveDisclosureFocus.current = true;
+            disclosure.collapse();
+          }}>
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+            <path d="m4 10 4-4 4 4" />
+          </svg>
+        </button>}
       </div>}
       warningAction={warning && !warning.acknowledgedBy && <button type="button"
         className={`mt-2 min-h-11 w-full rounded-xl px-3 text-base font-semibold text-slate-950 focus-visible:ring-2 focus-visible:ring-white ${tone === 'danger' ? 'bg-rose-300 hover:bg-rose-200' : 'bg-amber-200 hover:bg-amber-100'}`}
@@ -348,7 +370,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
         onClick={() => send({ type: 'aircraft_manual_blackout', inhibited: !status.inhibited })}>
         {status.inhibited ? 'Confirm resume' : 'Suspend output'}
       </button>}
-      {warning && report?.warningId === warning.id && <form className="mt-2 flex flex-wrap gap-2" onSubmit={event => {
+      {reporting && <form className="mt-2 flex flex-wrap gap-2" onSubmit={event => {
         event.preventDefault();
         if (!report.note.trim()) return;
         send({ type: 'aircraft_false_positive', warningId: warning.id, note: report.note });
@@ -386,7 +408,14 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
 
   return (
     <div className={settingsOpen ? 'flex min-h-0 flex-1 flex-col' : 'shrink-0'}>
-      {card}
+      {disclosure.expanded ? card : <AircraftStatusPill
+        label={airspace === 'CLEAR' && radius ? `Clear · ${radius}` : summary}
+        mode={modeLabel} tone={tone} buttonRef={focusDisclosureButton}
+        onExpand={() => {
+          moveDisclosureFocus.current = true;
+          disclosure.expand();
+        }}
+      />}
       {adminToken && settingsOpen && <AircraftSettingsDialog close={closeSettings}>
         <AircraftSettings key={adminToken} token={adminToken} />
       </AircraftSettingsDialog>}
