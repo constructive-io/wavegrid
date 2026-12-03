@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AircraftLockoutControl, useAircraftSound } from '@/components/aircraft-lockout';
 import { BottomSheet, type SnapPoint } from '@/components/bottom-sheet';
 import { useBrightnessAnimation } from '@/components/brightness-tab';
+import { MasterControlsToggle } from '@/components/controls';
 import { useDrops } from '@/components/drops-tab';
 import { useFlagAnimation } from '@/components/flags-tab';
 import { useGradient } from '@/components/gradient-tab';
@@ -274,6 +275,13 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   );
   const isPhone = useIsPhone();
   const aircraftSound = useAircraftSound(connection.state === 'open' ? aircraftLockout?.warning : undefined, !!user);
+  const [aircraftSettingsOpen, setAircraftSettingsOpen] = useState(false);
+  const aircraftAdminToken = auth.role === 'admin' ? token : null;
+  const showAircraftSettings = !!aircraftAdminToken && aircraftSettingsOpen;
+  const operatorClass = showAircraftSettings ? 'flex flex-col overflow-clip' : 'flex flex-col';
+  const aircraftControl = <AircraftLockoutControl status={aircraftLockout} connected={connection.state === 'open'}
+    adminToken={aircraftAdminToken} send={send} sound={aircraftSound}
+    settingsOpen={showAircraftSettings} onSettingsOpenChange={setAircraftSettingsOpen} />;
 
   const NUM_CANNONS = config?.numCannons ?? 49;
   const GRID_COLUMNS = config?.gridColumns ?? 7;
@@ -708,7 +716,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   /* ---------- PHONE LAYOUT ---------- */
   if (isPhone) {
     return (
-      <div className="flex flex-col" style={{ background: '#050508', height: '100dvh' }}>
+      <div className={operatorClass} style={{ background: '#050508', height: '100dvh' }}>
         {/* Minimal top bar */}
         <header
           className="flex items-center justify-between px-4 shrink-0"
@@ -741,26 +749,13 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
             >
               ⏹
             </button>
-            <button
-              onClick={() => setShowMasterSliders(!showMasterSliders)}
-              className="flex items-center justify-center transition-all"
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 10,
-                background: showMasterSliders ? 'rgba(74,124,255,0.15)' : '#12121a',
-                border: `1px solid ${showMasterSliders ? '#4a7cff' : '#1a1a25'}`,
-                color: showMasterSliders ? '#4a7cff' : '#888898',
-                fontSize: 18
-              }}
-            >
-              ≡
-            </button>
+            <MasterControlsToggle expanded={showMasterSliders} disabled={showAircraftSettings}
+              onToggle={() => setShowMasterSliders(open => !open)} />
           </div>
         </header>
 
         {/* Always-visible fade slider on mobile */}
-        <div className="flex items-center gap-2 px-4 py-2 shrink-0" style={{ background: '#0a0a10', borderBottom: '1px solid #1a1a25' }}>
+        <div className={showAircraftSettings ? 'hidden' : 'flex items-center gap-2 px-4 py-2 shrink-0'} style={{ background: '#0a0a10', borderBottom: '1px solid #1a1a25' }}>
           <span className="text-xs font-medium shrink-0" style={{ color: '#888898' }}>Fade</span>
           <input
             type="range"
@@ -777,181 +772,183 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
         </div>
 
         {/* Expandable master sliders */}
-        <AircraftLockoutControl status={aircraftLockout} connected={connection.state === 'open'} adminToken={auth.role === 'admin' ? token : null} send={send} sound={aircraftSound} />
-        <StationModeControl mode={stationMode} open={stationOpen} send={send} />
-        {showMasterSliders && (
-          <div style={{ background: '#0c0c12', borderBottom: '1px solid #1a1a25' }}>
-            <MasterSliders
-              masterBright={masterBright}
-              smoothness={smoothness}
-              attack={attack}
-              animSpeed={animSpeed}
-              onMasterBright={handleMasterBright}
-              onSmooth={handleSmooth}
-              onAttack={handleAttack}
-              onAnimSpeed={handleAnimSpeed}
-              throttledSlider={throttledSlider}
-              vertical
-            />
-            <div className="flex items-center gap-3 px-4 pb-4">
-              <span className="text-sm font-medium" style={{ color: '#888898', minWidth: 56 }}>Rotate</span>
-              <button
-                onClick={() => handleRotate('ccw')}
-                className="flex items-center justify-center transition-all"
-                title="Rotate 90° CCW"
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 10,
-                  background: '#12121a',
-                  border: '1px solid #1a1a25',
-                  color: '#888898',
-                  fontSize: 18
-                }}
-              >
+        {aircraftControl}
+        <div className={showAircraftSettings ? 'hidden' : 'contents'}>
+          <StationModeControl mode={stationMode} open={stationOpen} send={send} />
+          {showMasterSliders && (
+            <div style={{ background: '#0c0c12', borderBottom: '1px solid #1a1a25' }}>
+              <MasterSliders
+                masterBright={masterBright}
+                smoothness={smoothness}
+                attack={attack}
+                animSpeed={animSpeed}
+                onMasterBright={handleMasterBright}
+                onSmooth={handleSmooth}
+                onAttack={handleAttack}
+                onAnimSpeed={handleAnimSpeed}
+                throttledSlider={throttledSlider}
+                vertical
+              />
+              <div className="flex items-center gap-3 px-4 pb-4">
+                <span className="text-sm font-medium" style={{ color: '#888898', minWidth: 56 }}>Rotate</span>
+                <button
+                  onClick={() => handleRotate('ccw')}
+                  className="flex items-center justify-center transition-all"
+                  title="Rotate 90° CCW"
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 10,
+                    background: '#12121a',
+                    border: '1px solid #1a1a25',
+                    color: '#888898',
+                    fontSize: 18
+                  }}
+                >
                 ↺
-              </button>
-              <button
-                onClick={() => handleRotate('cw')}
-                className="flex items-center justify-center transition-all"
-                title="Rotate 90° CW"
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 10,
-                  background: '#12121a',
-                  border: '1px solid #1a1a25',
-                  color: '#888898',
-                  fontSize: 18
-                }}
-              >
+                </button>
+                <button
+                  onClick={() => handleRotate('cw')}
+                  className="flex items-center justify-center transition-all"
+                  title="Rotate 90° CW"
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 10,
+                    background: '#12121a',
+                    border: '1px solid #1a1a25',
+                    color: '#888898',
+                    fontSize: 18
+                  }}
+                >
                 ↻
-              </button>
-            </div>
-            <div className="flex items-center gap-3 px-4 pb-4">
-              <span className="text-sm font-medium" style={{ color: '#888898', minWidth: 56 }}>Mirror</span>
-              <button
-                onClick={() => handleMirror('horizontal')}
-                className="flex items-center justify-center transition-all"
-                title="Mirror horizontal"
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 10,
-                  background: '#12121a',
-                  border: '1px solid #1a1a25',
-                  color: '#888898',
-                  fontSize: 18
-                }}
-              >
+                </button>
+              </div>
+              <div className="flex items-center gap-3 px-4 pb-4">
+                <span className="text-sm font-medium" style={{ color: '#888898', minWidth: 56 }}>Mirror</span>
+                <button
+                  onClick={() => handleMirror('horizontal')}
+                  className="flex items-center justify-center transition-all"
+                  title="Mirror horizontal"
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 10,
+                    background: '#12121a',
+                    border: '1px solid #1a1a25',
+                    color: '#888898',
+                    fontSize: 18
+                  }}
+                >
                 ⇔
-              </button>
-              <button
-                onClick={() => handleMirror('vertical')}
-                className="flex items-center justify-center transition-all"
-                title="Mirror vertical"
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 10,
-                  background: '#12121a',
-                  border: '1px solid #1a1a25',
-                  color: '#888898',
-                  fontSize: 18
-                }}
-              >
+                </button>
+                <button
+                  onClick={() => handleMirror('vertical')}
+                  className="flex items-center justify-center transition-all"
+                  title="Mirror vertical"
+                  style={{
+                    width: 44,
+                    height: 44,
+                    borderRadius: 10,
+                    background: '#12121a',
+                    border: '1px solid #1a1a25',
+                    color: '#888898',
+                    fontSize: 18
+                  }}
+                >
                 ⇕
-              </button>
-            </div>
-            <div className="flex items-center gap-3 px-4 pb-4">
-              <span className="text-sm font-medium" style={{ color: '#888898', minWidth: 56 }}>View</span>
-              <button
-                onClick={toggleViewFlip}
-                className="flex items-center justify-center transition-all"
-                title={viewFlip ? 'View: flipped (your perspective)' : 'View: sky perspective'}
-                style={{
-                  height: 44,
-                  borderRadius: 10,
-                  paddingLeft: 14,
-                  paddingRight: 14,
-                  background: viewFlip ? 'rgba(74,124,255,0.15)' : '#12121a',
-                  border: `1px solid ${viewFlip ? '#4a7cff' : '#1a1a25'}`,
-                  color: viewFlip ? '#4a7cff' : '#888898',
-                  fontSize: 14
-                }}
-              >
-                {viewFlip ? 'My View' : 'Sky View'}
-              </button>
-            </div>
-            <div className="flex items-center gap-3 px-4 pb-4">
-              <span className="text-sm font-medium" style={{ color: '#888898', minWidth: 56 }}>{user}</span>
-              <button
-                onClick={logout}
-                className="flex items-center justify-center transition-all"
-                title="Sign out on this device"
-                style={{
-                  height: 44,
-                  borderRadius: 10,
-                  paddingLeft: 14,
-                  paddingRight: 14,
-                  background: '#12121a',
-                  border: '1px solid #1a1a25',
-                  color: '#d44',
-                  fontSize: 14,
-                  fontWeight: 600
-                }}
-              >
+                </button>
+              </div>
+              <div className="flex items-center gap-3 px-4 pb-4">
+                <span className="text-sm font-medium" style={{ color: '#888898', minWidth: 56 }}>View</span>
+                <button
+                  onClick={toggleViewFlip}
+                  className="flex items-center justify-center transition-all"
+                  title={viewFlip ? 'View: flipped (your perspective)' : 'View: sky perspective'}
+                  style={{
+                    height: 44,
+                    borderRadius: 10,
+                    paddingLeft: 14,
+                    paddingRight: 14,
+                    background: viewFlip ? 'rgba(74,124,255,0.15)' : '#12121a',
+                    border: `1px solid ${viewFlip ? '#4a7cff' : '#1a1a25'}`,
+                    color: viewFlip ? '#4a7cff' : '#888898',
+                    fontSize: 14
+                  }}
+                >
+                  {viewFlip ? 'My View' : 'Sky View'}
+                </button>
+              </div>
+              <div className="flex items-center gap-3 px-4 pb-4">
+                <span className="text-sm font-medium" style={{ color: '#888898', minWidth: 56 }}>{user}</span>
+                <button
+                  onClick={logout}
+                  className="flex items-center justify-center transition-all"
+                  title="Sign out on this device"
+                  style={{
+                    height: 44,
+                    borderRadius: 10,
+                    paddingLeft: 14,
+                    paddingRight: 14,
+                    background: '#12121a',
+                    border: '1px solid #1a1a25',
+                    color: '#d44',
+                    fontSize: 14,
+                    fontWeight: 600
+                  }}
+                >
                 Sign out
-              </button>
+                </button>
+              </div>
             </div>
-          </div>
-        )}
-
-        {/* Grid canvas — takes remaining space above the sheet */}
-        <div
-          className="flex-1 flex items-center justify-center overflow-hidden"
-          style={{ padding: 8, paddingBottom: 80, minHeight: 0 }}
-        >
-          {tab === 'pool' ? (
-            <PoolCanvas
-              count={NUM_CANNONS}
-              columns={GRID_COLUMNS}
-              fixtures={FIXTURES}
-              grid={gridData}
-              pool={pool}
-              color={{ hue, sat, bright }}
-              viewFlip={viewFlip && hasOrientation ? orientation : null}
-              beamsOnly={poolBeamsOnly}
-              onTouch={handlePoolTouch}
-            />
-          ) : (
-            <GridDisplay
-              grid={gridData}
-              columns={GRID_COLUMNS}
-              fixtures={FIXTURES}
-              currentHue={hue}
-              currentSat={sat}
-              currentBright={bright}
-              mode={pluginPaintEnabled ? 'paint' : tab.includes('/') ? 'patterns' : tab}
-              brushSize={brushSize}
-              softEdge={softEdge}
-              motionPath={motion.state.path}
-              viewFlip={viewFlip && hasOrientation ? orientation : null}
-              onCannon={handleCannon}
-              onDrop={addDrop}
-              onMotionPoint={motion.recordPoint}
-              onGradientDrag={handleGradientDrag}
-            />
           )}
-        </div>
 
-        {/* Bottom sheet */}
-        <BottomSheet snap={sheetSnap} onSnapChange={setSheetSnap}>
-          <TabStrip tabs={tabs} tab={tab} setTab={handleTabChange} variant="phone" />
-          <div style={{ padding: '4px 16px 24px' }}>
-            <ToolContent tab={tab} {...toolContentProps} />
+          {/* Grid canvas — takes remaining space above the sheet */}
+          <div
+            className="flex-1 flex items-center justify-center overflow-hidden"
+            style={{ padding: 8, paddingBottom: 80, minHeight: 0 }}
+          >
+            {tab === 'pool' ? (
+              <PoolCanvas
+                count={NUM_CANNONS}
+                columns={GRID_COLUMNS}
+                fixtures={FIXTURES}
+                grid={gridData}
+                pool={pool}
+                color={{ hue, sat, bright }}
+                viewFlip={viewFlip && hasOrientation ? orientation : null}
+                beamsOnly={poolBeamsOnly}
+                onTouch={handlePoolTouch}
+              />
+            ) : (
+              <GridDisplay
+                grid={gridData}
+                columns={GRID_COLUMNS}
+                fixtures={FIXTURES}
+                currentHue={hue}
+                currentSat={sat}
+                currentBright={bright}
+                mode={pluginPaintEnabled ? 'paint' : tab.includes('/') ? 'patterns' : tab}
+                brushSize={brushSize}
+                softEdge={softEdge}
+                motionPath={motion.state.path}
+                viewFlip={viewFlip && hasOrientation ? orientation : null}
+                onCannon={handleCannon}
+                onDrop={addDrop}
+                onMotionPoint={motion.recordPoint}
+                onGradientDrag={handleGradientDrag}
+              />
+            )}
           </div>
-        </BottomSheet>
+
+          {/* Bottom sheet */}
+          <BottomSheet snap={sheetSnap} onSnapChange={setSheetSnap}>
+            <TabStrip tabs={tabs} tab={tab} setTab={handleTabChange} variant="phone" />
+            <div style={{ padding: '4px 16px 24px' }}>
+              <ToolContent tab={tab} {...toolContentProps} />
+            </div>
+          </BottomSheet>
+        </div>
       </div>
     );
   }
@@ -968,15 +965,15 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   } as const;
 
   return (
-    <div className="flex flex-col" style={{ background: '#050508', height: '100dvh' }}>
+    <div className={operatorClass} style={{ background: '#050508', height: '100dvh' }}>
       {/* Top Bar — two rows: brand row + controls row */}
       <header
-        className="shrink-0"
+        className={showAircraftSettings ? 'flex min-h-0 flex-1 flex-col' : 'shrink-0'}
         style={{ background: '#0c0c12', borderBottom: '1px solid #1a1a25' }}
       >
         {/* Row 1: brand + identity */}
         <div
-          className="flex items-center justify-between px-5"
+          className="flex shrink-0 items-center justify-between px-5"
           style={{ paddingTop: 10, paddingBottom: 6 }}
         >
           <div className="flex items-center gap-3">
@@ -1053,28 +1050,30 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
         </div>
 
         {/* Row 2: master sliders (full width, always visible) */}
-        <AircraftLockoutControl status={aircraftLockout} connected={connection.state === 'open'} adminToken={auth.role === 'admin' ? token : null} send={send} sound={aircraftSound} />
-        <StationModeControl mode={stationMode} open={stationOpen} send={send} />
-        <div
-          className="flex items-center gap-4 px-5"
-          style={{ paddingTop: 2, paddingBottom: 10 }}
-        >
-          <MasterSliders
-            masterBright={masterBright}
-            smoothness={smoothness}
-            attack={attack}
-            animSpeed={animSpeed}
-            onMasterBright={handleMasterBright}
-            onSmooth={handleSmooth}
-            onAttack={handleAttack}
-            onAnimSpeed={handleAnimSpeed}
-            throttledSlider={throttledSlider}
-          />
+        {aircraftControl}
+        <div className={showAircraftSettings ? 'hidden' : 'contents'}>
+          <StationModeControl mode={stationMode} open={stationOpen} send={send} />
+          <div
+            className="flex items-center gap-4 px-5"
+            style={{ paddingTop: 2, paddingBottom: 10 }}
+          >
+            <MasterSliders
+              masterBright={masterBright}
+              smoothness={smoothness}
+              attack={attack}
+              animSpeed={animSpeed}
+              onMasterBright={handleMasterBright}
+              onSmooth={handleSmooth}
+              onAttack={handleAttack}
+              onAnimSpeed={handleAnimSpeed}
+              throttledSlider={throttledSlider}
+            />
+          </div>
         </div>
       </header>
 
       {/* Main content: canvas + tool panel */}
-      <div className={`flex-1 flex ${layout === 'right' ? 'flex-row' : 'flex-col'} overflow-hidden`} style={{ minHeight: 0 }}>
+      <div className={showAircraftSettings ? 'hidden' : `flex-1 flex ${layout === 'right' ? 'flex-row' : 'flex-col'} overflow-hidden`} style={{ minHeight: 0 }}>
         {/* Grid Canvas */}
         <div className="flex-1 flex items-center justify-center overflow-hidden" style={{ padding: 16, minHeight: 0, minWidth: 0 }}>
           {tab === 'pool' ? (

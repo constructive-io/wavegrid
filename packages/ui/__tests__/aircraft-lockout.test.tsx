@@ -1,6 +1,9 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 
+import { AircraftBasicsFields } from '@/components/aircraft-basics';
 import { AircraftLockoutControl } from '@/components/aircraft-lockout';
+import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
+import { MasterControlsToggle } from '@/components/controls';
 
 const muted = { enabled: false, unavailable: false, toggle: jest.fn() };
 
@@ -13,7 +16,7 @@ it.each([
     status={{ reason: 'holding', inhibited: false, mode, configuredMode }}
     connected adminToken={null} send={jest.fn()} sound={muted}
   />);
-  expect(markup).toContain(`Aircraft · ${label} ·`);
+  expect(markup).toContain(`>${label}</span>`);
   if (mode !== configuredMode) expect(markup).toContain(`${configuredMode} is simulation only`);
   else expect(markup).not.toContain('is simulation only');
 });
@@ -23,7 +26,26 @@ it('does not present the last reported mode as active after disconnect', () => {
     status={{ reason: 'holding', inhibited: false, mode: 'WARNING_ONLY' }}
     connected={false} adminToken={null} send={jest.fn()} sound={muted}
   />);
-  expect(markup).toContain('Aircraft · Mode unknown · Airspace status unknown · Disconnected');
+  expect(markup).toContain('No data — status unknown');
+  expect(markup).toContain('Mode unknown');
+  expect(markup).toContain('Airspace status unknown · Disconnected');
+});
+
+it.each([
+  ['CLEAR', false, 'Clear'],
+  ['POTENTIAL_HAZARD', true, 'Aircraft within 2 mi'],
+  ['POTENTIAL_HAZARD', false, 'Possible aircraft entry into 2 mi zone'],
+  ['AIRCRAFT_DETECTED', false, 'Aircraft near 2 mi zone'],
+  ['UNKNOWN', false, 'No data — status unknown']
+])('summarizes %s with inside=%s without treating a projected entry as present', (airspace, insideProtectedRadius, summary) => {
+  const html = renderToStaticMarkup(<AircraftLockoutControl
+    status={{ reason: 'holding', inhibited: false, mode: 'WARNING_ONLY', airspace, insideProtectedRadius,
+      radiusNm: 2 * 1609.344 / 1852, source: 'readsb' }}
+    connected adminToken={null} send={jest.fn()} sound={muted}
+  />);
+  expect(html).toContain(summary);
+  expect(html).toContain('2 mi protected radius');
+  expect(html).toMatch(/<div hidden=""[^>]*>.*Source: readsb/);
 });
 
 it('renders the shared sound preference on a newly mounted control', () => {
@@ -32,4 +54,73 @@ it('renders the shared sound preference on a newly mounted control', () => {
   />);
   expect(markup).toContain('aria-pressed="true"');
   expect(markup).toContain('Mute aircraft alerts');
+});
+
+it('offers the same mile presets and exact radius input with a monitoring switch', () => {
+  const markup = renderToStaticMarkup(<AircraftBasicsFields required
+    value={{ enabled: true, lat: '37.77', lon: '-122.42', radiusMi: '2' }} onChange={jest.fn()}
+  />);
+  expect(markup).toContain('role="switch"');
+  expect(markup).toContain('type="range"');
+  expect(markup).toMatch(/name="radiusMi"[^>]*value="2"/);
+  for (const preset of [1, 2, 5, 10]) {
+    expect(markup).toMatch(new RegExp(`aria-pressed="${preset === 2}"[^>]*>${preset} mi</button>`));
+  }
+});
+
+it('makes acknowledgment available without opening diagnostics', () => {
+  const markup = renderToStaticMarkup(<AircraftLockoutControl
+    status={{
+      reason: 'aircraft-nearby', inhibited: false, mode: 'WARNING_ONLY', airspace: 'POTENTIAL_HAZARD', falsePositiveReporting: true,
+      warning: { id: 'w1', severity: 'critical', notification: 1, acknowledgementRequired: true }
+    }}
+    connected adminToken={null} send={jest.fn()} sound={muted}
+  />);
+  expect(markup).toMatch(/<button[^>]*w-full[^>]*>Acknowledge warning<\/button>/);
+  expect(markup).toContain('aria-label="Report false positive"');
+  expect(markup).toMatch(/<div hidden=""[^>]*>.*Priority: critical/);
+});
+
+it('renders settings as a non-modal sheet outside the warning card', () => {
+  const markup = renderToStaticMarkup(<div>
+    <button type="button">Stop</button>
+    <button type="button">Acknowledge warning</button>
+    <AircraftSettingsDialog close={jest.fn()}>Settings fields</AircraftSettingsDialog>
+  </div>);
+  expect(markup).toMatch(/Stop<\/button><button[^>]*>Acknowledge warning<\/button><section[^>]*role="dialog" aria-modal="false"/);
+  expect(markup).not.toContain('<dialog');
+  expect(markup).not.toContain('inert');
+});
+
+it('lets the settings workspace shrink and scroll without scrolling the active warning', () => {
+  const markup = renderToStaticMarkup(<AircraftLockoutControl
+    status={{
+      reason: 'aircraft-nearby', inhibited: false, mode: 'WARNING_ONLY', airspace: 'POTENTIAL_HAZARD',
+      warning: { id: 'w1', severity: 'critical', notification: 1, acknowledgementRequired: true }
+    }}
+    connected adminToken="fixture" send={jest.fn()} sound={muted} settingsOpen onSettingsOpenChange={jest.fn()}
+  />);
+  expect(markup).toMatch(/^<div class="flex min-h-0 flex-1 flex-col"><section aria-label="Aircraft safety"[^>]*shrink-0/);
+  expect(markup).toMatch(/Acknowledge warning<\/button>.*<\/section><section id="aircraft-settings-panel"[^>]*min-h-0[^>]*overflow-y-auto/);
+  expect(markup).not.toMatch(/class="[^"]*sticky/);
+  expect(markup).not.toContain('aria-label="Aircraft details"');
+});
+
+it('keeps false-positive reporting available with monitoring settings open', () => {
+  const markup = renderToStaticMarkup(<AircraftLockoutControl
+    status={{
+      reason: 'aircraft-nearby', inhibited: false, mode: 'WARNING_ONLY', airspace: 'POTENTIAL_HAZARD', falsePositiveReporting: true,
+      warning: { id: 'w1', severity: 'critical', notification: 1, acknowledgementRequired: true }
+    }}
+    connected adminToken="fixture" send={jest.fn()} sound={muted} settingsOpen onSettingsOpenChange={jest.fn()}
+  />);
+  expect(markup).toMatch(/aria-label="Report false positive".*id="aircraft-settings-panel"/);
+});
+
+it('disables the master-controls toggle while settings hide the sliders', () => {
+  const hidden = renderToStaticMarkup(<MasterControlsToggle expanded disabled onToggle={jest.fn()} />);
+  expect(hidden).toContain('aria-expanded="false" disabled=""');
+  const visible = renderToStaticMarkup(<MasterControlsToggle expanded disabled={false} onToggle={jest.fn()} />);
+  expect(visible).toContain('aria-expanded="true"');
+  expect(visible).not.toContain('disabled=""');
 });
