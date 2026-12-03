@@ -12,11 +12,11 @@ import { aircraftSecrets } from './aircraft-secrets';
 
 export function loadBrainExtensions(resolved: ResolvedConfig, ctx: BrainExtensionContext<ReturnType<typeof openStore>>) {
   const policy = resolved.config.aircraftLockout;
+  const aircraftProject = policy === undefined ? null : ctx.getProject();
   return createBrainExtensionHost<WebSocket, ReturnType<typeof openStore>>([
     stationExtension(resolved.config.stations, resolved.layout, resolveLayout),
     aircraftExtension(policy, status => {
-      const target = ctx.getProject();
-      console.log(`  ◈ ${new Date().toISOString()} Aircraft safety [${target?.project ?? 'local'}]: ${status.airspace}` +
+      console.log(`  ◈ ${new Date().toISOString()} Aircraft safety [${aircraftProject?.project ?? 'local'}]: ${status.airspace}` +
         (status.source ? ` (${status.source}, snapshot ${status.lastSnapshotAtMs ?? 'unknown'})` : '') +
         (status.configurationError ? ` · ${status.configurationError}` : '') +
         (status.configuredMode && status.configuredMode !== status.mode ? ` · ${status.configuredMode} is simulation only` : '') +
@@ -31,14 +31,8 @@ export function loadBrainExtensions(resolved: ResolvedConfig, ctx: BrainExtensio
         }
         return createAircraftInterlock(id, config, audit, packet => ctx.publish('receiver', packet), signPermit);
       },
-      audit: event => {
-        const target = ctx.getProject();
-        appendAircraftAudit(target?.store ?? openStore(), target?.project, event);
-      },
-      readSecrets: () => {
-        const target = ctx.getProject();
-        return aircraftSecrets(target?.store, target?.project).secrets;
-      }
+      audit: event => appendAircraftAudit(aircraftProject?.store ?? openStore(), aircraftProject?.project, event),
+      readSecrets: () => aircraftSecrets(aircraftProject?.store, aircraftProject?.project).secrets
     })
   ], ctx);
 }
