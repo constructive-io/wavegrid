@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { AircraftBasicsFields } from '@/components/aircraft-basics';
 import { AircraftLockoutControl } from '@/components/aircraft-lockout';
 import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
+import { MasterControlsToggle } from '@/components/controls';
 
 const muted = { enabled: false, unavailable: false, toggle: jest.fn() };
 
@@ -114,4 +115,12 @@ it('keeps false-positive reporting available with monitoring settings open', () 
     connected adminToken="fixture" send={jest.fn()} sound={muted} settingsOpen onSettingsOpenChange={jest.fn()}
   />);
   expect(markup).toMatch(/aria-label="Report false positive".*id="aircraft-settings-panel"/);
+});
+
+it('disables the master-controls toggle while settings hide the sliders', () => {
+  const hidden = renderToStaticMarkup(<MasterControlsToggle expanded disabled onToggle={jest.fn()} />);
+  expect(hidden).toContain('aria-expanded="false" disabled=""');
+  const visible = renderToStaticMarkup(<MasterControlsToggle expanded disabled={false} onToggle={jest.fn()} />);
+  expect(visible).toContain('aria-expanded="true"');
+  expect(visible).not.toContain('disabled=""');
 });

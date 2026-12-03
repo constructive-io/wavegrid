@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AircraftLockoutControl, useAircraftSound } from '@/components/aircraft-lockout';
 import { BottomSheet, type SnapPoint } from '@/components/bottom-sheet';
 import { useBrightnessAnimation } from '@/components/brightness-tab';
+import { MasterControlsToggle } from '@/components/controls';
 import { useDrops } from '@/components/drops-tab';
 import { useFlagAnimation } from '@/components/flags-tab';
 import { useGradient } from '@/components/gradient-tab';
@@ -748,21 +749,8 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
             >
               ⏹
             </button>
-            <button
-              onClick={() => setShowMasterSliders(!showMasterSliders)}
-              className="flex items-center justify-center transition-all"
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: 10,
-                background: showMasterSliders ? 'rgba(74,124,255,0.15)' : '#12121a',
-                border: `1px solid ${showMasterSliders ? '#4a7cff' : '#1a1a25'}`,
-                color: showMasterSliders ? '#4a7cff' : '#888898',
-                fontSize: 18
-              }}
-            >
-              ≡
-            </button>
+            <MasterControlsToggle expanded={showMasterSliders} disabled={showAircraftSettings}
+              onToggle={() => setShowMasterSliders(open => !open)} />
           </div>
         </header>
 
