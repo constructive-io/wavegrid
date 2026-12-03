@@ -61,12 +61,30 @@ importers:
 
   packages/aircraft-lockout:
     dependencies:
+      '@wavegrid/aircraft-notifications':
+        specifier: workspace:*
+        version: link:../aircraft-notifications/dist
       '@wavegrid/extensions':
         specifier: workspace:*
         version: link:../extensions/dist
-      '@wavegrid/lockout-permits':
+    devDependencies:
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
+  packages/aircraft-notifications:
+    devDependencies:
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
+  packages/aircraft-simulation:
+    dependencies:
+      '@wavegrid/aircraft-lockout':
         specifier: workspace:*
-        version: link:../lockout-permits/dist
+        version: link:../aircraft-lockout/dist
     devDependencies:
       makage:
         specifier: ^0.3.0

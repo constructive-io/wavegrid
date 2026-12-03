@@ -1,0 +1,56 @@
+# Aircraft safety operations · Illuminate × Nu Salt Laser
+
+**WaveGrid warns; site personnel and approved equipment must protect the airspace.** ADS-B has coverage gaps and cannot establish safe airspace. Keep human observers, approved show procedures, physical shutters/interlocks, and a hardwired emergency stop independent of the brain, browser, network, providers and receiver. Have the responsible site operator verify the independent shutdown and reset procedure before operation. This software neither installs nor tests that physical circuit.
+
+## Set up in warning-only mode
+
+In the Show UI, open **Aircraft settings** as an admin, enter latitude, longitude and protected radius, and restart the brain. On the operator console, select **Enable aircraft sound** and verify audio when running a test scenario; browsers require a user gesture before playing sounds. Use a feed you are authorized to use: configure a licensed source or on-site readsb for a commercial show rather than assuming rights to the default public feed. Source access and polling quotas are documented in the [provider guide](../packages/aircraft-lockout/README.md).
+
+| `autoOff` | `autoOn` | Requested mode | Offline behavior |
+| --- | --- | --- | --- |
+| false | false | `WARNING_ONLY` | Visual and audible warnings; no aircraft-triggered hardware command. |
+| true | false | `AUTO_OFF_MANUAL_ON` | Simulate suspend on hazard or unknown; resume only after a healthy hold and authorized confirmation. |
+| true | true | `AUTO_OFF_AUTO_ON` | Simulate automatic suspend/resume; reserved for future approval and certification. |
+| false | true | Invalid | Rejected. |
+
+Both flags default to false. The live brain always stays in `WARNING_ONLY`, even if an automation mode is selected for replay. No key or configuration option can activate live aircraft automation in this release. Before enabling any future live automation, require independent safety validation, applicable FAA review and site-specific approved limits. See [FAA AC 70-1B](https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC70-1B_with_chg1.pdf) and [FAA Order JO 7400.2 Ch. 29](https://www.faa.gov/air_traffic/publications/atpubs/pham_html/chap29_section_2.html). WaveGrid makes no claim of AS6029 compliance or FAA approval.
+
+The shared live policy gate in `@wavegrid/aircraft-lockout` keeps the brain signer and receiver verifier disconnected in this release. In a separately reviewed release that enables the gate, an enabled policy with `autoOff: true` and `autoOn: false` would select signed permits. The brain uses the private key referenced by `WG_AIRCRAFT_PERMIT_PRIVATE_KEY_FILE`; every receiver uses the same trusted public key via `WG_AIRCRAFT_PERMIT_PUBLIC_KEY_FILE`. Granting a permit requires fresh observations and explicit operator confirmation after a suspension; a warning acknowledgment is not confirmation. `AUTO_OFF_AUTO_ON` is not a live option.
+
+## How the monitor works
+
+1. The provider adapters normalize timestamped snapshots. The brain polls sources separately with timeouts and rate-limit backoff. The first healthy feed is primary; fresh hazards from all feeds count.
+2. The risk evaluator checks the protected circle, proximity band, optional altitude ceiling, position age and projected course. The hold is measured over new healthy observations and restarts on failover. An aircraft that disappears after entering the monitored area goes to **unknown** until fresh outward evidence; it is not reported as departed.
+3. The notification layer emits a visual incident and an audible alert. If acknowledgment is required, it repeats the audible alert at a configured interval until acknowledged. Escalation is immediate. An authenticated operator can acknowledge the current warning or file a false-positive note. Acknowledgment does not clear the risk. Reports are audit-only. Neither action alters hardware or interlock eligibility.
+4. The [offline replay package](../packages/aircraft-simulation) feeds the same monitor from recorded snapshots. Its in-memory actuator is disconnected from WaveGrid receivers. The replay's emergency stop is a separate latched input; it models, but does not replace, the site's independent physical stop.
+
+| State | What to do |
+| --- | --- |
+| **Aircraft detected** | A fresh nearby track has been reported outside the hazard criteria. Follow the site observer's procedure. |
+| **Potential hazard** | A current or projected position meets the configured protected-volume criteria. Follow the site's immediate safety procedure; do not wait for software output. |
+| **Aircraft departure reported** | A newer position reports a tracked aircraft outside the proximity band. This is not permission to resume. |
+| **Unknown** | A feed is unhealthy, an observation is missing, a tracked position disappeared, or fresh observations have not met the hold. Treat this as no useful assurance from WaveGrid. |
+| **No nearby tracks reported** | Fresh healthy data met the hold without a relevant track. This is not an airspace clearance; ADS-B cannot see every aircraft. |
+
+## Parameters and limits
+
+These are software validation bounds for supplemental monitoring and offline testing, **not** approved operating limits for any site. Configure parameters only within the site-approved envelope and do not use this software to relax that envelope.
+
+| Parameter | Default / accepted values |
+| --- | --- |
+| `site`, `radiusNm` | Required; latitude ±90°, longitude ±180°, circular protected radius 0.01–200 NM. |
+| `warningRadiusNm` | 1.5× protected radius (max 200 NM); must be at least the protected radius and at most 200 NM. |
+| `altitudeCeilingFt`, `altitudeReference` | No ceiling by default; optional −2,000–100,000 ft with explicit barometric or geometric reference (neither is AGL). Missing altitude never suppresses a possible hazard. |
+| `lookaheadSec` | 30 s; 0–120 s. Projection adds possible hazards based on reported speed and course; it never proves departure. |
+| `providers`, `pollIntervalMs` | adsb.fi by default; up to four distinct ordered sources; 5 s poll, accepted 250–300,000 ms (remote min 1,000 ms). |
+| `maxSnapshotAgeMs`, `maxPositionAgeMs` | Feed: max(15 s, 2× poll) by default; accepted 2× poll to 600 s. Position: 15 s default; accepted 1–600,000 ms. |
+| `clearHoldMs` | 10 s default; 1–600,000 ms. |
+| `proximitySeverity`, `unknownSeverity` | Proximity defaults to advisory (can raise to warning); unknown defaults to warning (can raise to critical); hazard is always critical. |
+| `notificationIntervalMs`, `acknowledgementRequired`, `falsePositiveReporting` | 30 s reminder (5–300 s); acknowledgment and reporting enabled by default. |
+
+## Diagnostics, recovery and audit
+
+- **Unknown or stale:** check feed health and last snapshot time, then check readsb timestamps, receiver/antenna, connectivity, provider keys and quotas. Healthy fallback does not erase an unresolved nearby track. Wait for fresh observations; coordinate with the observer. Do not shorten a hold or dismiss a warning to authorize operation.
+- **Missing aircraft:** the audit lists affected track IDs. Use observation or independent approved procedures, not a false-positive report, to reconcile the incident. A restart clears monitor memory; record the reason and continue independent procedures rather than treating a post-restart empty feed as evidence of departure.
+- **Unexpected software blackout:** this live monitor has no output interlock. Stop work through the approved site procedure; inspect receiver/brain versions and connections, ordinary output routing and independent interlocks. An older receiver may still wait for aircraft permits that the current brain no longer issues. Upgrade and verify all components together off-beam; do not bypass an approved interlock or synthesize a permit to recover.
+- **Audit:** the brain appends project-local `aircraft-safety.jsonl` under WaveGrid's logs directory (machine logs when no project is active). Entries cover policy activation/settings requests, snapshots and provider failures, airspace transitions, warning emissions and operator actions; replay also records simulated hardware commands. Logs include tracks and operator identities, not API key values. Protect and archive the files per site and provider requirements. If the UI reports an audit write error, inspect filesystem permissions/free space and record the gap separately. The live monitor never produces a hardware command to log.

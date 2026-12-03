@@ -4,7 +4,7 @@
  * This is what collapses the old two-service (Next UI + wavegrid server) split
  * — same-origin means no `ui.port` / `simulatorUrl` to keep in sync.
  */
-import { isRecord, validateAircraftLockout } from '@wavegrid/aircraft-lockout';
+import { isRecord, validateAircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
 import { type ResolvedConfig, resolveLayout } from '@wavegrid/layout';
 import { DEFAULT_SESSION_TTL_MS, INTEGRATION_SECRET_NAMES, type IntegrationSecretName, loadProjectPlugins, openStore, readProjectPluginFile, type UserRole } from '@wavegrid/settings';
 import { createStationProjectPolicy, type StationGrant, stationLoginError } from '@wavegrid/stations';
@@ -12,6 +12,7 @@ import * as fs from 'fs';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { extname, join, normalize, resolve } from 'path';
 
+import { appendAircraftAudit } from './aircraft-audit';
 import { aircraftSecrets } from './aircraft-secrets';
 import { signJwt, verifyJwt } from './jwt';
 
@@ -442,8 +443,8 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
           if (!isRecord(body)) throw new Error('Expected a settings object');
           if (body.config !== undefined && body.enabled !== undefined) throw new Error('Specify config or enabled, not both');
           const config = store.getProjectConfig(caller.project) ?? {};
-          const next = body.config !== undefined ? validateAircraftLockout(body.config)
-            : body.enabled !== undefined ? validateAircraftLockout({ ...config.aircraftLockout, enabled: body.enabled }) : undefined;
+          const next = body.config !== undefined ? validateAircraftLockoutSettings(body.config)
+            : body.enabled !== undefined ? validateAircraftLockoutSettings({ ...config.aircraftLockout, enabled: body.enabled }) : undefined;
           if (body.secrets !== undefined) {
             if (!isRecord(body.secrets)) throw new Error('Expected a credentials object');
             const patch: Partial<Record<IntegrationSecretName, string | null>> = {};
@@ -454,9 +455,16 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
               }
               patch[name as IntegrationSecretName] = typeof raw === 'string' ? raw.trim() : null;
             }
+            appendAircraftAudit(store, caller.project, {
+              type: 'configuration', atMs: Date.now(), actor: caller.username, action: 'credentials-update-requested',
+              names: Object.keys(patch)
+            });
             store.setIntegrationSecrets(caller.project, patch);
           }
           if (next) {
+            appendAircraftAudit(store, caller.project, {
+              type: 'configuration', atMs: Date.now(), actor: caller.username, action: 'save-requested', config: next
+            });
             config.aircraftLockout = next;
             store.saveProjectConfig(caller.project, config);
           }
@@ -471,7 +479,7 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
       const config = store.getProjectConfig(caller.project) ?? {};
       let policy;
       try {
-        if (config.aircraftLockout !== undefined) policy = validateAircraftLockout(config.aircraftLockout);
+        if (config.aircraftLockout !== undefined) policy = validateAircraftLockoutSettings(config.aircraftLockout);
       } catch { /* Do not return unvalidated project data. */ }
       sendJson(res, 200, {
         ok: true,

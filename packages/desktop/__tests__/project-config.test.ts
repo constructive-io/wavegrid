@@ -42,7 +42,11 @@ describe('editable round-trip', () => {
     const stored = applyEditable({ aircraftLockout: updatedPolicy }, { ...draft, alpha: 0.5 });
     expect(stored.aircraftLockout).toEqual(updatedPolicy);
     expect(stored.receiver?.alpha).toBe(0.5);
-    expect(applyEditable(stored, { ...draft, aircraftLockout: policy }).aircraftLockout).toEqual(policy);
+    const updated = applyEditable(stored, { ...draft, aircraftLockout: policy }).aircraftLockout;
+    expect(updated).toMatchObject({
+      ...policy, autoOff: false, autoOn: false
+    });
+    expect(updated).not.toHaveProperty('warningRadiusNm');
   });
 
   it('sets and clears a remote receiver brain', () => {

@@ -19,9 +19,10 @@ export function normalizeReadsb(value: unknown): AircraftSnapshot {
   const count = value.resultCount ?? value.total;
   if (typeof count === 'number' && count > rows.length) throw new Error('Incomplete aircraft snapshot');
   const tracks: AircraftTrack[] = [];
+  let incomplete = false;
   for (const row of rows) {
     if (!isRecord(row)) throw new Error('Invalid aircraft record');
-    if (row.lat == null && row.lon == null) continue;
+    if (row.lat == null && row.lon == null) { incomplete = true; continue; }
     if (!isPosition(row.lat, row.lon) || !inRange(row.seen_pos, 0, EPOCH_SECONDS_MAX) || typeof row.hex !== 'string') {
       throw new Error('Invalid aircraft position');
     }
@@ -33,7 +34,7 @@ export function normalizeReadsb(value: unknown): AircraftSnapshot {
       trackDeg: inRange(row.track, 0, 360) ? row.track : undefined
     });
   }
-  return { generatedAtMs, tracks };
+  return { generatedAtMs, tracks, ...(incomplete ? { incomplete } : {}) };
 }
 
 export function normalizeOpenSky(value: unknown): AircraftSnapshot {
@@ -41,10 +42,11 @@ export function normalizeOpenSky(value: unknown): AircraftSnapshot {
   const rows = value.states === null ? [] : value.states;
   if (!Array.isArray(rows)) throw new Error('Invalid OpenSky snapshot');
   const tracks: AircraftTrack[] = [];
+  let incomplete = false;
   for (const row of rows) {
     if (!Array.isArray(row) || row.length < 14) throw new Error('Invalid OpenSky state vector');
     const [id, , , time, , lon, lat, baro, , velocity, bearing, , , geom] = row;
-    if (lat == null && lon == null && time == null) continue;
+    if (lat == null && lon == null && time == null) { incomplete = true; continue; }
     if (!isPosition(lat, lon) || typeof id !== 'string') throw new Error('Invalid OpenSky position');
     const altitude = (v: unknown) => inRange(v, -1000, 45_000) ? v * METERS_TO_FEET : undefined;
     tracks.push({
@@ -54,7 +56,7 @@ export function normalizeOpenSky(value: unknown): AircraftSnapshot {
       trackDeg: inRange(bearing, 0, 360) ? bearing : undefined
     });
   }
-  return { generatedAtMs: value.time * 1000, tracks };
+  return { generatedAtMs: value.time * 1000, tracks, ...(incomplete ? { incomplete } : {}) };
 }
 
 export type FetchAircraft = (site: AircraftSite, radiusNm: number, signal: AbortSignal) => Promise<AircraftSnapshot>;
@@ -123,7 +125,11 @@ export const providerRegistry: Record<AircraftProvider['id'], ProviderDefinition
       const snapshots = await Promise.all(boxes(site, radius).map(async params =>
         normalizeOpenSky(await json(`https://opensky-network.org/api/states/all?${params}`, signal,
           token ? { headers: { Authorization: `Bearer ${token}` } } : undefined))));
-      return { generatedAtMs: Math.min(...snapshots.map(s => s.generatedAtMs)), tracks: snapshots.flatMap(s => s.tracks) };
+      return {
+        generatedAtMs: Math.min(...snapshots.map(s => s.generatedAtMs)),
+        tracks: snapshots.flatMap(s => s.tracks),
+        incomplete: snapshots.some(s => s.incomplete)
+      };
     };
   } }
 };
