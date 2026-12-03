@@ -108,6 +108,30 @@ describe('createHttpApp', () => {
     expect(audit).not.toContain(fixture);
   });
 
+  it('preserves automatic proximity when saving a larger protected radius, but retains explicit values', async () => {
+    const admin = await login('admin', 'secretpw');
+    const path = `${base}/api/admin/aircraft-lockout`;
+    const headers = { Authorization: `Bearer ${admin.token}`, 'Content-Type': 'application/json' };
+    const patch = (body: unknown) => fetch(path, { method: 'PATCH', headers, body: JSON.stringify(body) });
+    const store = openStore();
+    const previous = store.getProjectConfig('demo')!;
+    try {
+      const config = { site: { lat: 0, lon: 0 }, radiusNm: 2, providers: [] as const };
+      expect((await patch({ config })).status).toBe(200);
+      expect((await patch({ enabled: false })).status).toBe(200);
+      const current = (await (await fetch(path, { headers })).json()).config;
+      expect((await patch({ config: { ...current, radiusNm: 4 } })).status).toBe(200);
+      expect(store.getProjectConfig('demo')?.aircraftLockout?.warningRadiusNm).toBeUndefined();
+
+      expect((await patch({ config: { ...config, warningRadiusNm: 3 } })).status).toBe(200);
+      const custom = (await (await fetch(path, { headers })).json()).config;
+      expect(custom.warningRadiusNm).toBe(3);
+      expect((await patch({ config: { ...custom, radiusNm: 4 } })).status).toBe(400);
+    } finally {
+      store.saveProjectConfig('demo', previous);
+    }
+  });
+
   it('preserves unrelated config edits made while an aircraft policy PATCH is uploading', async () => {
     const admin = await login('admin', 'secretpw');
     const config: AircraftLockoutSettings = {

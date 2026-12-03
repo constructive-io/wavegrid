@@ -124,3 +124,9 @@ export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
 export function aircraftLockoutRequired(value: unknown): boolean {
   return value !== undefined && (!isRecord(value) || value.enabled !== false);
 }
+
+export function validateAircraftLockoutSettings(value: unknown): AircraftLockoutSettings {
+  const settings: AircraftLockoutSettings = validateAircraftLockout(value);
+  if (isRecord(value) && value.warningRadiusNm === undefined) delete settings.warningRadiusNm;
+  return settings;
+}
