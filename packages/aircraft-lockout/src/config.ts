@@ -30,6 +30,17 @@ export interface AircraftLockoutConfig {
 
 export type AircraftLockoutSettings = Pick<AircraftLockoutConfig, 'site' | 'radiusNm'> &
   Partial<AircraftLockoutConfig>;
+export type AircraftBasics = Pick<AircraftLockoutConfig, 'enabled' | 'site' | 'radiusNm'>;
+
+export const MIN_PROTECTED_RADIUS_NM = 0.01;
+
+export function updateAircraftBasics(previous: AircraftLockoutSettings | undefined, basics: unknown): AircraftLockoutSettings {
+  if (!isRecord(basics) || typeof basics.enabled !== 'boolean' || basics.radiusNm === undefined) {
+    throw new Error('aircraftLockout: specify monitoring, site and protected radius');
+  }
+  const { enabled, site, radiusNm } = validateAircraftLockout({ ...previous, enabled: basics.enabled, site: basics.site, radiusNm: basics.radiusNm });
+  return { ...previous, enabled, site, radiusNm };
+}
 
 export function aircraftMode({ autoOff, autoOn }: Pick<AircraftLockoutConfig, 'autoOff' | 'autoOn'>): AircraftMode {
   return !autoOff ? 'WARNING_ONLY' : autoOn ? 'AUTO_OFF_AUTO_ON' : 'AUTO_OFF_MANUAL_ON';
@@ -75,7 +86,7 @@ export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
     const n = value[key] === undefined ? fallback : value[key];
     return inRange(n, min, max) ? n : fail(`${key} must be between ${min} and ${max}`);
   };
-  const radiusNm = number('radiusNm', 0.01, 200);
+  const radiusNm = number('radiusNm', MIN_PROTECTED_RADIUS_NM, 200);
   const warningRadiusNm = number('warningRadiusNm', radiusNm, 200, Math.min(200, radiusNm * 1.5));
   const pollIntervalMs = number('pollIntervalMs', 250, 300_000, 5_000);
   const maxSnapshotAgeMs = number('maxSnapshotAgeMs', 2 * pollIntervalMs, 600_000, Math.max(15_000, 2 * pollIntervalMs));

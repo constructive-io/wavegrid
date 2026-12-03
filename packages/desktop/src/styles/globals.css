@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@source '../../../ui/src/components/aircraft-basics.tsx';
 
 @custom-variant dark (&:is(.dark *));
 

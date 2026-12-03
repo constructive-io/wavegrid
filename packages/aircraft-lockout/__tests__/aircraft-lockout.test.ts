@@ -88,7 +88,7 @@ it('inhibits at the inclusive radius and ceiling and does not use a stale inside
   let now = epoch;
   const point = track(epoch, { lon: 0.01, barometricFt: 1000 });
   const lock = new AircraftLockout({ ...config, radiusNm: distanceNm(config.site, point) }, () => now);
-  expect(lock.update('readsb', snapshot(now, [point])).reason).toBe('aircraft-nearby');
+  expect(lock.update('readsb', snapshot(now, [point]))).toMatchObject({ reason: 'aircraft-nearby', insideProtectedRadius: true });
   now += 2100;
   expect(lock.update('readsb', snapshot(now, [point])).reason).toBe('feed-unavailable');
   expect(lock.setManual(true).reason).toBe('manual');
@@ -98,7 +98,7 @@ it('inhibits at the inclusive radius and ceiling and does not use a stale inside
 it('predicts an approaching course that enters and exits the radius before the horizon', () => {
   const lock = new AircraftLockout({ ...config, lookaheadSec: 100 }, () => epoch);
   const crossing = track(epoch, { lon: -0.05, groundSpeedKt: 250, trackDeg: 90 });
-  expect(lock.update('readsb', snapshot(epoch, [crossing])).reason).toBe('aircraft-nearby');
+  expect(lock.update('readsb', snapshot(epoch, [crossing]))).toMatchObject({ reason: 'aircraft-nearby', insideProtectedRadius: false });
 });
 
 it('normalizes readsb seconds, remote milliseconds and OpenSky meter fields', () => {

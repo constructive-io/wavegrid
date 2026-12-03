@@ -4,7 +4,7 @@
  * This is what collapses the old two-service (Next UI + wavegrid server) split
  * — same-origin means no `ui.port` / `simulatorUrl` to keep in sync.
  */
-import { isRecord, validateAircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
+import { isRecord, updateAircraftBasics, validateAircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
 import { type ResolvedConfig, resolveLayout } from '@wavegrid/layout';
 import { DEFAULT_SESSION_TTL_MS, INTEGRATION_SECRET_NAMES, type IntegrationSecretName, loadProjectPlugins, openStore, readProjectPluginFile, type UserRole } from '@wavegrid/settings';
 import { createStationProjectPolicy, type StationGrant, stationLoginError } from '@wavegrid/stations';
@@ -441,10 +441,13 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
         try {
           const body: unknown = JSON.parse(await readBody(req));
           if (!isRecord(body)) throw new Error('Expected a settings object');
-          if (body.config !== undefined && body.enabled !== undefined) throw new Error('Specify config or enabled, not both');
+          if ([body.config, body.enabled, body.basics].filter(value => value !== undefined).length > 1) {
+            throw new Error('Specify only one aircraft settings update');
+          }
           const config = store.getProjectConfig(caller.project) ?? {};
           const next = body.config !== undefined ? validateAircraftLockoutSettings(body.config)
-            : body.enabled !== undefined ? validateAircraftLockoutSettings({ ...config.aircraftLockout, enabled: body.enabled }) : undefined;
+            : body.enabled !== undefined ? validateAircraftLockoutSettings({ ...config.aircraftLockout, enabled: body.enabled })
+              : body.basics !== undefined ? updateAircraftBasics(config.aircraftLockout, body.basics) : undefined;
           if (body.secrets !== undefined) {
             if (!isRecord(body.secrets)) throw new Error('Expected a credentials object');
             const patch: Partial<Record<IntegrationSecretName, string | null>> = {};

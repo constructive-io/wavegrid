@@ -10,6 +10,7 @@ import { type AircraftSecrets, createProvider, ProviderRateLimit } from './provi
 const HEARTBEAT_MS = 250;
 
 export interface AircraftLiveStatus extends AircraftMonitorStatus {
+  radiusNm?: number;
   configuredMode?: ReturnType<typeof aircraftMode>;
   mode: 'WARNING_ONLY' | 'AUTO_OFF_MANUAL_ON';
   configurationError?: string;
@@ -62,7 +63,7 @@ export function aircraftExtension<Store>(
         const mode = policy ? 'AUTO_OFF_MANUAL_ON' : 'WARNING_ONLY';
         let current: AircraftLiveStatus = {
           reason: enabled ? 'feed-unavailable' : 'disabled', airspace: enabled ? 'UNKNOWN' : 'DISABLED',
-          inhibited: !!policy, mode, configuredMode, configurationError
+          inhibited: !!policy, mode, configuredMode, configurationError, radiusNm: config?.radiusNm
         };
         let heartbeat: ReturnType<typeof setInterval> | undefined;
         let previous: string | undefined;
@@ -74,7 +75,7 @@ export function aircraftExtension<Store>(
           const inhibited = !!policy && (!interlock || !assessment || interlock.assess(assessment));
           current = { ...current, ...assessment, inhibited, auditUnavailable };
           const signature = JSON.stringify([current.reason, current.airspace, current.source, current.providers,
-            current.missingTrackIds, current.warning, current.auditUnavailable, current.inhibited]);
+            current.missingTrackIds, current.warning, current.auditUnavailable, current.inhibited, current.insideProtectedRadius]);
           if (signature !== previous) {
             previous = signature;
             onTransition(current);

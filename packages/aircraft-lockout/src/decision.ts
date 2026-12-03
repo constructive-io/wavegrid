@@ -23,6 +23,7 @@ export interface LockoutStatus {
   reason: LockoutReason;
   inhibited: boolean;
   airspace?: AirspaceStatus;
+  insideProtectedRadius?: boolean;
   missingTrackIds?: string[];
   source?: ProviderId;
   lastSnapshotAtMs?: number;
@@ -120,13 +121,14 @@ export class AircraftLockout {
     const source = providers.find(p => p.health === 'healthy')?.id;
     const snapshot = source && this.snapshots.get(source);
     const metadata = { source, lastSnapshotAtMs: snapshot?.generatedAtMs, providers };
+    let insideProtectedRadius = false;
     if (source !== this.activeSource) {
       this.activeSource = source;
       this.clearSince = undefined;
     }
     const lock = (reason: LockoutReason, airspace: AirspaceStatus, missingTrackIds?: string[]): LockoutStatus => {
       this.clearSince = undefined;
-      return { ...metadata, reason, inhibited: true, airspace, missingTrackIds };
+      return { ...metadata, reason, inhibited: true, airspace, missingTrackIds, insideProtectedRadius };
     };
     const tracks = new Map<string, AircraftTrack>();
     const relevant = new Set<string>();
@@ -138,8 +140,10 @@ export class AircraftLockout {
       for (const t of sample.tracks) {
         if (t.positionAtMs > now || now - t.positionAtMs > this.config.maxPositionAgeMs) continue;
         const threat = threatens(t, this.config, now);
+        const distance = distanceNm(t, this.config.site);
+        if (distance <= this.config.radiusNm) insideProtectedRadius = true;
         if (threat) hazard = true;
-        if (threat || distanceNm(t, this.config.site) <= this.config.warningRadiusNm) {
+        if (threat || distance <= this.config.warningRadiusNm) {
           relevant.add(t.id);
           this.observed.set(t.id, Math.max(this.observed.get(t.id) ?? 0, t.positionAtMs));
         }
@@ -162,6 +166,6 @@ export class AircraftLockout {
     const clear = snapshot.generatedAtMs >= this.clearSince + this.config.clearHoldMs;
     const airspace = relevant.size ? 'AIRCRAFT_DETECTED'
       : this.departureAt === snapshot.generatedAtMs ? 'AIRCRAFT_DEPARTED' : clear ? 'CLEAR' : 'UNKNOWN';
-    return { ...metadata, reason: clear ? 'clear' : 'holding', inhibited: !clear, airspace };
+    return { ...metadata, reason: clear ? 'clear' : 'holding', inhibited: !clear, airspace, insideProtectedRadius };
   }
 }
