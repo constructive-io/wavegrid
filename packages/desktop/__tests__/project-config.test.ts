@@ -1,5 +1,5 @@
 import { applyEditable, buildLayoutSpec, toEditable } from '@/main/project-config';
-import { parseAircraftPolicy } from '@/renderer/lib/aircraft-policy';
+import { aircraftPolicyEditor, editPolicyBasics, editPolicyJson, parseAircraftPolicy, readPolicyBasics } from '@/renderer/lib/aircraft-policy';
 
 describe('desktop aircraft policy validation', () => {
   it('distinguishes bad JSON from invalid policy and explains how to disable it', () => {
@@ -7,6 +7,37 @@ describe('desktop aircraft policy validation', () => {
     expect(parseAircraftPolicy('{"enabled":true}', false).error).toMatch(/latitude and longitude/);
     expect(parseAircraftPolicy('', true).error).toMatch(/enabled to false/);
     expect(parseAircraftPolicy('', false)).toEqual({});
+  });
+
+  it('keeps basic edits when Advanced JSON changes and reflects later JSON edits in the controls', () => {
+    const saved = aircraftPolicyEditor({ site: { lat: 10, lon: 20 }, radiusNm: 2.123456, autoOff: true });
+    const basicEdit = editPolicyBasics(saved, { enabled: false, lat: '11', radiusMi: '4' });
+    expect(basicEdit.advancedEdited).toBe(false);
+    const basicPolicy = JSON.parse(basicEdit.json);
+    expect(basicPolicy).toEqual({
+      enabled: false, site: { lat: 11, lon: 20 }, radiusNm: readPolicyBasics(basicEdit).radiusNm, autoOff: true
+    });
+    expect(basicPolicy.radiusNm * 1852 / 1609.344).toBeCloseTo(4);
+    const advancedEdit = editPolicyJson(basicEdit, JSON.stringify({
+      ...basicPolicy, site: { ...basicPolicy.site, lon: 21 }, lookaheadSec: 15
+    }), saved.json);
+    expect(advancedEdit.advancedEdited).toBe(true);
+    expect(advancedEdit.basics).toEqual({ enabled: false, lat: '11', lon: '21', radiusMi: '4' });
+    const finalEdit = editPolicyBasics(advancedEdit, { lat: '12' });
+    expect(parseAircraftPolicy(finalEdit.json, true).policy).toMatchObject({
+      enabled: false, site: { lat: 12, lon: 21 }, radiusNm: basicPolicy.radiusNm, lookaheadSec: 15, autoOff: true
+    });
+  });
+
+  it('preserves untouched radius precision and the off default while creating a policy', () => {
+    const saved = aircraftPolicyEditor({ site: { lat: 10, lon: 20 }, radiusNm: 2.123456 });
+    const edit = editPolicyBasics(saved, { lon: '21' });
+    expect(readPolicyBasics(edit).radiusNm).toBe(2.123456);
+    const initial = aircraftPolicyEditor();
+    const newPolicy = editPolicyBasics(initial, { lat: '10', lon: '20', radiusMi: '4' });
+    const advanced = editPolicyJson(newPolicy, JSON.stringify({ ...JSON.parse(newPolicy.json), lookaheadSec: 15 }), initial.json);
+    expect(advanced.basics.enabled).toBe(false);
+    expect(parseAircraftPolicy(advanced.json, false).policy?.enabled).toBe(false);
   });
 });
 

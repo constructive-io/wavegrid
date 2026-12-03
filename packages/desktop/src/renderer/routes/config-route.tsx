@@ -14,20 +14,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { parseAircraftPolicy } from '@/renderer/lib/aircraft-policy';
+import {
+  aircraftPolicyEditor, canEditPolicyBasics, editPolicyBasics, editPolicyJson, parseAircraftPolicy, readPolicyBasics
+} from '@/renderer/lib/aircraft-policy';
 import type { EditableConfig, LayoutChoice } from '@/types/ipc';
 
 type Shape = 'preset' | 'grid' | 'ring' | 'annulus' | 'rings' | 'filledRing' | 'fixtures';
-const MILES_PER_NM = 1852 / 1609.344;
-
-function aircraftFields(policy: EditableConfig['aircraftLockout']) {
-  return {
-    enabled: policy ? policy.enabled ?? true : false,
-    lat: String(policy?.site?.lat ?? ''),
-    lon: String(policy?.site?.lon ?? ''),
-    radiusMi: typeof policy?.radiusNm === 'number' ? String(Number((policy.radiusNm * MILES_PER_NM).toFixed(3))) : ''
-  };
-}
 
 /** Cannons per ring, outermost first — "12,8,4,1". */
 function ringCountsValid(text: string | undefined): boolean {
@@ -110,13 +102,11 @@ interface ConfigRouteProps {
 export function ConfigRoute({ project, presets, config, loading, onSave, busy }: ConfigRouteProps) {
   const [draft, setDraft] = React.useState<EditableConfig | null>(config);
   const [saved, setSaved] = React.useState(false);
-  const [aircraftJson, setAircraftJson] = React.useState('');
-  const [aircraftDraft, setAircraftDraft] = React.useState(() => aircraftFields(config?.aircraftLockout));
+  const [aircraftEditor, setAircraftEditor] = React.useState(() => aircraftPolicyEditor(config?.aircraftLockout));
 
   React.useEffect(() => {
     setDraft(config);
-    setAircraftJson(config?.aircraftLockout ? JSON.stringify(config.aircraftLockout, null, 2) : '');
-    setAircraftDraft(aircraftFields(config?.aircraftLockout));
+    setAircraftEditor(aircraftPolicyEditor(config?.aircraftLockout));
     setSaved(false);
   }, [config]);
 
@@ -166,25 +156,19 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
             Number(draft.layout.innerRadius) >= 0 &&
             Number(draft.layout.innerRadius) < 1
               : Number(draft.layout.count) >= 1;
+  const savedAircraft = aircraftPolicyEditor(config?.aircraftLockout);
+  const { json: aircraftJson, basics: aircraftDraft, advancedEdited } = aircraftEditor;
+  const basicsEditable = canEditPolicyBasics(aircraftEditor);
   const { policy: aircraftConfig, error: aircraftError } = parseAircraftPolicy(aircraftJson, !!config?.aircraftLockout);
-  const savedAircraftJson = config?.aircraftLockout ? JSON.stringify(config.aircraftLockout, null, 2) : '';
-  const advancedDirty = aircraftJson !== savedAircraftJson;
-  const basePolicy = advancedDirty ? aircraftConfig : config?.aircraftLockout;
-  const baseFields = aircraftFields(basePolicy);
-  const basicsDirty = JSON.stringify(aircraftDraft) !== JSON.stringify(baseFields);
-  const aircraftBasics = {
-    enabled: aircraftDraft.enabled,
-    site: { lat: numeric(aircraftDraft.lat), lon: numeric(aircraftDraft.lon) },
-    radiusNm: basePolicy && aircraftDraft.radiusMi === baseFields.radiusMi
-      ? basePolicy.radiusNm : numeric(aircraftDraft.radiusMi) / MILES_PER_NM
-  };
+  const basicsDirty = JSON.stringify(aircraftDraft) !== JSON.stringify(savedAircraft.basics);
+  const aircraftBasics = readPolicyBasics(aircraftEditor);
   let basicsError: string | undefined;
-  if (basicsDirty && (!advancedDirty || !aircraftError)) {
-    try { updateAircraftBasics(basePolicy, aircraftBasics); }
+  if (basicsDirty && !advancedEdited) {
+    try { updateAircraftBasics(config?.aircraftLockout, aircraftBasics); }
     catch (error) { basicsError = error instanceof Error ? error.message : 'Invalid aircraft settings.'; }
   }
   const valid =
-    (!advancedDirty || !aircraftError) && !basicsError &&
+    (!advancedEdited || !aircraftError) && !basicsError &&
     layoutValid &&
     Number.isInteger(numeric(String(draft.serverPort))) &&
     draft.serverPort > 0 &&
@@ -199,12 +183,12 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
     Number.isInteger(draft.simpleModeMax) &&
     draft.simpleModeMax > 0;
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(config) || advancedDirty || basicsDirty;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(config) || advancedEdited || basicsDirty;
 
   const save = async () => {
     const next = { ...draft };
     delete next.aircraftLockout;
-    if (advancedDirty) next.aircraftLockout = basicsDirty ? updateAircraftBasics(aircraftConfig, aircraftBasics) : aircraftConfig;
+    if (advancedEdited) next.aircraftLockout = aircraftConfig;
     else if (basicsDirty) next.aircraftBasics = aircraftBasics;
     try {
       await onSave(next);
@@ -224,7 +208,7 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
         <div className='flex items-center gap-2'>
           {saved && !dirty && <span className='text-muted-foreground text-xs'>Saved</span>}
           {dirty && (
-            <Button variant='ghost' size='sm' disabled={busy} onClick={() => { setDraft(config); setAircraftJson(savedAircraftJson); }}>
+            <Button variant='ghost' size='sm' disabled={busy} onClick={() => { setDraft(config); setAircraftEditor(savedAircraft); }}>
               <RotateCcw />
               Revert
             </Button>
@@ -249,16 +233,16 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
             Live mode: Warnings only. Restart the brain to apply changes.
           </p>
           <label className='flex items-center gap-2 text-sm'>
-            <input type='checkbox' checked={aircraftDraft.enabled} onChange={event =>
-              setAircraftDraft({ ...aircraftDraft, enabled: event.target.checked })} />
+            <input type='checkbox' disabled={!basicsEditable} checked={aircraftDraft.enabled} onChange={event =>
+              setAircraftEditor(editPolicyBasics(aircraftEditor, { enabled: event.target.checked }))} />
             Monitor aircraft
           </label>
           <div className='flex flex-wrap gap-4'>
             {([['lat', 'Latitude'], ['lon', 'Longitude'], ['radiusMi', 'Protected radius (mi)']] as const).map(([field, label]) => (
               <div key={field} className='flex flex-col gap-1.5'>
                 <Label htmlFor={`aircraft-${field}`}>{label}</Label>
-                <Input id={`aircraft-${field}`} className='w-32' type='number' step='any' value={aircraftDraft[field]}
-                  onChange={event => setAircraftDraft({ ...aircraftDraft, [field]: event.target.value })} />
+                <Input id={`aircraft-${field}`} className='w-32' type='number' step='any' disabled={!basicsEditable} value={aircraftDraft[field]}
+                  onChange={event => setAircraftEditor(editPolicyBasics(aircraftEditor, { [field]: event.target.value }))} />
               </div>
             ))}
           </div>
@@ -272,16 +256,11 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
               className='border-input w-full rounded-md border bg-transparent p-2 font-mono text-sm'
               rows={12}
               value={aircraftJson}
-              onChange={event => {
-                const value = event.target.value;
-                setAircraftJson(value);
-                const { policy, error } = parseAircraftPolicy(value, !!config?.aircraftLockout);
-                if (!error) setAircraftDraft(aircraftFields(value === savedAircraftJson ? config?.aircraftLockout : policy));
-              }}
-              aria-invalid={!!aircraftError}
-              aria-describedby={aircraftError ? 'cfg-aircraft-error' : undefined}
+              onChange={event => setAircraftEditor(editPolicyJson(aircraftEditor, event.target.value, savedAircraft.json))}
+              aria-invalid={advancedEdited && !!aircraftError}
+              aria-describedby={advancedEdited && aircraftError ? 'cfg-aircraft-error' : undefined}
             />
-            {aircraftError && <p id='cfg-aircraft-error' role='alert' className='text-destructive text-sm'>{aircraftError}</p>}
+            {advancedEdited && aircraftError && <p id='cfg-aircraft-error' role='alert' className='text-destructive text-sm'>{aircraftError}</p>}
           </details>
         </TabsContent>
 
