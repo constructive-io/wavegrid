@@ -279,14 +279,14 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const isPhone = useIsPhone();
   const aircraftSound = useAircraftSound(connection.state === 'open' ? aircraftLockout?.warning : undefined, !!user);
   const [aircraftSettingsOpen, setAircraftSettingsOpen] = useState(false);
-  const [aircraftPillSlot, setAircraftPillSlot] = useState<HTMLDivElement | null>(null);
+  const [aircraftToolbarSlot, setAircraftToolbarSlot] = useState<HTMLDivElement | null>(null);
   const aircraftAdminToken = auth.role === 'admin' ? token : null;
   const showAircraftSettings = !!aircraftAdminToken && aircraftSettingsOpen &&
     showAircraftControl(aircraftLockout, connection.state === 'open');
   const operatorClass = showAircraftSettings ? 'flex flex-col overflow-clip' : 'flex flex-col';
   const aircraftControl = <AircraftLockoutControl status={aircraftLockout} connected={connection.state === 'open'}
     adminToken={aircraftAdminToken} send={send} sound={aircraftSound}
-    settingsOpen={showAircraftSettings} onSettingsOpenChange={setAircraftSettingsOpen} pillContainer={aircraftPillSlot} />;
+    settingsOpen={showAircraftSettings} onSettingsOpenChange={setAircraftSettingsOpen} toolbarContainer={aircraftToolbarSlot} />;
 
   const NUM_CANNONS = config?.numCannons ?? 49;
   const GRID_COLUMNS = config?.gridColumns ?? 7;
@@ -744,7 +744,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
                 <span aria-hidden="true" className="size-2.5 rounded-xs bg-current" />
               </button>
             </div>
-            <div ref={setAircraftPillSlot} className="empty:hidden" />
+            <div ref={setAircraftToolbarSlot} className="mx-0.5 empty:hidden" />
             <MasterControlsToggle expanded={showMasterSliders} disabled={showAircraftSettings}
               onToggle={() => setShowMasterSliders(open => !open)} />
           </div>
@@ -995,7 +995,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
                 {viewFlip ? '⊙' : '◎'}
               </button>
             </div>
-            <div ref={setAircraftPillSlot} className="empty:hidden" />
+            <div ref={setAircraftToolbarSlot} className="mx-0.5 empty:hidden" />
             {/* Layout toggle */}
             <button
               onClick={() =>

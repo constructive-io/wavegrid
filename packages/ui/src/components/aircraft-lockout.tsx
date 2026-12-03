@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { AircraftBasicsFields } from '@/components/aircraft-basics';
 import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
 import { AircraftStatusCard } from '@/components/aircraft-status-card';
-import { AircraftStatusPill, showAircraftControl, useAircraftDisclosure } from '@/components/aircraft-status-disclosure';
+import { AircraftToolbarButton, showAircraftControl, useAircraftDisclosure } from '@/components/aircraft-status-disclosure';
 import { IntegrationSecret, type IntegrationSecretStatus } from '@/components/integration-secret';
 import type { AircraftStatus } from '@/lib/socket-state';
 
@@ -293,7 +293,7 @@ export function useAircraftSound(warning: AircraftStatus['warning'], active: boo
   return { enabled, unavailable, toggle };
 }
 
-export function AircraftLockoutControl({ status, connected, adminToken, send, sound, settingsOpen = false, onSettingsOpenChange, pillContainer }: {
+export function AircraftLockoutControl({ status, connected, adminToken, send, sound, settingsOpen = false, onSettingsOpenChange, toolbarContainer }: {
   status?: AircraftStatus;
   connected: boolean;
   adminToken: string | null;
@@ -301,11 +301,12 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   sound: ReturnType<typeof useAircraftSound>;
   settingsOpen?: boolean;
   onSettingsOpenChange?(open: boolean): void;
-  pillContainer?: HTMLElement | null;
+  toolbarContainer?: HTMLElement | null;
 }) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [report, setReport] = useState<{ warningId: string; note: string }>();
   const settingsButton = useRef<HTMLButtonElement>(null);
+  const toolbarButton = useRef<HTMLButtonElement>(null);
   const moveDisclosureFocus = useRef(false);
   const focusDisclosureButton = (button: HTMLButtonElement | null) => {
     if (!button || !moveDisclosureFocus.current) return;
@@ -336,16 +337,22 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
       : airspace === 'UNKNOWN' ? 'No data — status unknown' : LABELS[airspace];
   const tone = airspace === 'CLEAR' && !warning ? 'clear' : airspace === 'POTENTIAL_HAZARD' ? 'danger'
     : warning || airspace === 'UNKNOWN' || airspace === 'AIRCRAFT_DETECTED' ? 'caution' : 'neutral';
-  const pillLabel = airspace === 'CLEAR' && radius ? `Clear · ${radius}` : summary;
-  const announcement = warning && !warning.acknowledgedBy ? `${warning.severity} warning. ${pillLabel}` : pillLabel;
+  const statusLabel = airspace === 'CLEAR' && radius ? `Clear · ${radius}` : summary;
+  const announcement = warning && !warning.acknowledgedBy ? `${warning.severity} warning. ${statusLabel}` : statusLabel;
 
   if (!showAircraftControl(status, connected)) return null;
 
-  const pill = (
-    <AircraftStatusPill label={pillLabel} mode={modeLabel} tone={tone} buttonRef={focusDisclosureButton}
-      onExpand={() => {
-        moveDisclosureFocus.current = true;
-        disclosure.expand();
+  const toolbarTone = airspace === 'UNKNOWN' ? 'caution'
+    : airspace === 'POTENTIAL_HAZARD' || (connected && status?.insideProtectedRadius) ? 'danger' : 'neutral';
+  const toggle = airspace !== 'DISABLED' && (
+    <AircraftToolbarButton label={statusLabel} tone={toolbarTone} buttonRef={toolbarButton}
+      expanded={disclosure.expanded} canCollapse={disclosure.canCollapse}
+      onToggle={() => {
+        if (disclosure.expanded) disclosure.collapse();
+        else {
+          moveDisclosureFocus.current = true;
+          disclosure.expand();
+        }
       }} />
   );
 
@@ -354,8 +361,8 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
       actions={<div className="flex flex-wrap items-center gap-0.5 rounded-xl bg-black/20 p-0.5">
         {disclosure.canCollapse && <button type="button" ref={focusDisclosureButton} aria-label="Collapse aircraft status" aria-expanded
           className={SECONDARY_ACTION} onClick={() => {
-            moveDisclosureFocus.current = true;
             disclosure.collapse();
+            toolbarButton.current?.focus({ preventScroll: true });
           }}>
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
             <path d="m4 10 4-4 4 4" />
@@ -423,7 +430,8 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   return (
     <div className={settingsOpen ? 'flex min-h-0 flex-1 flex-col' : 'shrink-0'}>
       <span className="sr-only" role="status">Aircraft safety: {announcement}</span>
-      {disclosure.expanded ? card : pillContainer ? createPortal(pill, pillContainer) : pillContainer === undefined ? pill : null}
+      {toolbarContainer ? createPortal(toggle, toolbarContainer) : toolbarContainer === undefined ? toggle : null}
+      {disclosure.expanded && card}
       {adminToken && settingsOpen && <AircraftSettingsDialog close={closeSettings}>
         <AircraftSettings key={adminToken} token={adminToken} />
       </AircraftSettingsDialog>}

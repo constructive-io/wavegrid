@@ -43,21 +43,23 @@ export function useAircraftDisclosure(input: DisclosureInput) {
   };
 }
 
-export function AircraftStatusPill({ label, mode, tone, onExpand, buttonRef }: {
+export function AircraftToolbarButton({ label, tone, expanded, canCollapse, onToggle, buttonRef }: {
   label: string;
-  mode: string;
-  tone: 'clear' | 'neutral' | 'caution' | 'danger';
-  onExpand(): void;
+  tone: 'neutral' | 'caution' | 'danger';
+  expanded: boolean;
+  canCollapse: boolean;
+  onToggle(): void;
   buttonRef: Ref<HTMLButtonElement>;
 }) {
-  const dot = { clear: 'bg-emerald-300', neutral: 'bg-slate-400', caution: 'bg-amber-300', danger: 'bg-rose-300' }[tone];
+  const color = { neutral: 'text-text-2', caution: 'text-amber-300', danger: 'text-rose-300 motion-safe:animate-pulse' }[tone];
   return (
-    <button ref={buttonRef} type="button" aria-expanded={false} onClick={onExpand}
-      className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-surface-2 px-2.5 text-xs font-semibold whitespace-nowrap text-text transition-[opacity,background-color] duration-150 hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-sky-300 motion-reduce:transition-none motion-safe:starting:opacity-75 sm:gap-2 sm:px-3 sm:text-sm">
-      <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${dot}`} />
-      <span className="sr-only">Aircraft safety: </span><span>{label}</span><span className="sr-only"> · {mode}</span>
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" className="hidden sm:block">
-        <path d="m4 6 4 4 4-4" />
+    <button ref={buttonRef} type="button" aria-label={`Aircraft safety: ${label}`} title={`Aircraft safety: ${label}`}
+      aria-expanded={expanded} aria-disabled={expanded && !canCollapse}
+      onClick={() => { if (!expanded || canCollapse) onToggle(); }}
+      className="inline-flex size-11 shrink-0 items-center justify-center rounded-[10px] border border-transparent bg-surface-2 motion-safe:transition-colors hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-accent aria-expanded:border-accent/40">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"
+        strokeLinecap="round" strokeLinejoin="round" className={color}>
+        <path d="M12 3c-1 0-2 1-2 2v4l-7 4v2l7-2v4l-2 2v2l4-1 4 1v-2l-2-2v-4l7 2v-2l-7-4V5c0-1-1-2-2-2Z" />
       </svg>
     </button>
   );

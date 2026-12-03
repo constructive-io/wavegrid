@@ -28,6 +28,7 @@ it('does not present the last reported mode as active after disconnect', () => {
     connected={false} adminToken={null} send={jest.fn()} sound={muted}
   />);
   expect(markup).toContain('No data — status unknown');
+  expect(markup).toMatch(/aria-expanded="true" aria-disabled="true"[^>]*><svg[^>]*text-amber-300/);
   expect(markup).toContain('Mode unknown');
   expect(markup).toContain('Airspace status unknown · Disconnected');
 });
@@ -49,13 +50,13 @@ it.each([
   expect(html).toMatch(/<div hidden=""[^>]*>.*Source: readsb/);
 });
 
-it('renders a compact pill when clear', () => {
+it('renders a neutral icon-only aircraft button when clear', () => {
   const markup = renderToStaticMarkup(<AircraftLockoutControl
     status={{ reason: 'holding', inhibited: false, mode: 'WARNING_ONLY', airspace: 'CLEAR', radiusNm: 2 * 1609.344 / 1852 }}
     connected adminToken={null} send={jest.fn()} sound={muted}
   />);
   expect(markup).toContain('role="status">Aircraft safety: Clear · 2 mi</span>');
-  expect(markup).toMatch(/<button[^>]*aria-expanded="false"[^>]*min-h-11/);
+  expect(markup).toMatch(/<button[^>]*aria-label="Aircraft safety: Clear · 2 mi"[^>]*aria-expanded="false"[^>]*size-11[^>]*><svg[^>]*text-text-2/);
   expect(markup).not.toContain('aria-label="Aircraft safety"');
 });
 
@@ -77,7 +78,7 @@ it('does not hide an active warning even when monitoring is disabled', () => {
   expect(markup).not.toContain('Enable aircraft sound');
 });
 
-it('renders a single announcement before either the pill or the full card', () => {
+it('renders a single announcement in both the collapsed and expanded states', () => {
   const clear = { reason: 'holding', inhibited: false, mode: 'WARNING_ONLY', airspace: 'CLEAR' };
   const hazard = {
     ...clear, airspace: 'POTENTIAL_HAZARD', radiusNm: 2 * 1609.344 / 1852, insideProtectedRadius: true,
@@ -89,7 +90,9 @@ it('renders a single announcement before either the pill or the full card', () =
   const collapsed = render(clear);
   const expanded = render(hazard);
   expect(collapsed).toMatch(/role="status">Aircraft safety: Clear<\/span><button/);
-  expect(expanded).toMatch(/role="status">Aircraft safety: critical warning\. Aircraft within 2 mi<\/span><section/);
+  expect(expanded).toMatch(/role="status">Aircraft safety: critical warning\. Aircraft within 2 mi<\/span>/);
+  expect(expanded).toMatch(/aria-expanded="true" aria-disabled="true"[^>]*><svg[^>]*text-rose-300 motion-safe:animate-pulse/);
+  expect(expanded).toContain('aria-label="Aircraft safety"');
   for (const markup of [collapsed, expanded]) expect(markup.match(/role="status"/g)).toHaveLength(1);
 });
 
@@ -112,7 +115,7 @@ it('puts the focused collapse button before the newly revealed controls', () => 
   expect(markup).toMatch(/aria-label="Collapse aircraft status".*aria-label="Enable aircraft sound".*aria-label="Aircraft settings".*aria-label="Aircraft details"/);
 });
 
-it.each(['UNKNOWN', 'AIRCRAFT_DETECTED', 'POTENTIAL_HAZARD'])('opens the pill on %s', airspace => {
+it.each(['UNKNOWN', 'AIRCRAFT_DETECTED', 'POTENTIAL_HAZARD'])('opens the panel on %s', airspace => {
   const clear = { airspace: 'CLEAR', pinned: false };
   const dismissed = aircraftDisclosure(clear, undefined, 'collapse');
   expect(aircraftDisclosure({ ...clear, airspace }, dismissed.state).expanded).toBe(true);
