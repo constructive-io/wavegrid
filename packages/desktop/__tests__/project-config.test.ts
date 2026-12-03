@@ -1,5 +1,7 @@
 import { applyEditable, buildLayoutSpec, toEditable } from '@/main/project-config';
-import { aircraftPolicyEditor, editPolicyBasics, editPolicyJson, parseAircraftPolicy, readPolicyBasics } from '@/renderer/lib/aircraft-policy';
+import {
+  aircraftPolicyEditor, editPolicyBasics, editPolicyJson, parseAircraftPolicy, readPolicyBasics, validatePolicyEditor
+} from '@/renderer/lib/aircraft-policy';
 
 describe('desktop aircraft policy validation', () => {
   it('distinguishes bad JSON from invalid policy and explains how to disable it', () => {
@@ -38,6 +40,27 @@ describe('desktop aircraft policy validation', () => {
     const advanced = editPolicyJson(newPolicy, JSON.stringify({ ...JSON.parse(newPolicy.json), lookaheadSec: 15 }), initial.json);
     expect(advanced.basics.enabled).toBe(false);
     expect(parseAircraftPolicy(advanced.json, false).policy?.enabled).toBe(false);
+  });
+
+  it('reports invalid basic edits inline even after Advanced JSON was edited', () => {
+    const policy = { site: { lat: 10, lon: 20 }, radiusNm: 2 };
+    const saved = aircraftPolicyEditor(policy);
+    const advanced = editPolicyJson(saved, JSON.stringify({ ...policy, lookaheadSec: 15 }), saved.json);
+    const invalid = editPolicyBasics(advanced, { radiusMi: '0' });
+    expect(validatePolicyEditor(invalid, policy)).toMatchObject({
+      basicError: expect.stringContaining('radiusNm must be between'),
+      advancedError: undefined,
+      policy: undefined
+    });
+    expect(validatePolicyEditor(editPolicyBasics(invalid, { radiusMi: '4' }), policy)).toMatchObject({
+      basicError: undefined,
+      advancedError: undefined,
+      policy: { lookaheadSec: 15 }
+    });
+    expect(validatePolicyEditor(editPolicyJson(advanced, '{', saved.json), policy)).toMatchObject({
+      basicError: undefined,
+      advancedError: 'Enter valid aircraft policy JSON.'
+    });
   });
 });
 

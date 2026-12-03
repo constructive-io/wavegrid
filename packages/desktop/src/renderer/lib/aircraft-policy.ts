@@ -1,4 +1,6 @@
-import { type AircraftLockoutSettings, isRecord, validateAircraftLockoutSettings } from '@wavegrid/aircraft-lockout/config';
+import {
+  type AircraftLockoutSettings, isRecord, updateAircraftBasics, validateAircraftLockoutSettings
+} from '@wavegrid/aircraft-lockout/config';
 
 const MILES_PER_NM = 1852 / 1609.344;
 const numberField = (value: unknown) => typeof value === 'number' ? String(value) : '';
@@ -23,11 +25,16 @@ function readPolicyObject(json: string) {
   }
 }
 
-export function aircraftPolicyEditor(policy?: AircraftLockoutSettings) {
-  return { json: policy ? JSON.stringify(policy, null, 2) : '', basics: aircraftFields(policy), advancedEdited: false };
+interface AircraftPolicyEditor {
+  json: string;
+  basics: ReturnType<typeof aircraftFields>;
+  advancedEdited: boolean;
+  lastEditWasBasic?: boolean;
 }
 
-type AircraftPolicyEditor = ReturnType<typeof aircraftPolicyEditor>;
+export function aircraftPolicyEditor(policy?: AircraftLockoutSettings): AircraftPolicyEditor {
+  return { json: policy ? JSON.stringify(policy, null, 2) : '', basics: aircraftFields(policy), advancedEdited: false };
+}
 
 export function editPolicyJson(editor: AircraftPolicyEditor, json: string, savedJson: string): AircraftPolicyEditor {
   const policy = readPolicyObject(json);
@@ -55,7 +62,12 @@ export function editPolicyBasics(editor: AircraftPolicyEditor, change: Partial<A
     const miles = number(change.radiusMi);
     policy.radiusNm = miles === null ? null : miles / MILES_PER_NM;
   }
-  return { ...editor, json: JSON.stringify(policy, null, 2), basics: { ...editor.basics, ...change } };
+  return {
+    ...editor,
+    json: JSON.stringify(policy, null, 2),
+    basics: { ...editor.basics, ...change },
+    lastEditWasBasic: true
+  };
 }
 
 export function readPolicyBasics(editor: AircraftPolicyEditor) {
@@ -87,4 +99,22 @@ export function parseAircraftPolicy(text: string, hasSavedPolicy: boolean) {
   } catch (error) {
     return { error: error instanceof Error ? error.message : 'Invalid aircraft policy.' };
   }
+}
+
+export function validatePolicyEditor(editor: AircraftPolicyEditor, saved?: AircraftLockoutSettings) {
+  const basicsDirty = JSON.stringify(editor.basics) !== JSON.stringify(aircraftFields(saved));
+  const basics = readPolicyBasics(editor);
+  let basicError: string | undefined;
+  let advancedError: string | undefined;
+  let policy: AircraftLockoutSettings | undefined;
+  if (editor.advancedEdited) {
+    const parsed = parseAircraftPolicy(editor.json, !!saved);
+    policy = parsed.policy;
+    if (editor.lastEditWasBasic) basicError = parsed.error;
+    else advancedError = parsed.error;
+  } else if (basicsDirty) {
+    try { updateAircraftBasics(saved, basics); }
+    catch (error) { basicError = error instanceof Error ? error.message : 'Invalid aircraft settings.'; }
+  }
+  return { policy, basics, basicsDirty, basicError, advancedError };
 }

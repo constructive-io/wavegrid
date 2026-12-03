@@ -1,4 +1,3 @@
-import { updateAircraftBasics } from '@wavegrid/aircraft-lockout/config';
 import { RotateCcw, Save, SlidersHorizontal } from 'lucide-react';
 import * as React from 'react';
 
@@ -15,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  aircraftPolicyEditor, canEditPolicyBasics, editPolicyBasics, editPolicyJson, parseAircraftPolicy, readPolicyBasics
+  aircraftPolicyEditor, canEditPolicyBasics, editPolicyBasics, editPolicyJson, validatePolicyEditor
 } from '@/renderer/lib/aircraft-policy';
 import type { EditableConfig, LayoutChoice } from '@/types/ipc';
 
@@ -159,16 +158,10 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
   const savedAircraft = aircraftPolicyEditor(config?.aircraftLockout);
   const { json: aircraftJson, basics: aircraftDraft, advancedEdited } = aircraftEditor;
   const basicsEditable = canEditPolicyBasics(aircraftEditor);
-  const { policy: aircraftConfig, error: aircraftError } = parseAircraftPolicy(aircraftJson, !!config?.aircraftLockout);
-  const basicsDirty = JSON.stringify(aircraftDraft) !== JSON.stringify(savedAircraft.basics);
-  const aircraftBasics = readPolicyBasics(aircraftEditor);
-  let basicsError: string | undefined;
-  if (basicsDirty && !advancedEdited) {
-    try { updateAircraftBasics(config?.aircraftLockout, aircraftBasics); }
-    catch (error) { basicsError = error instanceof Error ? error.message : 'Invalid aircraft settings.'; }
-  }
+  const { policy: aircraftConfig, basics: aircraftBasics, basicsDirty, basicError, advancedError } =
+    validatePolicyEditor(aircraftEditor, config?.aircraftLockout);
   const valid =
-    (!advancedEdited || !aircraftError) && !basicsError &&
+    !advancedError && !basicError &&
     layoutValid &&
     Number.isInteger(numeric(String(draft.serverPort))) &&
     draft.serverPort > 0 &&
@@ -237,7 +230,8 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
               setAircraftEditor(editPolicyBasics(aircraftEditor, { enabled: event.target.checked }))} />
             Monitor aircraft
           </label>
-          <div className='flex flex-wrap gap-4'>
+          <div className='flex flex-wrap gap-4' role='group' aria-label='Site and protected radius'
+            aria-describedby={basicError ? 'cfg-aircraft-basics-error' : undefined}>
             {([['lat', 'Latitude'], ['lon', 'Longitude'], ['radiusMi', 'Protected radius (mi)']] as const).map(([field, label]) => (
               <div key={field} className='flex flex-col gap-1.5'>
                 <Label htmlFor={`aircraft-${field}`}>{label}</Label>
@@ -246,7 +240,7 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
               </div>
             ))}
           </div>
-          {basicsError && <p role='alert' className='text-destructive text-sm'>{basicsError}</p>}
+          {basicError && <p id='cfg-aircraft-basics-error' role='alert' className='text-destructive text-sm'>{basicError}</p>}
           <details className='space-y-3 rounded-md border p-3'>
             <summary className='cursor-pointer text-sm font-medium'>Advanced</summary>
             <p className='text-muted-foreground text-sm'>Use Aircraft settings in the Show UI as an admin for guided setup and API credentials.</p>
@@ -257,10 +251,10 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
               rows={12}
               value={aircraftJson}
               onChange={event => setAircraftEditor(editPolicyJson(aircraftEditor, event.target.value, savedAircraft.json))}
-              aria-invalid={advancedEdited && !!aircraftError}
-              aria-describedby={advancedEdited && aircraftError ? 'cfg-aircraft-error' : undefined}
+              aria-invalid={!!advancedError}
+              aria-describedby={advancedError ? 'cfg-aircraft-error' : undefined}
             />
-            {advancedEdited && aircraftError && <p id='cfg-aircraft-error' role='alert' className='text-destructive text-sm'>{aircraftError}</p>}
+            {advancedError && <p id='cfg-aircraft-error' role='alert' className='text-destructive text-sm'>{advancedError}</p>}
           </details>
         </TabsContent>
 
