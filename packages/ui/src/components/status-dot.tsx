@@ -26,17 +26,18 @@ export function StatusDot({
   const showText = down && (open || !compact);
 
   return (
-    <span className='flex items-center gap-2'>
+    <span className='flex min-w-0 items-center'>
       <button
         type='button'
         aria-label={label}
         title={label}
         onClick={() => setOpen((v) => !v)}
-        className='w-2.5 h-2.5 rounded-full'
-        style={{ background: COLOR[info.state], border: 'none', padding: 0, cursor: 'pointer' }}
-      />
+        className='grid size-11 shrink-0 place-items-center rounded-xl hover:bg-white/[0.06] focus-visible:ring-2 focus-visible:ring-accent'
+      >
+        <span aria-hidden='true' className='size-2.5 rounded-full' style={{ background: COLOR[info.state] }} />
+      </button>
       {showText && (
-        <span className='text-xs' style={{ color: info.state === 'down' ? '#d47' : '#8a7', maxWidth: 460 }}>
+        <span className='truncate text-xs' style={{ color: info.state === 'down' ? '#d47' : '#8a7', maxWidth: 460 }}>
           {label}
         </span>
       )}
