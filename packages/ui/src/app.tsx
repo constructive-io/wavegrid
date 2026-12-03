@@ -3,7 +3,7 @@ import { DEFAULT_POOL_SETTINGS, type PoolColor, type PoolSettings } from '@waveg
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AircraftLockoutControl, useAircraftSound } from '@/components/aircraft-lockout';
-import { showAircraftControl } from '@/components/aircraft-status-disclosure';
+import { keepAircraftSettingsOpen } from '@/components/aircraft-status-disclosure';
 import { BottomSheet, type SnapPoint } from '@/components/bottom-sheet';
 import { useBrightnessAnimation } from '@/components/brightness-tab';
 import { MasterControlsToggle } from '@/components/controls';
@@ -281,8 +281,8 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const [aircraftSettingsOpen, setAircraftSettingsOpen] = useState(false);
   const [aircraftToolbarSlot, setAircraftToolbarSlot] = useState<HTMLDivElement | null>(null);
   const aircraftAdminToken = auth.role === 'admin' ? token : null;
-  const showAircraftSettings = !!aircraftAdminToken && aircraftSettingsOpen &&
-    showAircraftControl(aircraftLockout, connection.state === 'open');
+  const showAircraftSettings = !!aircraftAdminToken &&
+    keepAircraftSettingsOpen(aircraftSettingsOpen, aircraftLockout, connection.state === 'open');
   const operatorClass = showAircraftSettings ? 'flex flex-col overflow-clip' : 'flex flex-col';
   const aircraftControl = <AircraftLockoutControl status={aircraftLockout} connected={connection.state === 'open'}
     adminToken={aircraftAdminToken} send={send} sound={aircraftSound}

@@ -19,6 +19,10 @@ export function showAircraftControl(status: AircraftStatus | undefined, connecte
   return !!status && (status.airspace !== 'DISABLED' || (connected && !!status.warning));
 }
 
+export function keepAircraftSettingsOpen(open: boolean, status: AircraftStatus | undefined, connected: boolean) {
+  return open && (!status || showAircraftControl(status, connected));
+}
+
 export function aircraftDisclosure(input: DisclosureInput, previous?: DisclosureState, action?: 'expand' | 'collapse') {
   const { airspace, warning, pinned } = input;
   const warningId = warning?.id;

@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { AircraftBasicsFields } from '@/components/aircraft-basics';
 import { AircraftLockoutControl } from '@/components/aircraft-lockout';
 import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
-import { aircraftDisclosure } from '@/components/aircraft-status-disclosure';
+import { aircraftDisclosure, keepAircraftSettingsOpen } from '@/components/aircraft-status-disclosure';
 import { MasterControlsToggle } from '@/components/controls';
+import { beginConnection, createSocketSnapshot } from '@/lib/socket-state';
 
 const muted = { enabled: false, unavailable: false, toggle: jest.fn() };
 
@@ -64,6 +65,20 @@ it.each([undefined, { reason: 'disabled', inhibited: false, airspace: 'DISABLED'
   expect(renderToStaticMarkup(<AircraftLockoutControl status={status}
     connected adminToken="fixture" send={jest.fn()} sound={muted}
   />)).toBe('');
+});
+
+it('keeps the open settings form mounted across a fresh connection epoch', () => {
+  const active = { ...createSocketSnapshot(), aircraftLockout: { reason: 'holding', inhibited: false, airspace: 'CLEAR' } };
+  const fresh = beginConnection(active);
+  expect(fresh.aircraftLockout).toBeUndefined();
+  for (const { aircraftLockout: status } of [active, fresh]) {
+    const settingsOpen = keepAircraftSettingsOpen(true, status, true);
+    const markup = renderToStaticMarkup(<AircraftLockoutControl status={status} connected
+      adminToken="fixture" send={jest.fn()} sound={muted} settingsOpen={settingsOpen} />);
+    expect(markup).toContain('id="aircraft-settings-panel"');
+  }
+  expect(keepAircraftSettingsOpen(false, fresh.aircraftLockout, true)).toBe(false);
+  expect(keepAircraftSettingsOpen(true, { ...active.aircraftLockout, airspace: 'DISABLED' }, true)).toBe(false);
 });
 
 it('does not hide an active warning even when monitoring is disabled', () => {

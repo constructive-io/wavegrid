@@ -340,11 +340,11 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   const statusLabel = airspace === 'CLEAR' && radius ? `Clear · ${radius}` : summary;
   const announcement = warning && !warning.acknowledgedBy ? `${warning.severity} warning. ${statusLabel}` : statusLabel;
 
-  if (!showAircraftControl(status, connected)) return null;
+  if (!showAircraftControl(status, connected) && !(adminToken && settingsOpen)) return null;
 
   const toolbarTone = airspace === 'UNKNOWN' ? 'caution'
     : airspace === 'POTENTIAL_HAZARD' || (connected && status?.insideProtectedRadius) ? 'danger' : 'neutral';
-  const toggle = airspace !== 'DISABLED' && (
+  const toggle = !!status && airspace !== 'DISABLED' && (
     <AircraftToolbarButton label={statusLabel} tone={toolbarTone} buttonRef={toolbarButton}
       expanded={disclosure.expanded} canCollapse={disclosure.canCollapse}
       onToggle={() => {
