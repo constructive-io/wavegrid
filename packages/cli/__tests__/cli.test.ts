@@ -21,6 +21,11 @@ describe('parseArgs', () => {
     expect(flags.flag).toBe(false);
   });
 
+  it.each(['2026', '0026', 'false'])('preserves project name %s literally', project => {
+    const { flags } = parseArgs(['shelly', 'status', 'x', '--project', project]);
+    expect(flags.project).toBe(project);
+  });
+
   it('expands short flag clusters', () => {
     const { flags } = parseArgs(['-hv']);
     expect(flags.h).toBe(true);

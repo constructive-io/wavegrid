@@ -208,7 +208,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
       const key = tok.slice(2);
       const next = argv[i + 1];
       if (next != null && !next.startsWith('-')) {
-        flags[key] = key === 'station' ? next : coerce(next);
+        flags[key] = key === 'station' || key === 'project' ? next : coerce(next);
         i++;
       } else {
         flags[key] = true;
