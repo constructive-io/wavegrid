@@ -1,8 +1,13 @@
+import { parseVim3dScene } from '@wavegrid/vim3d';
 import { Raycaster, Vector3 } from 'three';
 
 import { createSceneModels } from '../src/scene/SceneModels';
 import { previewOpenError, readSelectedScene } from '../src/scene/SceneSource';
-import { vim3dSceneSource } from '../src/scene/Vim3dScene';
+import { createVim3dSceneSource, createVim3dWorkerConverter } from '../src/scene/Vim3dScene';
+
+const vim3dSceneSource = createVim3dSceneSource(async ({ entry, files, metadata }) =>
+  parseVim3dScene(entry, { readFile: path => files.get(path) ?? null, metadata })
+);
 
 function file(name: string, content: string): File {
   return { name, arrayBuffer: async () => new TextEncoder().encode(content).buffer } as File;
@@ -42,5 +47,22 @@ test('a Vim3D ring is visible from both faces', async () => {
   for (const z of [-1, 1]) {
     const ray = new Raycaster(new Vector3(10, 0, z), new Vector3(0, 0, -z));
     expect(ray.intersectObject(ring)).not.toHaveLength(0);
+  }
+});
+
+test('terminates a worker whose conversion does not finish within the time budget', async () => {
+  jest.useFakeTimers();
+  try {
+    const worker = { onmessage: null, onerror: null, onmessageerror: null, postMessage: jest.fn(), terminate: jest.fn() };
+    const convert = createVim3dWorkerConverter(() => worker);
+    const request = { entry: 'demo.vim3d', files: new Map(), metadata: undefined };
+    const result = expect(convert(request)).rejects.toThrow('Vim3D scene processing timed out.');
+    expect(worker.postMessage).toHaveBeenCalledWith(request);
+    expect(worker.terminate).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(5000);
+    await result;
+    expect(worker.terminate).toHaveBeenCalledTimes(1);
+  } finally {
+    jest.useRealTimers();
   }
 });

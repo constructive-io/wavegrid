@@ -8,7 +8,7 @@ import { DEFAULT_PROJECT, wavegridSceneSource } from './installation/ProjectLayo
 import { InstallationScene } from './scene/InstallationScene';
 import { resolveSceneFile, sceneFileSource } from './scene/SceneFile';
 import { previewOpenError, type PreviewScene, readSelectedScene, type SceneSource } from './scene/SceneSource';
-import { vim3dSceneSource } from './scene/Vim3dScene';
+import { createVim3dSceneSource, createVim3dWorkerConverter } from './scene/Vim3dScene';
 
 // ── State ──
 const controller = new StateController(DEFAULT_PROJECT.config, DEFAULT_PROJECT.layout);
@@ -115,6 +115,9 @@ function renderPresets() {
 const projectName = document.getElementById('project-name')!;
 const previewDetails = document.getElementById('preview-details')!;
 const projectFile = document.querySelector<HTMLInputElement>('#project-file')!;
+const vim3dSceneSource = createVim3dSceneSource(createVim3dWorkerConverter(
+  () => new Worker(new URL('./scene/Vim3dWorker.ts', import.meta.url), { type: 'module' })
+));
 const sceneSources: SceneSource[] = [wavegridSceneSource, sceneFileSource, vim3dSceneSource];
 projectFile.accept = sceneSources.flatMap(source => source.extensions).join(',');
 const projectError = document.getElementById('project-error')!;

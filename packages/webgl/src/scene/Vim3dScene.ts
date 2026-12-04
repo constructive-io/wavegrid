@@ -1,11 +1,45 @@
-import { parseVim3dScene, type Vim3dSceneOptions } from '@wavegrid/vim3d';
+import type { ParsedSceneFile } from '@wavegrid/scene';
+import type { Vim3dSceneOptions } from '@wavegrid/vim3d';
 
 import { previewParsedScene } from './SceneFile';
 import type { SceneSource } from './SceneSource';
 
-export const vim3dSceneSource: SceneSource = {
-  extensions: ['.vim3d'],
-  read(text, filename, files) {
+export interface Vim3dRequest {
+  entry: string;
+  files: Map<string, Uint8Array>;
+  metadata: Vim3dSceneOptions['metadata'];
+}
+
+export type Vim3dResult = { scene: ParsedSceneFile } | { error: string };
+type Vim3dWorker = Pick<Worker, 'onmessage' | 'onerror' | 'onmessageerror' | 'postMessage' | 'terminate'>;
+type ConvertVim3d = (request: Vim3dRequest) => Promise<ParsedSceneFile>;
+
+export function createVim3dWorkerConverter(startWorker: () => Vim3dWorker): ConvertVim3d {
+  return async request => {
+    const worker = startWorker();
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await new Promise<ParsedSceneFile>((resolve, reject) => {
+        timeout = setTimeout(() => reject(new Error('Vim3D scene processing timed out.')), 5000);
+        worker.onmessage = (event: MessageEvent<Vim3dResult>) => {
+          if ('error' in event.data) reject(new Error(event.data.error));
+          else resolve(event.data.scene);
+        };
+        worker.onerror = event => reject(new Error(event.message || 'Vim3D scene processing failed.'));
+        worker.onmessageerror = () => reject(new Error('Could not read the processed Vim3D scene.'));
+        worker.postMessage(request);
+      });
+    } finally {
+      clearTimeout(timeout);
+      worker.terminate();
+    }
+  };
+}
+
+export function createVim3dSceneSource(convert: ConvertVim3d): SceneSource {
+  return { extensions: ['.vim3d'], read };
+
+  async function read(text: string, filename: string, files?: ReadonlyMap<string, Uint8Array>) {
     const encoder = new TextEncoder();
     function bytePath(name: string): string {
       return Array.from(encoder.encode(name), byte => String.fromCharCode(byte)).join('');
@@ -29,6 +63,6 @@ export const vim3dSceneSource: SceneSource = {
       }
     }
     if (!selected.has(entry)) selected.set(entry, encoder.encode(text));
-    return previewParsedScene(parseVim3dScene(entry, { readFile: path => selected.get(path) ?? null, metadata }));
+    return previewParsedScene(await convert({ entry, files: selected, metadata }));
   }
-};
+}

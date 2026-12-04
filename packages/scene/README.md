@@ -33,7 +33,7 @@ Wavegrid world vectors are `[x, y, z]` in metres, Y up; node rotations are local
 
 Wavegrid meshes can set `doubleSided: true` to render both faces of a surface. Imported Vim3D rings set this automatically.
 
-The [WebGL viewer](../webgl/README.md) loads `.vim3d` files using [`@wavegrid/vim3d`](../vim3d/README.md). The adapter checks and expands Vim3D with the upstream `@vim3d/parser`, then evaluates a static subset into `ParsedSceneFile`. Both formats are right-handed with Y up. The adapter treats one Vim3D unit as one metre and preserves the corner origin of cubes.
+The [WebGL viewer](../webgl/README.md) loads `.vim3d` files using [`@wavegrid/vim3d`](../vim3d/README.md). The adapter checks and expands Vim3D with the upstream `@vim3d/parser`, then evaluates a static subset into `ParsedSceneFile`. The viewer runs conversion in a worker and stops it if it takes more than five seconds. Both formats are right-handed with Y up. The adapter treats one Vim3D unit as one metre and preserves the corner origin of cubes.
 
 Select [Civic Center](../../examples/civic-center.vim3d) and [its companion](../../examples/civic-center.vim3d.scene.json) together to see the five frames, all 30 fixtures, and ten static bubble-machine props. An optional companion named `<entry>.vim3d.scene.json` supplies the scene name, logical layout, and ground tint; it does not supply geometry. Without one, the viewer uses the usual 7×7 fixture layout and does not bind named objects to fixtures. With one, top-level empty objects named exactly like fixture labels can provide world positions. If any matches, all fixtures need markers.
 
