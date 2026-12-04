@@ -31,12 +31,11 @@ const scene = new InstallationScene({
   onTabletTap: interactiveTablet ? (u, v) => {
     const screen = activeTablet();
     const action = screen && tabletActionAtUv(screen, u, v);
-    if (!action) return false;
+    if (!action) return;
     const result = applyTabletAction(tablet, action);
     tablet = result.state;
     if (result.message) receiver?.sendPaint(result.message);
     else renderState();
-    return true;
   } : undefined
 }, DEFAULT_PROJECT);
 

@@ -12,6 +12,7 @@ import { createBenFigure, updateBenIPad } from './BenFigure';
 import { createSceneModels } from './SceneModels';
 import type { PreviewScene } from './SceneSource';
 import { drawTabletScreen, type TabletScreen } from './TabletScreen';
+import { TabletTap } from './TabletTap';
 
 const DEFAULT_GROUND_COLOR = 0x7d858b;
 const TABLET_LAYER = 1;
@@ -19,7 +20,7 @@ const TABLET_LAYER = 1;
 export interface SceneOptions {
   container: HTMLElement;
   views?: ViewLayouts;
-  onTabletTap?: (u: number, v: number) => boolean;
+  onTabletTap?: (u: number, v: number) => void;
 }
 
 interface Rig {
@@ -56,6 +57,7 @@ export class InstallationScene {
   private ben: ReturnType<typeof createBenFigure>;
   private project: PreviewScene;
   private readonly tabletRaycaster = new THREE.Raycaster();
+  private readonly tabletTap = new TabletTap();
 
   constructor(private readonly options: SceneOptions, project: PreviewScene) {
     this.project = project;
@@ -113,7 +115,11 @@ export class InstallationScene {
     this.scene.add(this.ben.group);
     if (options.onTabletTap) {
       options.container.classList.add('tablet-touch');
-      options.container.addEventListener('pointerdown', this.tapTablet, true);
+      options.container.addEventListener('pointerdown', this.startTabletTap, true);
+      options.container.addEventListener('pointermove', this.moveTabletTap, true);
+      options.container.addEventListener('pointerup', this.tapTablet, true);
+      options.container.addEventListener('pointercancel', this.cancelTabletTap, true);
+      options.container.addEventListener('pointerleave', this.cancelTabletTap);
     }
 
     this.ground = new THREE.Mesh(
@@ -163,8 +169,12 @@ export class InstallationScene {
     if (camera) return { ...hit, camera };
   }
 
+  private readonly startTabletTap = (event: PointerEvent) => this.tabletTap.down(event);
+  private readonly moveTabletTap = (event: PointerEvent) => this.tabletTap.move(event);
+  private readonly cancelTabletTap = (event: PointerEvent) => this.tabletTap.cancel(event);
+
   private readonly tapTablet = (event: PointerEvent): void => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (!this.tabletTap.up(event)) return;
     const view = this.pickView(event.clientX, event.clientY);
     if (!view) return;
     const { camera, x, y } = view;
@@ -182,9 +192,7 @@ export class InstallationScene {
       const material = Array.isArray(materials) ? materials[other.face?.materialIndex ?? 0] : materials;
       return other.object.visible && material?.visible && !material.transparent && material.depthWrite;
     });
-    if (hidden || !this.options.onTabletTap?.(hit.uv.x, hit.uv.y)) return;
-    event.preventDefault();
-    event.stopPropagation();
+    if (!hidden) this.options.onTabletTap?.(hit.uv.x, hit.uv.y);
   };
 
   private getPresets(aspect: number): CameraPreset[] {
@@ -442,7 +450,11 @@ export class InstallationScene {
   dispose(): void {
     this.resizeObserver.disconnect();
     if (this.options.onTabletTap) {
-      this.options.container.removeEventListener('pointerdown', this.tapTablet, true);
+      this.options.container.removeEventListener('pointerdown', this.startTabletTap, true);
+      this.options.container.removeEventListener('pointermove', this.moveTabletTap, true);
+      this.options.container.removeEventListener('pointerup', this.tapTablet, true);
+      this.options.container.removeEventListener('pointercancel', this.cancelTabletTap, true);
+      this.options.container.removeEventListener('pointerleave', this.cancelTabletTap);
       this.options.container.classList.remove('tablet-touch');
     }
     this.stop();
