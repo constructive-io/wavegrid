@@ -58,7 +58,7 @@ Connects to the Server at `ws://localhost:3000` (same as Canvas and UI). Receive
 { "type": "state", "grid": [{ "h": 220, "s": 90, "b": 80 }, ...] }
 ```
 
-The `grid` array contains one HSB value per fixture, in logical order, converted to RGB for the 3D beams. Measured frames are matched by fixture label (`<frame-id>-<fixture>`) without changing that order.
+The `grid` array contains one HSB value per fixture, converted to RGB for the 3D beams. Before applying live colors, the viewer checks the server's layout handshake against the preview's resolved fixture order, positions, labels, and kinds. Measured frames are matched by fixture label (`<frame-id>-<fixture>`) without changing that order.
 
 Site positions use the plan's local east/north metres and true bearings. The viewer aligns the plan's frame-row bearing, if supplied, to the scene's +Z axis. Individual mount heights and offsets and prop heights are illustrative, not surveyed.
 

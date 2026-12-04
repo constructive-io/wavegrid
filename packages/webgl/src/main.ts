@@ -8,7 +8,7 @@ import { CivicCenterScene } from './scene/CivicCenterScene';
 import type { PreviewScene, SceneSource } from './scene/SceneSource';
 
 // ── State ──
-const controller = new StateController(DEFAULT_PROJECT.config);
+const controller = new StateController(DEFAULT_PROJECT.config, DEFAULT_PROJECT.layout);
 const container = document.getElementById('viewer')!;
 const scene = new CivicCenterScene({ container });
 
@@ -32,12 +32,15 @@ let liveToken: string | undefined;
 function updateConnectionStatus() {
   const count = controller.liveFixtureCount;
   const expected = controller.state.beams.length;
-  const live = receiver?.connected && count === expected;
+  const layoutStatus = controller.liveLayoutStatus;
+  const live = receiver?.connected && count === expected && layoutStatus === 'matched';
   statusDot.style.background = live ? '#4f4' : '#fa4';
   connectionStatus.textContent = live ? 'Live animation' : !receiver ? 'Static preview'
     : !receiver.connected ? 'Connecting to Wavegrid server…'
-      : count === null ? 'Connected — waiting for fixture state'
-        : `Fixture count mismatch: server has ${count}, preview has ${expected}`;
+      : count !== null && count !== expected ? `Fixture count mismatch: server has ${count}, preview has ${expected}`
+        : layoutStatus === 'mismatch' ? 'Fixture layout mismatch: open the project running on the server'
+          : layoutStatus === 'waiting' ? 'Connected — waiting for fixture layout'
+            : 'Connected — waiting for fixture state';
 }
 setInterval(updateConnectionStatus, 500);
 
@@ -130,7 +133,7 @@ function showProject(project: PreviewScene) {
   scene.setProject(project);
   scene.laserArray.setBeamHeight(beamHeight);
   scene.laserArray.setBeamWidth(beamWidth);
-  controller.setConfig(project.config);
+  controller.setConfig(project.config, project.layout);
   renderProjectDetails(project);
 }
 

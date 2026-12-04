@@ -1,3 +1,5 @@
+import type { Layout } from '@wavegrid/layout/client';
+
 import type { InstallationConfig } from '../installation/BeamState';
 
 type Vector3 = [number, number, number];
@@ -22,6 +24,7 @@ export interface SceneNode {
 export interface PreviewScene {
   name: string;
   config: InstallationConfig;
+  layout?: Layout;
   nodes: SceneNode[];
   frameCount?: number;
 }

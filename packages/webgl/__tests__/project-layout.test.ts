@@ -93,6 +93,26 @@ describe('3D project preview', () => {
     expect(() => resolvePreviewProject({ ...document, siteLayout })).toThrow('siteLayout.tent.width.m must be positive');
   });
 
+  it('requires a matching layout handshake before displaying live colors', () => {
+    const { config, layout } = resolvePreviewProject(document);
+    const controller = new StateController(config, layout);
+    const grid = Array.from({ length: 30 }, () => ({ h: 120, s: 100, b: 100 }));
+    controller.handleMessage({ type: 'state', grid });
+    expect(controller.state.beams[0].color).toEqual([1, 1, 1]);
+    expect(controller.liveLayoutStatus).toBe('waiting');
+    const fixtures = layout!.fixtures.map((f, i) => i ? f : { ...f, label: 'different fixture' });
+    controller.handleMessage({ type: 'layout', layout: { ...layout, fixtures } });
+    controller.handleMessage({ type: 'state', grid });
+    expect(controller.state.beams[0].color).toEqual([1, 1, 1]);
+    expect(controller.liveLayoutStatus).toBe('mismatch');
+    controller.handleMessage({ type: 'layout', layout });
+    controller.handleMessage({ type: 'state', grid });
+    expect(controller.state.beams[0].color).toEqual([0, 1, 0]);
+    expect(controller.liveLayoutStatus).toBe('matched');
+    controller.clearLiveConnection();
+    expect(controller.liveLayoutStatus).toBe('waiting');
+  });
+
   it('places bubble machines relative to their frame and lights only active, online plug IDs', () => {
     const bubbleMachines = [
       { id: 'f1-a', frameId: 'F1', rightM: -1.5, depthM: 0.5, plugId: 'left-plug' },

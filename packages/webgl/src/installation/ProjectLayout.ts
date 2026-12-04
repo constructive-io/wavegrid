@@ -5,7 +5,9 @@ import { type BeamFixture, DEFAULT_CONFIG, FT } from './BeamState';
 import { asObject, FRAME_DECK_HEIGHT, offsetPoint, parseSiteLayout, type SiteLayout } from './SiteLayout';
 import { createSiteNodes } from './SiteModels';
 
-export const DEFAULT_PROJECT: PreviewScene = { name: '7×7 Viewer', config: DEFAULT_CONFIG, nodes: [] };
+export const DEFAULT_PROJECT: PreviewScene = {
+  name: '7×7 Viewer', config: DEFAULT_CONFIG, layout: resolveLayout({ preset: 'grid-7x7' }), nodes: []
+};
 
 export const wavegridSceneSource: SceneSource = {
   extensions: ['.wavegrid', '.json'],
@@ -30,6 +32,7 @@ export function resolvePreviewProject(raw: unknown): PreviewScene {
   const footprintM = fixtures.reduce((size, f) => Math.max(size, 2 * Math.abs(f.x), 2 * Math.abs(f.z)), 0);
   return {
     name: project.name,
+    layout,
     config: {
       ...DEFAULT_CONFIG,
       numCannons: layout.count,
