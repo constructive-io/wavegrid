@@ -312,16 +312,20 @@ export function updateBenIPad(
   const texture = ipadScreen.userData.texture as THREE.CanvasTexture;
   if (!canvas || !ctx || !texture) return;
 
-  if (grid) {
-    const { columns } = grid;
-    if (new Set(beams.map(({ row, col }) => row * columns + col)).size !== beams.length) grid = undefined;
-  }
   const size = canvas.width; // 210
   const columns = grid?.columns ?? Math.max(1, Math.ceil(Math.sqrt(beams.length)));
   const rows = grid?.rows ?? columns;
   const cell = size / Math.max(rows, columns);
   const x = (size - columns * cell) / 2;
   const y = (size - rows * cell) / 2;
+  const counts = new Map<number, number>();
+  const slots = new Map<number, number>();
+  if (grid) {
+    for (const { row, col } of beams) {
+      const index = row * columns + col;
+      counts.set(index, (counts.get(index) ?? 0) + 1);
+    }
+  }
 
   // Dark background
   ctx.fillStyle = '#060612';
@@ -347,9 +351,15 @@ export function updateBenIPad(
   for (const [i, beam] of beams.entries()) {
     const r = grid ? beam.row : Math.floor(i / columns);
     const c = grid ? beam.col : i % columns;
-    const cx = x + (c + 0.5) * cell;
-    const cy = y + (r + 0.5) * cell;
-    const radius = cell * 0.42;
+    const index = r * columns + c;
+    const count = counts.get(index) ?? 1;
+    const side = Math.ceil(Math.sqrt(count));
+    const slot = slots.get(index) ?? 0;
+    if (count > 1) slots.set(index, slot + 1);
+    const subCell = cell / side;
+    const cx = x + c * cell + (slot % side + 0.5) * subCell;
+    const cy = y + r * cell + (Math.floor(slot / side) + 0.5) * subCell;
+    const radius = subCell * 0.42;
 
     const red = Math.round(beam.color[0] * 255);
     const green = Math.round(beam.color[1] * 255);

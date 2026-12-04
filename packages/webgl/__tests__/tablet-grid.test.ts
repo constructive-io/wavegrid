@@ -57,3 +57,25 @@ it('keeps dots distinct when a scene assigns two fixtures to one grid cell', () 
   updateBenIPad(screen, beams, { columns: cols, rows });
   expect(arc.mock.calls.map(call => call.slice(0, 2))).toEqual([[52.5, 52.5], [157.5, 52.5]]);
 });
+
+it('subdivides only the shared cell and leaves unique fixtures at their authored centers', () => {
+  const { arc, screen } = display();
+  const project = resolveSceneFile({
+    wavegrid: 'scene', version: 1, name: 'Partly shared grid',
+    layout: {
+      kind: 'fixtures',
+      fixtures: [
+        { x: 1, y: 1, row: 1, col: 1 },
+        { x: 0, y: 0, row: 0, col: 0 },
+        { x: 1, y: 0, row: 0, col: 1 },
+        { x: 0, y: 1, row: 0, col: 0 }
+      ]
+    }
+  });
+  const beams = createDefaultBeams(project.config).map(beam => ({ ...beam, enabled: false }));
+  const { cols, rows } = project.layout!;
+  updateBenIPad(screen, beams, { columns: cols, rows });
+  expect(arc.mock.calls.map(call => call.slice(0, 2))).toEqual([
+    [157.5, 157.5], [26.25, 26.25], [157.5, 52.5], [78.75, 26.25]
+  ]);
+});
