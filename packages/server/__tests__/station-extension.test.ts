@@ -209,6 +209,34 @@ test('the brain extension host isolates station painting from other fixtures and
     expect(receiver.frames.slice(beforeTarget)).toContainEqual(expectedPaint);
     await waitFor(() => full.state()?.grid[0]?.b > 50 && full.state()?.grid[1]?.b > 50);
     expect(full.state().grid[projector].b).toBe(0);
+
+    full.send({ type: 'cannon', index: projector, ...blue });
+    await waitFor(() => full.state()?.grid[projector]?.b > 50);
+    expect(full.state().grid[0].b).toBeGreaterThan(50);
+    expect(full.state().grid[projector].h).toBeGreaterThan(180);
+
+    full.send({ type: 'mirror', axis: 'vertical' });
+    full.send({ type: 'rotate', direction: 'cw' });
+    full.send({ type: 'clear' });
+    full.send({ type: 'attack', value: 0.5 });
+    const beforeRotationPaint = receiver.frames.length;
+    full.send({ type: 'target', ref: 'north-cannon', ...red });
+    await waitFor(() => receiver.frames.slice(beforeRotationPaint).some(frame => frame.action === 'paint') &&
+      full.state()?.grid[0]?.b > 25);
+    expect(receiver.frames.slice(beforeRotationPaint)).toContainEqual({
+      type: 'command', action: 'paint', cells: [{ idx: projector, ...red }]
+    });
+    expect(full.state().grid.slice(1).every((cell: { b: number }) => cell.b === 0)).toBe(true);
+
+    const joining = await dial({ key: 'station-test-receiver' });
+    await waitFor(() => joining.frames.some(frame => frame.action === 'setAttack' && frame.value === 0.5));
+    const commands = joining.frames.filter(frame => frame.type === 'command');
+    const paintIndex = commands.findIndex(frame => frame.action === 'paint');
+    expect(paintIndex).toBeGreaterThan(0);
+    expect(commands[paintIndex - 1]).toMatchObject({ action: 'setAttack', value: 1 });
+    expect(commands[paintIndex].cells.filter((cell: { b: number }) => cell.b > 0))
+      .toEqual([{ idx: projector, h: 0, s: 50, b: 50 }]);
+    expect(commands[paintIndex + 1]).toMatchObject({ action: 'setAttack', value: 0.5 });
   } finally {
     for (const socket of sockets) socket.terminate();
     handle?.stop();

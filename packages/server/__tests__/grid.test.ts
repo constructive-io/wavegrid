@@ -156,8 +156,8 @@ describe('orientation transform', () => {
     const orient = { rotation: 90 as const, flipH: false, flipV: false };
     const data = Array.from({ length: 49 }, (_, i) => i);
     const result = remapGridForUi(data, cols, rows, orient);
-    // Grid index 0 should appear at UI index mapGridToUi(0, ...)
-    const uiIdx = mapGridToUi(0, cols, rows, orient);
+    // Show index 0 is rendered at the same destination as the receiver.
+    const uiIdx = mapUiToGrid(0, cols, rows, orient);
     expect(result[uiIdx]).toBe(0);
     // Every grid value should be reachable
     expect(result).toHaveLength(49);

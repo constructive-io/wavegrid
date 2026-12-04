@@ -202,28 +202,27 @@ export function defaultOrientation(): Orientation {
 }
 
 /**
- * Map a UI grid index through the orientation transform to a server grid index.
- * UI sends index in its own coordinate space; we remap to the physical grid.
+ * Map a show grid index to its output fixture under the current orientation.
  */
 export function mapUiToGrid(uiIndex: number, columns: number, rows: number, orient: Orientation, count?: number): number {
   return mapGridIndex(uiIndex, columns, rows, orient, false, count);
 }
 
 /**
- * Map a server grid index back to UI coordinate space for broadcasts.
+ * Find the show grid index that renders to a given output fixture.
  */
 export function mapGridToUi(gridIndex: number, columns: number, rows: number, orient: Orientation, count?: number): number {
   return mapGridIndex(gridIndex, columns, rows, orient, true, count);
 }
 
 /**
- * Remap an entire grid array from server order to UI order.
+ * Show the same fixture order as the receiver output.
  */
 export function remapGridForUi<T>(grid: T[], columns: number, rows: number, orient: Orientation): T[] {
-  if (orient.rotation === 0 && !orient.flipH && !orient.flipV) return grid;
+  if (columns <= 0 || rows <= 0 || orient.rotation === 0 && !orient.flipH && !orient.flipV) return grid;
   const result = new Array<T>(grid.length);
   for (let gi = 0; gi < grid.length; gi++) {
-    const uiIdx = mapGridToUi(gi, columns, rows, orient, grid.length);
+    const uiIdx = mapUiToGrid(gi, columns, rows, orient, grid.length);
     result[uiIdx] = grid[gi];
   }
   return result;

@@ -309,7 +309,11 @@ describe('Receiver', () => {
     }
   });
 
-  it('puts inverse-addressed paint on the bound cannon, not the mirrored projector', () => {
+  it.each([
+    { rotation: 0 as const, flipH: false, flipV: true },
+    { rotation: 90 as const, flipH: false, flipV: false },
+    { rotation: 270 as const, flipH: true, flipV: true }
+  ])('puts inverse-addressed paint on the bound cannon under %j', orientation => {
     jest.useFakeTimers();
     const layout = resolveLayout({ preset: 'interleaved-12x2' });
     const input = new WebSocketInput({ url: 'ws://example.com:9999' });
@@ -319,14 +323,13 @@ describe('Receiver', () => {
     r.start();
     try {
       input.emit('connected');
-      const orientation = { rotation: 0 as const, flipH: false, flipV: true };
       input.emit('command', { type: 'command', action: 'setOrientation', ...orientation });
       const idx = mapGridIndex(0, layout.cols, layout.rows, orientation, true, layout.count);
-      expect(layout.fixtures[idx].kind).toBe('projector');
+      if (orientation.rotation === 0) expect(layout.fixtures[idx].kind).toBe('projector');
       input.emit('command', { type: 'command', action: 'paint', cells: [{ idx, ...color }] });
       jest.advanceTimersByTime(40);
       expect(r.getOutputState()[0]).toEqual(color);
-      expect(r.getOutputState()[idx].b).toBe(0);
+      expect(r.getOutputState().slice(1).every(cell => cell.b === 0)).toBe(true);
     } finally {
       r.stop();
       jest.useRealTimers();
