@@ -262,6 +262,7 @@ export function saveProjectFile(paths: StorePaths, project: string, opts: SavePr
   }
   const file = path.resolve(target);
   const result = buildProjectFile(paths, project);
+  parseProjectFile(result.document);
   const { snapshots, errors } = storedPluginSnapshots(paths, project);
   if (errors.length) throw new Error(`Cannot save plugins:\n  - ${errors.join('\n  - ')}`);
   const sameFolder = link && path.dirname(file) === path.dirname(link.path);

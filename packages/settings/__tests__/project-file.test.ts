@@ -57,6 +57,24 @@ describe('project files', () => {
     expect(() => parseProjectFile(project)).toThrow('config.bindings: Bindings do not match the layout revision.');
   });
 
+  it('rejects stale bindings on save without overwriting the last valid file', () => {
+    const store = openStore({ baseDir: tmp('wg-pf-store-') });
+    const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');
+    const project = sampleFile();
+    project.config.bindings = {
+      layout: bindingLayoutKey(resolveLayout(project.config.layout!)),
+      targets: [{ ref: 'tower-east', fixtures: [0, 1] }]
+    };
+    store.openProjectFile(file, project);
+    store.saveProjectFile('venue');
+    const valid = fs.readFileSync(file, 'utf8');
+
+    store.saveProjectConfig('venue', { ...project.config, layout: DEFAULT_CONFIG.layout });
+
+    expect(() => store.saveProjectFile('venue')).toThrow('config.bindings: Bindings do not match the layout revision.');
+    expect(fs.readFileSync(file, 'utf8')).toBe(valid);
+  });
+
   it('round-trips Shelly settings without exporting the device password', () => {
     const store = openStore({ baseDir: tmp('wg-pf-store-') });
     const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');
