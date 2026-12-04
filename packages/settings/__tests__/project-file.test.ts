@@ -79,6 +79,26 @@ describe('project files', () => {
     expect(fs.readFileSync(file, 'utf8')).toBe(valid);
   });
 
+  it('preserves the referenced scene across save-as and subsequent saves', () => {
+    const root = tmp('wg-pf-scene-');
+    const store = openStore({ baseDir: path.join(root, 'store') });
+    const source = path.join(root, 'original', 'venue.wavegrid');
+    const destination = path.join(root, 'copy', 'nested', 'venue.wavegrid');
+    const scene = path.join(path.dirname(source), 'scenes', 'tower.scene.json');
+    fs.mkdirSync(path.dirname(scene), { recursive: true });
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    writeJson(scene, { wavegrid: 'scene', version: 1 });
+    const project = sampleFile();
+    project.config.scene = path.join('scenes', 'tower.scene.json');
+    store.openProjectFile(source, project);
+    store.saveProjectFile('venue', { file: destination });
+    expect(store.getProjectFileLink('venue')?.path).toBe(destination);
+    expect(path.resolve(path.dirname(destination), store.getProjectConfig('venue')!.scene!)).toBe(scene);
+    const saved = store.saveProjectFile('venue');
+    const reopened = parseProjectFile(JSON.parse(fs.readFileSync(saved.file, 'utf8')));
+    expect(path.resolve(path.dirname(saved.file), reopened.config.scene!)).toBe(scene);
+  });
+
   it('round-trips Shelly settings without exporting the device password', () => {
     const store = openStore({ baseDir: tmp('wg-pf-store-') });
     const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');

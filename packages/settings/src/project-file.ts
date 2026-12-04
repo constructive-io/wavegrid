@@ -14,7 +14,7 @@ import {
 } from './paths';
 import { checkPluginFolderDestination, pluginRefProblems, type ProjectPluginRef, readProjectPlugins, replaceProjectPlugins, storedPluginSnapshots, writePluginFolder } from './plugins';
 import { type PortableDevice } from './portable';
-import { createProject, getProjectConfig, hasProject, isProjectName, type ProjectConfig } from './projects';
+import { createProject, getProjectConfig, hasProject, isProjectName, type ProjectConfig, saveProjectConfig } from './projects';
 import { type DeviceRecord } from './registry';
 import { generateSecrets, readSecrets } from './secrets';
 
@@ -268,6 +268,11 @@ export function saveProjectFile(paths: StorePaths, project: string, opts: SavePr
   const file = path.resolve(target);
   const result = buildProjectFile(paths, project);
   parseProjectFile(result.document);
+  const scene = result.document.config.scene;
+  const rebasedScene = link && scene && !path.isAbsolute(scene) && path.dirname(link.path) !== path.dirname(file)
+    ? path.relative(path.dirname(file), path.resolve(path.dirname(link.path), scene)) || '.'
+    : undefined;
+  if (rebasedScene !== undefined) result.document.config.scene = rebasedScene;
   const { snapshots, errors } = storedPluginSnapshots(paths, project);
   if (errors.length) throw new Error(`Cannot save plugins:\n  - ${errors.join('\n  - ')}`);
   const sameFolder = link && path.dirname(file) === path.dirname(link.path);
@@ -279,6 +284,9 @@ export function saveProjectFile(paths: StorePaths, project: string, opts: SavePr
   }
   for (const snapshot of copies) writePluginFolder(snapshot.destination, snapshot.files, opts.overwrite);
   writeFileAtomic(file, JSON.stringify(result.document, null, 2) + '\n');
+  if (rebasedScene !== undefined) {
+    saveProjectConfig(paths, project, { ...getProjectConfig(paths, project), scene: rebasedScene });
+  }
   writeLink(paths, project, { path: file, extra: link?.extra ?? {}, plugins: result.document.plugins });
   return { ...result, file };
 }
