@@ -1,5 +1,5 @@
 import { advertise, type AdvertiseHandle } from '@wavegrid/discovery';
-import { type BindingIndex, bindingLayoutKey, resolveBindings, resolveTarget, targetCatalog } from '@wavegrid/fixture-bindings';
+import { type BindingIndex, resolveBindings, resolveTarget, targetCatalog } from '@wavegrid/fixture-bindings';
 import { type Layout, loadWavegridConfig, type ResolvedConfig } from '@wavegrid/layout';
 import {
   cannonPoints,
@@ -21,7 +21,7 @@ import { animations } from './animations';
 import { loadBrainExtensions, resolveShellyConfig } from './brain-extensions';
 import { computeCoverage } from './coverage';
 import type { BlendMode, CannonState, Orientation, Rotation } from './grid';
-import {compositeLayer, createGrid, DEFAULT_ALPHA, defaultOrientation, mapUiToGrid, remapGridForUi, resetGrid, setAllTargets, setCannonTarget, shiftGrid, tickGrid } from './grid';
+import { compositeLayer, createGrid, DEFAULT_ALPHA, defaultOrientation, mapGridToUi, mapUiToGrid, remapGridForUi, resetGrid, setAllTargets, setCannonTarget, shiftGrid, tickGrid } from './grid';
 import { createHttpApp, lanVisitors, resolveUiDir } from './http-app';
 import { fanout, fanoutLossy, type LivenessState,selectRevokedSockets, sweepLiveness, WS_CLOSE_SESSION_REVOKED, WS_REASON_SESSION_REVOKED } from './hub';
 import { verifyJwt } from './jwt';
@@ -113,7 +113,6 @@ interface PersistedState {
   shiftVx: number;
   shiftVy: number;
   grid: Array<{ h: number; s: number; b: number }>;
-  fixturePaint?: { layout: string; indices: number[] };
   playlist: PlaylistDef | null;
   pattern?: { code: string; params: Record<string, unknown> };
   poolSettings?: PoolSettings;
@@ -143,7 +142,6 @@ function saveState() {
     shiftVx,
     shiftVy,
     grid: grid.map(c => ({ h: c.targetH, s: c.targetS, b: c.targetB })),
-    ...(fixturePaint.size > 0 ? { fixturePaint: { layout: bindingLayoutKey(layout), indices: [...fixturePaint] } } : {}),
     playlist: activePlaylist,
     ...(!activePlaylist && code !== null ? { pattern: { code, params: patternEngine.currentParams } } : {}),
     poolSettings: pool.settings
@@ -162,22 +160,6 @@ function scheduleSave() {
 
 // ── Grid & state variables ────────────────────────────────────────
 const grid = createGrid(NUM_CANNONS);
-const fixturePaint = new Set<number>();
-
-function releaseFixturePaint() {
-  for (const idx of fixturePaint) {
-    Object.assign(grid[idx], { h: 0, s: 0, b: 0, targetH: 0, targetS: 0, targetB: 0 });
-  }
-  fixturePaint.clear();
-}
-
-function previewFrame(frame: CannonState[]): CannonState[] {
-  if (!fixturePaint.size) return remapGridForUi(frame, GRID_COLUMNS, GRID_ROWS, orientation);
-  const base = frame.map((cell, idx) => fixturePaint.has(idx) ? { h: 0, s: 0, b: 0 } : cell);
-  const result = remapGridForUi(base, GRID_COLUMNS, GRID_ROWS, orientation).slice();
-  for (const idx of fixturePaint) result[idx] = frame[idx];
-  return result;
-}
 let currentAlpha = DEFAULT_ALPHA;
 let currentAttack = 1.0;
 let masterBrightness = 100;
@@ -265,13 +247,12 @@ function tickPool(dt: number) {
   const emit = ++poolFrame % 4 === 0;
   const cells: Array<{ idx: number; h: number; s: number; b: number }> = [];
   for (let ui = 0; ui < out.length; ui++) {
-    const gi = mapUiToGrid(ui, GRID_COLUMNS, GRID_ROWS, orientation);
+    const gi = mapUiToGrid(ui, GRID_COLUMNS, GRID_ROWS, orientation, NUM_CANNONS);
     if (gi < 0 || gi >= grid.length) continue;
-    if (fixturePaint.has(gi) && !emit) continue;
     setCannonTarget(grid, gi, out[ui].h, out[ui].s, out[ui].b, currentAttack);
     if (!emit) continue;
     const q = quantize(out[ui]);
-    if (fixturePaint.delete(gi) || !sameHsb(q, poolSent[gi])) {
+    if (!sameHsb(q, poolSent[gi])) {
       poolSent[gi] = q;
       cells.push({ idx: gi, ...q });
     }
@@ -324,10 +305,6 @@ if (restored) {
       grid[i].b = c.b ?? 0;
     }
   }
-  for (const idx of restored.fixturePaint?.indices ?? []) {
-    if (grid[idx]) fixturePaint.add(idx);
-  }
-  if (restored.fixturePaint?.layout !== bindingLayoutKey(layout)) releaseFixturePaint();
   activePlaylist = restored.playlist ?? null;
   console.log(`  ◈ Restored state from ${STATE_FILE}`);
 }
@@ -468,13 +445,14 @@ function disconnectRevokedSessions(): void {
 function broadcastState() {
   const output = calibrationMode
     ? getCalibrationOutput()
-    : previewFrame(
+    : remapGridForUi(
       (() => {
         let base = grid.map(c => ({ h: c.h, s: c.s, b: c.b }));
         if (audioLayer) base = compositeLayer(base, audioLayer, audioBlend);
         if (videoLayer) base = compositeLayer(base, videoLayer, videoBlend);
         return base;
-      })()
+      })(),
+      GRID_COLUMNS, GRID_ROWS, orientation
     );
   const composite = maskInhibitedOutput(calibrationMode ? output : extensions.compositeOutput(output));
   const fullState = extensions.fullState(composite);
@@ -833,7 +811,10 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   sendToClient(ws, JSON.stringify({ type: 'layout', layout, runMode: RUN_MODE }));
   if (payload && bindings.size) sendToClient(ws, JSON.stringify(targetCatalog(bindings)));
   // Send initial state + orientation
-  const initGrid = maskInhibitedOutput(previewFrame(grid.map(c => ({ h: c.h, s: c.s, b: c.b }))));
+  const initGrid = maskInhibitedOutput(remapGridForUi(
+    grid.map(c => ({ h: c.h, s: c.s, b: c.b })),
+    GRID_COLUMNS, GRID_ROWS, orientation
+  ));
   const initialState = extensions.stateFor(ws, extensions.fullState(initGrid), initGrid);
   if (initialState) sendToClient(ws, JSON.stringify(initialState));
   sendToClient(ws, JSON.stringify({ type: 'orientation', ...orientation }));
@@ -860,9 +841,6 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   } else if (patternEngine.active && patternEngine.code) {
     // A receiver that reconnects mid-pattern picks it up where it is.
     sendToClient(ws, JSON.stringify({ type: 'command', action: 'evalPattern', code: patternEngine.code, params: patternEngine.currentParams }));
-  } else if (fixturePaint.size > 0) {
-    const cells = [...fixturePaint].map(idx => ({ idx, h: grid[idx].targetH, s: grid[idx].targetS, b: grid[idx].targetB }));
-    sendToClient(ws, JSON.stringify({ type: 'command', action: 'fixturePaint', cells }));
   }
   if (shiftVx !== 0 || shiftVy !== 0) {
     sendToClient(ws, JSON.stringify({ type: 'command', action: 'setShift', vx: shiftVx, vy: shiftVy }));
@@ -940,18 +918,14 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   }
 });
 
-function paintLogical(cells: readonly ({ idx: number } & Partial<CannonState>)[], byFixture = false) {
+function paintLogical(cells: readonly ({ idx: number } & Partial<CannonState>)[]) {
   currentAnimation = null;
   cancelPlaylistIfActive();
   patternEngine.stop();
   deactivatePool();
-  for (const { idx, h, s, b } of cells) {
-    if (byFixture) fixturePaint.add(idx);
-    else fixturePaint.delete(idx);
-    setCannonTarget(grid, idx, h, s, b, currentAttack);
-  }
+  for (const { idx, h, s, b } of cells) setCannonTarget(grid, idx, h, s, b, currentAttack);
   broadcastCommand({
-    action: byFixture ? 'fixturePaint' : 'paint',
+    action: 'paint',
     cells: cells.map(({ idx, h, s, b }) => ({ idx, h: h ?? 0, s: s ?? 0, b: b ?? 0 }))
   });
   scheduleSave();
@@ -1011,14 +985,17 @@ function handleMessage(msg: any, ws?: WebSocket) {
     break;
   case 'cannon': {
     // A plain paint stroke takes the grid, as on the receiver (which drops its pattern on 'paint').
-    const gi = mapUiToGrid(msg.index, GRID_COLUMNS, GRID_ROWS, orientation);
+    const gi = mapUiToGrid(msg.index, GRID_COLUMNS, GRID_ROWS, orientation, NUM_CANNONS);
     paintLogical([{ idx: gi, h: msg.h ?? undefined, s: msg.s ?? undefined, b: msg.b ?? undefined }]);
     break;
   }
   case 'target': {
     if (calibrationMode || (ws && extensions.audience(ws) !== 'operator')) break;
     const target = resolveTarget(msg, bindings);
-    if (target) paintLogical(target.indices.map(idx => ({ idx, ...target.color })), true);
+    if (target) paintLogical(target.indices.map(idx => ({
+      idx: mapGridToUi(idx, GRID_COLUMNS, GRID_ROWS, orientation, NUM_CANNONS),
+      ...target.color
+    })));
     break;
   }
   case 'projector': {
@@ -1051,7 +1028,6 @@ function handleMessage(msg: any, ws?: WebSocket) {
       cancelPlaylistIfActive();
       patternEngine.stop();
       deactivatePool();
-      releaseFixturePaint();
       applyScene(grid, msg.name, layout);
       broadcastCommand({ action: 'setScene', name: msg.name });
       scheduleSave();
@@ -1064,7 +1040,6 @@ function handleMessage(msg: any, ws?: WebSocket) {
       cancelPlaylistIfActive();
       patternEngine.stop();
       deactivatePool();
-      releaseFixturePaint();
       broadcastCommand({ action: 'setAnimation', name: msg.name, speed: animSpeed });
       scheduleSave();
     } else if (msg.name === 'stop') {
@@ -1100,9 +1075,8 @@ function handleMessage(msg: any, ws?: WebSocket) {
       deactivatePool();
       const cells: Array<{ idx: number; h: number; s: number; b: number }> = [];
       for (const uiIdx of msg.indices) {
-        const gi = mapUiToGrid(uiIdx, GRID_COLUMNS, GRID_ROWS, orientation);
+        const gi = mapUiToGrid(uiIdx, GRID_COLUMNS, GRID_ROWS, orientation, NUM_CANNONS);
         if (gi >= 0 && gi < grid.length) {
-          fixturePaint.delete(gi);
           setCannonTarget(
             grid,
             gi,
@@ -1125,7 +1099,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
       // Remap audio layer from UI coordinate space to grid space
       const remapped = new Array<CannonState>(msg.grid.length);
       for (let ui = 0; ui < msg.grid.length; ui++) {
-        const gi = mapUiToGrid(ui, GRID_COLUMNS, GRID_ROWS, orientation);
+        const gi = mapUiToGrid(ui, GRID_COLUMNS, GRID_ROWS, orientation, NUM_CANNONS);
         remapped[gi] = msg.grid[ui];
       }
       audioLayer = remapped;
@@ -1141,7 +1115,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
     if (Array.isArray(msg.grid)) {
       const remapped = new Array<CannonState>(msg.grid.length);
       for (let ui = 0; ui < msg.grid.length; ui++) {
-        const gi = mapUiToGrid(ui, GRID_COLUMNS, GRID_ROWS, orientation);
+        const gi = mapUiToGrid(ui, GRID_COLUMNS, GRID_ROWS, orientation, NUM_CANNONS);
         remapped[gi] = msg.grid[ui];
       }
       videoLayer = remapped;
@@ -1173,7 +1147,6 @@ function handleMessage(msg: any, ws?: WebSocket) {
     patternEngine.stop();
     deactivatePool();
     resetGrid(grid);
-    fixturePaint.clear();
     broadcastCommand({ action: 'clear' });
     previewPhysicalIndex = null;
     if (calibrationMode) broadcastCalibrationPreview();
@@ -1227,7 +1200,6 @@ function handleMessage(msg: any, ws?: WebSocket) {
       cancelPlaylistIfActive();
       deactivatePool();
       const params = msg.params && typeof msg.params === 'object' ? (msg.params as Record<string, unknown>) : {};
-      releaseFixturePaint();
       patternEngine.load(msg.code, params);
       broadcastCommand({
         action: 'evalPattern',
@@ -1278,7 +1250,6 @@ function handleMessage(msg: any, ws?: WebSocket) {
       currentAnimation = null;
       deactivatePool();
       const compiled = compilePlaylist(playlistDef, playlistCurrentStep);
-      releaseFixturePaint();
       patternEngine.load(compiled);
       broadcastCommand({ action: 'evalPattern', code: compiled, params: {} });
       broadcastPlaylistState();
@@ -1339,7 +1310,7 @@ const tickTimer = setInterval(() => {
     const stepsX = Math.trunc(shiftAccX);
     const stepsY = Math.trunc(shiftAccY);
     if (stepsX !== 0 || stepsY !== 0) {
-      shiftGrid(grid, GRID_COLUMNS, GRID_ROWS, stepsX, stepsY, fixturePaint);
+      shiftGrid(grid, GRID_COLUMNS, GRID_ROWS, stepsX, stepsY);
       shiftAccX -= stepsX;
       shiftAccY -= stepsY;
     }
@@ -1353,10 +1324,7 @@ const tickTimer = setInterval(() => {
     if (audioLayer) base = compositeLayer(base, audioLayer, audioBlend);
     if (videoLayer) base = compositeLayer(base, videoLayer, videoBlend);
     const cells = base.map((c, i) => ({ idx: i, h: c.h, s: c.s, b: c.b }));
-    broadcastCommand({ action: 'paint', cells: cells.filter(cell => !fixturePaint.has(cell.idx)) });
-    if (fixturePaint.size > 0) {
-      broadcastCommand({ action: 'fixturePaint', cells: cells.filter(cell => fixturePaint.has(cell.idx)) });
-    }
+    broadcastCommand({ action: 'paint', cells });
     framesSinceLastCommand = 0;
   }
 

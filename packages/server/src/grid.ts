@@ -1,3 +1,5 @@
+import { mapGridIndex } from '@wavegrid/layout';
+
 export interface CannonState {
   h: number; // hue 0–360
   s: number; // saturation 0–100
@@ -111,7 +113,7 @@ export function resetGrid(grid: CannonTarget[], h: number = 0, s: number = 0, b:
  * Shift the entire grid by (dx, dy) cells, wrapping around edges.
  * Positive dx = shift right, positive dy = shift down.
  */
-export function shiftGrid(grid: CannonTarget[], cols: number, rows: number, dx: number, dy: number, fixed?: ReadonlySet<number>): void {
+export function shiftGrid(grid: CannonTarget[], cols: number, rows: number, dx: number, dy: number): void {
   if (cols <= 0 || rows <= 0) return; // no grid coordinates (e.g. a ring)
   const snapshot = grid.map(c => ({ h: c.targetH, s: c.targetS, b: c.targetB }));
   for (let r = 0; r < rows; r++) {
@@ -120,8 +122,8 @@ export function shiftGrid(grid: CannonTarget[], cols: number, rows: number, dx: 
       const srcC = ((c - dx) % cols + cols) % cols;
       const srcIdx = srcR * cols + srcC;
       const dstIdx = r * cols + c;
-      if (dstIdx >= grid.length || srcIdx >= grid.length || fixed?.has(dstIdx)) continue;
-      const src = fixed?.has(srcIdx) ? { h: 0, s: 0, b: 0 } : snapshot[srcIdx];
+      if (dstIdx >= grid.length || srcIdx >= grid.length) continue;
+      const src = snapshot[srcIdx];
       grid[dstIdx].targetH = src.h;
       grid[dstIdx].targetS = src.s;
       grid[dstIdx].targetB = src.b;
@@ -203,51 +205,15 @@ export function defaultOrientation(): Orientation {
  * Map a UI grid index through the orientation transform to a server grid index.
  * UI sends index in its own coordinate space; we remap to the physical grid.
  */
-export function mapUiToGrid(uiIndex: number, columns: number, rows: number, orient: Orientation): number {
-  if (columns <= 0 || rows <= 0) return uiIndex; // ring/1D layouts have no grid transform
-  let r = Math.floor(uiIndex / columns);
-  let c = uiIndex % columns;
-
-  // Apply flips first (in UI space)
-  if (orient.flipH) c = columns - 1 - c;
-  if (orient.flipV) r = rows - 1 - r;
-
-  // Apply rotation (UI → grid)
-  let gr: number, gc: number;
-  switch (orient.rotation) {
-  case 90:  gr = c;             gc = rows - 1 - r;    break;
-  case 180: gr = rows - 1 - r;  gc = columns - 1 - c; break;
-  case 270: gr = columns - 1 - c; gc = r;              break;
-  default:  gr = r;              gc = c;               break;
-  }
-
-  const idx = gr * columns + gc;
-  return idx >= 0 && idx < rows * columns ? idx : uiIndex;
+export function mapUiToGrid(uiIndex: number, columns: number, rows: number, orient: Orientation, count?: number): number {
+  return mapGridIndex(uiIndex, columns, rows, orient, false, count);
 }
 
 /**
  * Map a server grid index back to UI coordinate space for broadcasts.
  */
-export function mapGridToUi(gridIndex: number, columns: number, rows: number, orient: Orientation): number {
-  if (columns <= 0 || rows <= 0) return gridIndex; // ring/1D layouts have no grid transform
-  const gr = Math.floor(gridIndex / columns);
-  const gc = gridIndex % columns;
-
-  // Inverse rotation (grid → UI)
-  let r: number, c: number;
-  switch (orient.rotation) {
-  case 90:  r = rows - 1 - gc;    c = gr;              break;
-  case 180: r = rows - 1 - gr;    c = columns - 1 - gc; break;
-  case 270: r = gc;                c = columns - 1 - gr; break;
-  default:  r = gr;                c = gc;               break;
-  }
-
-  // Inverse flips
-  if (orient.flipH) c = columns - 1 - c;
-  if (orient.flipV) r = rows - 1 - r;
-
-  const idx = r * columns + c;
-  return idx >= 0 && idx < rows * columns ? idx : gridIndex;
+export function mapGridToUi(gridIndex: number, columns: number, rows: number, orient: Orientation, count?: number): number {
+  return mapGridIndex(gridIndex, columns, rows, orient, true, count);
 }
 
 /**
@@ -257,7 +223,7 @@ export function remapGridForUi<T>(grid: T[], columns: number, rows: number, orie
   if (orient.rotation === 0 && !orient.flipH && !orient.flipV) return grid;
   const result = new Array<T>(grid.length);
   for (let gi = 0; gi < grid.length; gi++) {
-    const uiIdx = mapGridToUi(gi, columns, rows, orient);
+    const uiIdx = mapGridToUi(gi, columns, rows, orient, grid.length);
     result[uiIdx] = grid[gi];
   }
   return result;

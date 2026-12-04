@@ -7,7 +7,7 @@
  */
 
 import { applyScene, evaluateAnimation, setTarget } from '@wavegrid/animations';
-import type { Layout } from '@wavegrid/layout';
+import { type Layout, mapGridIndex } from '@wavegrid/layout';
 
 import { AnimationState, CommandMessage, createDefaultAnimationState, Rotation } from './command-types';
 import { FilteredCannon } from './filter';
@@ -33,7 +33,6 @@ export function handleCommand(state: AnimationState, cmd: CommandMessage): boole
     return true;
 
   case 'paint':
-  case 'fixturePaint':
     state.currentAnimation = null;
     state.currentScene = null;
     state.patternActive = false;
@@ -119,8 +118,7 @@ export function handleCommand(state: AnimationState, cmd: CommandMessage): boole
 export function tickCommandMode(
   grid: FilteredCannon[],
   state: AnimationState,
-  layout: Layout,
-  fixed?: ReadonlySet<number>
+  layout: Layout
 ): void {
   // Evaluate animation if one is active (skip if pattern is active)
   if (!state.patternActive) {
@@ -141,7 +139,7 @@ export function tickCommandMode(
     const stepsX = Math.trunc(state.shiftAccX);
     const stepsY = Math.trunc(state.shiftAccY);
     if (stepsX !== 0 || stepsY !== 0) {
-      shiftGridTargets(grid, layout.cols, layout.rows, stepsX, stepsY, fixed);
+      shiftGridTargets(grid, layout.cols, layout.rows, stepsX, stepsY);
       state.shiftAccX -= stepsX;
       state.shiftAccY -= stepsY;
     }
@@ -171,8 +169,7 @@ function shiftGridTargets(
   cols: number,
   rows: number,
   dx: number,
-  dy: number,
-  fixed?: ReadonlySet<number>
+  dy: number
 ): void {
   const snapshot = grid.map(c => ({ h: c.targetH, s: c.targetS, b: c.targetB }));
   for (let r = 0; r < rows; r++) {
@@ -181,8 +178,8 @@ function shiftGridTargets(
       const srcC = ((c - dx) % cols + cols) % cols;
       const srcIdx = srcR * cols + srcC;
       const dstIdx = r * cols + c;
-      if (dstIdx >= grid.length || srcIdx >= grid.length || fixed?.has(dstIdx)) continue;
-      const src = fixed?.has(srcIdx) ? { h: 0, s: 0, b: 0 } : snapshot[srcIdx];
+      if (dstIdx >= grid.length || srcIdx >= grid.length) continue;
+      const src = snapshot[srcIdx];
       grid[dstIdx].targetH = src.h;
       grid[dstIdx].targetS = src.s;
       grid[dstIdx].targetB = src.b;
@@ -201,24 +198,8 @@ export function remapGridForOutput<T>(grid: T[], columns: number, rows: number, 
   if (state.rotation === 0 && !state.flipH && !state.flipV) return grid;
   const result = new Array<T>(grid.length);
   for (let li = 0; li < grid.length; li++) {
-    let r = Math.floor(li / columns);
-    let c = li % columns;
-
-    if (state.flipH) c = columns - 1 - c;
-    if (state.flipV) r = rows - 1 - r;
-
-    let gr: number, gc: number;
-    switch (state.rotation) {
-    case 90:  gr = c;               gc = rows - 1 - r;     break;
-    case 180: gr = rows - 1 - r;    gc = columns - 1 - c;  break;
-    case 270: gr = columns - 1 - c; gc = r;                break;
-    default:  gr = r;               gc = c;                break;
-    }
-
-    const pi = gr * columns + gc;
-    if (pi >= 0 && pi < grid.length) {
-      result[pi] = grid[li];
-    }
+    const pi = mapGridIndex(li, columns, rows, state, false, grid.length);
+    result[pi] = grid[li];
   }
   return result;
 }

@@ -198,14 +198,14 @@ test('the brain extension host isolates station painting from other fixtures and
     expect(full.frames.find(frame => frame.type === 'target_catalog')?.refs).toEqual(['north-cannon', 'cross-station']);
     full.send({ type: 'mirror', axis: 'vertical' });
     await waitFor(() => receiver.frames.some(frame => frame.action === 'setOrientation' && frame.flipV));
-    const expectedPaint = { type: 'command', action: 'fixturePaint', cells: [{ idx: 0, ...red }, { idx: 1, ...red }] };
+    const expectedPaint = { type: 'command', action: 'paint', cells: [{ idx: projector, ...red }, { idx: projector + 1, ...red }] };
     const beforeTarget = receiver.frames.length;
     receiver.send({ type: 'target', ref: 'cross-station', ...red });
     receiver.send({ type: 'system_status' });
     await waitFor(() => receiver.frames.slice(beforeTarget).some(frame => frame.type === 'system_status'));
     expect(receiver.frames.slice(beforeTarget)).not.toContainEqual(expectedPaint);
     full.send({ type: 'target', ref: 'cross-station', ...red, indices: [projector] });
-    await waitFor(() => receiver.frames.slice(beforeTarget).some(frame => frame.action === 'fixturePaint'));
+    await waitFor(() => receiver.frames.slice(beforeTarget).some(frame => frame.action === 'paint'));
     expect(receiver.frames.slice(beforeTarget)).toContainEqual(expectedPaint);
     await waitFor(() => full.state()?.grid[0]?.b > 50 && full.state()?.grid[1]?.b > 50);
     expect(full.state().grid[projector].b).toBe(0);

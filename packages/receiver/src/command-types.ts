@@ -31,12 +31,6 @@ export interface PaintCommand {
   cells: Array<{ idx: number; h: number; s: number; b: number }>;
 }
 
-export interface FixturePaintCommand {
-  type: 'command';
-  action: 'fixturePaint';
-  cells: PaintCommand['cells'];
-}
-
 export interface SetBrightnessCommand {
   type: 'command';
   action: 'setBrightness';
@@ -136,7 +130,6 @@ export type CommandMessage =
   | SetAnimationCommand
   | SetSceneCommand
   | PaintCommand
-  | FixturePaintCommand
   | SetBrightnessCommand
   | StopCommand
   | SetShiftCommand
