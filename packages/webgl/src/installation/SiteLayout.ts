@@ -39,7 +39,7 @@ export function asObject(value: unknown, path: string): Record<string, unknown> 
   return value as Record<string, unknown>;
 }
 
-function asNumber(value: unknown, path: string): number {
+export function asNumber(value: unknown, path: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     throw new Error(`${path} must be a finite number`);
   }
@@ -49,7 +49,7 @@ function asNumber(value: unknown, path: string): number {
 export function parseSiteLayout(raw: unknown): SiteLayout {
   const site = asObject(raw, 'siteLayout');
   const reference = site.reference === undefined ? undefined : asObject(site.reference, 'siteLayout.reference');
-  // Align the measured civic axis with the plaza model's +Z axis when supplied.
+  // Align the measured frame row with the scene's +Z axis.
   const axis = asNumber(reference?.frameRowBearingDegTrue ?? 180, 'frame row bearing') * Math.PI / 180;
   const sin = Math.sin(axis);
   const cos = Math.cos(axis);

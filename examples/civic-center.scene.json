@@ -1,0 +1,111 @@
+{
+  "wavegrid": "scene",
+  "version": 1,
+  "name": "Civic Center — Five Frames",
+  "layout": {
+    "kind": "fixtures",
+    "id": "civic-center",
+    "name": "Civic Center (5 frames × 6)",
+    "topology": "grid",
+    "fixtures": [
+      {"x": -2, "y": -2.5, "row": 0, "col": 0, "label": "F1-1", "ring": 3},
+      {"x": -1, "y": -2.5, "row": 0, "col": 1, "label": "F2-1", "ring": 3},
+      {"x": 0, "y": -2.5, "row": 0, "col": 2, "label": "F3-1", "ring": 3},
+      {"x": 1, "y": -2.5, "row": 0, "col": 3, "label": "F4-1", "ring": 3},
+      {"x": 2, "y": -2.5, "row": 0, "col": 4, "label": "F5-1", "ring": 3},
+      {"x": -2, "y": -1.5, "row": 1, "col": 0, "label": "F1-2", "ring": 3},
+      {"x": -1, "y": -1.5, "row": 1, "col": 1, "label": "F2-2", "ring": 2},
+      {"x": 0, "y": -1.5, "row": 1, "col": 2, "label": "F3-2", "ring": 2},
+      {"x": 1, "y": -1.5, "row": 1, "col": 3, "label": "F4-2", "ring": 2},
+      {"x": 2, "y": -1.5, "row": 1, "col": 4, "label": "F5-2", "ring": 3},
+      {"x": -2, "y": -0.5, "row": 2, "col": 0, "label": "F1-3", "ring": 2},
+      {"x": -1, "y": -0.5, "row": 2, "col": 1, "label": "F2-3", "ring": 1},
+      {"x": 0, "y": -0.5, "row": 2, "col": 2, "label": "F3-3", "ring": 1},
+      {"x": 1, "y": -0.5, "row": 2, "col": 3, "label": "F4-3", "ring": 1},
+      {"x": 2, "y": -0.5, "row": 2, "col": 4, "label": "F5-3", "ring": 2},
+      {"x": -2, "y": 0.5, "row": 3, "col": 0, "label": "F1-4", "ring": 2},
+      {"x": -1, "y": 0.5, "row": 3, "col": 1, "label": "F2-4", "ring": 1},
+      {"x": 0, "y": 0.5, "row": 3, "col": 2, "label": "F3-4", "ring": 1},
+      {"x": 1, "y": 0.5, "row": 3, "col": 3, "label": "F4-4", "ring": 1},
+      {"x": 2, "y": 0.5, "row": 3, "col": 4, "label": "F5-4", "ring": 2},
+      {"x": -2, "y": 1.5, "row": 4, "col": 0, "label": "F1-5", "ring": 3},
+      {"x": -1, "y": 1.5, "row": 4, "col": 1, "label": "F2-5", "ring": 2},
+      {"x": 0, "y": 1.5, "row": 4, "col": 2, "label": "F3-5", "ring": 2},
+      {"x": 1, "y": 1.5, "row": 4, "col": 3, "label": "F4-5", "ring": 2},
+      {"x": 2, "y": 1.5, "row": 4, "col": 4, "label": "F5-5", "ring": 3},
+      {"x": -2, "y": 2.5, "row": 5, "col": 0, "label": "F1-6", "ring": 3},
+      {"x": -1, "y": 2.5, "row": 5, "col": 1, "label": "F2-6", "ring": 3},
+      {"x": 0, "y": 2.5, "row": 5, "col": 2, "label": "F3-6", "ring": 3},
+      {"x": 1, "y": 2.5, "row": 5, "col": 3, "label": "F4-6", "ring": 3},
+      {"x": 2, "y": 2.5, "row": 5, "col": 4, "label": "F5-6", "ring": 3}
+    ],
+    "perimeter": [0, 1, 2, 3, 4, 9, 14, 19, 24, 29, 28, 27, 26, 25, 20, 15, 10, 5]
+  },
+  "siteLayout": {
+    "reference": {"frameRowBearingDegTrue": 80.9},
+    "frames": [
+      {"id": "F1", "center": {"eastM": -18.74, "northM": -3}, "width": {"m": 1.84}, "depth": {"m": 3.63}, "depthBearingDegTrue": 350.9},
+      {"id": "F2", "center": {"eastM": -9.37, "northM": -1.5}, "width": {"m": 1.84}, "depth": {"m": 3.63}, "depthBearingDegTrue": 350.9},
+      {"id": "F3", "center": {"eastM": 0, "northM": 0}, "width": {"m": 1.84}, "depth": {"m": 3.63}, "depthBearingDegTrue": 350.9},
+      {"id": "F4", "center": {"eastM": 9.31, "northM": 1.49}, "width": {"m": 1.84}, "depth": {"m": 3.63}, "depthBearingDegTrue": 350.9},
+      {"id": "F5", "center": {"eastM": 18.68, "northM": 3}, "width": {"m": 1.84}, "depth": {"m": 3.63}, "depthBearingDegTrue": 350.9}
+    ],
+    "bubbleMachines": [
+      {"id": "f1-a", "frameId": "F1", "rightM": -1.45, "depthM": 0},
+      {"id": "f1-b", "frameId": "F1", "rightM": 1.45, "depthM": 0},
+      {"id": "f2-a", "frameId": "F2", "rightM": -1.45, "depthM": 0},
+      {"id": "f2-b", "frameId": "F2", "rightM": 1.45, "depthM": 0},
+      {"id": "f3-a", "frameId": "F3", "rightM": -1.45, "depthM": 0},
+      {"id": "f3-b", "frameId": "F3", "rightM": 1.45, "depthM": 0},
+      {"id": "f4-a", "frameId": "F4", "rightM": -1.45, "depthM": 0},
+      {"id": "f4-b", "frameId": "F4", "rightM": 1.45, "depthM": 0},
+      {"id": "f5-a", "frameId": "F5", "rightM": -1.45, "depthM": 0},
+      {"id": "f5-b", "frameId": "F5", "rightM": 1.45, "depthM": 0}
+    ],
+    "generator": {
+      "center": {"eastM": 16.71, "northM": 19.73},
+      "fence": {
+        "center": {"eastM": 16.05, "northM": 18.55},
+        "width": {"m": 4.39},
+        "depth": {"m": 9.81},
+        "depthBearingDegTrue": 350.9
+      }
+    },
+    "cableRamp": {
+      "trunkFromFence": {
+        "points": [
+          {"eastM": 16.96, "northM": 13.73},
+          {"eastM": 18.31, "northM": 5.32},
+          {"eastM": -19.11, "northM": -0.68}
+        ],
+        "length": {"m": 46.41}
+      },
+      "drops": [
+        {"frame": "F1", "points": [{"eastM": -19.11, "northM": -0.68}, {"eastM": -19.02, "northM": -1.21}], "length": {"m": 0.54}},
+        {"frame": "F2", "points": [{"eastM": -9.74, "northM": 0.83}, {"eastM": -9.66, "northM": 0.29}], "length": {"m": 0.54}},
+        {"frame": "F3", "points": [{"eastM": -0.37, "northM": 2.33}, {"eastM": -0.29, "northM": 1.79}], "length": {"m": 0.54}},
+        {"frame": "F4", "points": [{"eastM": 8.94, "northM": 3.82}, {"eastM": 9.03, "northM": 3.29}], "length": {"m": 0.54}},
+        {"frame": "F5", "points": [{"eastM": 18.31, "northM": 5.32}, {"eastM": 18.4, "northM": 4.79}], "length": {"m": 0.54}}
+      ]
+    },
+    "tent": {
+      "center": {"eastM": -27.78, "northM": -4.45},
+      "width": {"m": 6.07},
+      "depth": {"m": 9.16},
+      "depthBearingDegTrue": 350.9
+    },
+    "barricade": {
+      "center": {"eastM": -1.73, "northM": -0.19},
+      "width": {"m": 61.81},
+      "depth": {"m": 13.01},
+      "depthBearingDegTrue": 350.9
+    },
+    "holidayTree": {
+      "center": {"eastM": -48.11, "northM": -7.8}
+    },
+    "photoZone": {
+      "labelPosition": {"eastM": -37.66, "northM": -5.52}
+    }
+  },
+  "environment": {"groundColor": 8226187}
+}

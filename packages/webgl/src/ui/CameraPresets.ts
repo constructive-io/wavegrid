@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+import type { SceneView } from '../scene/SceneSource';
+
 const FT = 0.3048;
 
 export interface CameraPreset {
@@ -7,6 +9,22 @@ export interface CameraPreset {
   name: string;
   position: THREE.Vector3;
   target: THREE.Vector3;
+  tablet?: true;
+}
+
+export function getPresetPolarLimit({ position, target }: Omit<CameraPreset, 'ref'>): number {
+  const offset = new THREE.Vector3().subVectors(position, target);
+  return Math.max(Math.PI * 0.95, new THREE.Spherical().setFromVector3(offset).phi);
+}
+
+export function getSceneCameraPresets(views: SceneView[]): CameraPreset[] {
+  return views.map(({ name, position, target }) => ({
+    ref: name, name, position: new THREE.Vector3(...position), target: new THREE.Vector3(...target)
+  }));
+}
+
+export function resolveCameraPreset(presets: CameraPreset[], ref: string): CameraPreset {
+  return presets.find(p => p.ref === ref) ?? presets.find(p => p.ref === 'overview') ?? presets[0];
 }
 
 export function getSiteCameraPresets(bounds: THREE.Box3, aspect: number, fov: number): CameraPreset[] {
@@ -49,7 +67,7 @@ export function getTabletPreset(screen: THREE.Mesh, aspect: number, fov: number)
   const distance = Math.max(0.16, Math.max(size.x / aspect, size.y) * 0.65 / slope);
   const target = screen.getWorldPosition(new THREE.Vector3());
   const backwards = new THREE.Vector3(0, 0, 1).applyQuaternion(screen.getWorldQuaternion(new THREE.Quaternion()));
-  return { ref: 'tablet', name: 'Ben’s iPad', target, position: target.clone().addScaledVector(backwards, distance) };
+  return { ref: 'tablet', name: 'Ben’s iPad', target, position: target.clone().addScaledVector(backwards, distance), tablet: true };
 }
 
 /**
@@ -71,13 +89,13 @@ export function getCameraPresets(
     },
     {
       ref: 'civic-axis',
-      name: 'Civic axis (from City Hall)',
+      name: 'Front view',
       position: new THREE.Vector3(0, 6 * FT, -120 * FT),
       target: new THREE.Vector3(0, 14 * FT, 0)
     },
     {
       ref: 'reverse',
-      name: 'Reverse (through beams to City Hall)',
+      name: 'Reverse view',
       position: new THREE.Vector3(0, 6 * FT, 80 * FT),
       target: new THREE.Vector3(0, 20 * FT, -60 * FT)
     },
