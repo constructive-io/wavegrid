@@ -1,5 +1,14 @@
 import { StateController } from './StateController';
 
+const SESSION_REVOKED = 4001;
+
+export function liveSocketUrl(origin: string, token: string): string {
+  const url = new URL('/wavegrid-state', origin);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  url.searchParams.set('token', token);
+  return url.toString();
+}
+
 /**
  * Connects to the Simulator WebSocket and feeds state updates
  * to the StateController. Auto-reconnects on disconnect.
@@ -11,7 +20,7 @@ export class MessageReceiver {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private _connected = false;
 
-  constructor(url: string, controller: StateController) {
+  constructor(url: string, controller: StateController, private onSessionEnded?: () => void) {
     this.url = url;
     this.controller = controller;
   }
@@ -40,10 +49,12 @@ export class MessageReceiver {
       } catch { /* ignore malformed */ }
     };
 
-    this.ws.onclose = () => {
+    this.ws.onclose = (event) => {
       this._connected = false;
+      this.controller.clearLiveConnection();
       this.ws = null;
-      this.scheduleReconnect();
+      if (event.code === SESSION_REVOKED) this.onSessionEnded?.();
+      else this.scheduleReconnect();
     };
 
     this.ws.onerror = () => {
@@ -58,10 +69,12 @@ export class MessageReceiver {
     }
     if (this.ws) {
       this.ws.onclose = null;
+      this.ws.onmessage = null;
       this.ws.close();
       this.ws = null;
     }
     this._connected = false;
+    this.controller.clearLiveConnection();
   }
 
   private scheduleReconnect(): void {

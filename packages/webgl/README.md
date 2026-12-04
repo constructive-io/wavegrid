@@ -5,25 +5,35 @@
 </p>
 
 
-WebGL 3D viewer for the 7×7 laser installation at San Francisco's Civic Center Plaza. Built with Three.js + postprocessing bloom.
+WebGL 3D preview of Wavegrid installations. Built with Three.js + postprocessing bloom.
 
-**This is a viewer only** — all beam state comes from the Server via WebSocket. The controller UI (`@wavegrid/ui`) drives the animations, scenes, and audio; this package just renders the 3D result.
+The viewer previews project geometry on its own. For live beam animation, the controller UI (`@wavegrid/ui`) drives the show and the 3D viewer renders the server's WebSocket state.
 
 ## Quick Start
 
 ```sh
 # From repo root
-pnpm dev:server # start Server on :3000
-pnpm dev:webgl  # start 3D viewer on :3004
+pnpm --filter @wavegrid/layout... build # once, if workspace packages aren't built
+pnpm dev:webgl
 ```
 
-Open `http://localhost:3004` and the viewer connects to the Server automatically.
+Open `http://localhost:3004`. The viewer starts with the 7×7 truss. To preview Five Frames, choose **Open Wavegrid project** and select [`2026-12-civic-center/civic-center.wavegrid`](https://github.com/illuminate-sf/wavegrid-projects/blob/main/2026-12-civic-center/civic-center.wavegrid). The file stays in the browser.
+
+For live simulation, open and run the **same** project in Wavegrid. For a preview without a hardware receiver, use the built CLI:
+
+```sh
+node packages/cli/dist/bin.js projects open /path/to/civic-center.wavegrid
+node packages/cli/dist/bin.js server --project 2026-12-civic-center
+```
+
+Start an animation in the controller UI, then open **Connect live animation** in the viewer and sign in with your Wavegrid credentials. Vite proxies sign-in and the read-only viewer connection to `http://127.0.0.1:3000` by default; set `WAVEGRID_VIEWER_SERVER` when starting Vite to target another Wavegrid server. If you serve the build outside Vite, proxy `/wavegrid-api/login` and `/wavegrid-api/logout` to the corresponding `/api/` routes and forward WebSocket upgrades from `/wavegrid-state` to the server root, including the query string. Use HTTPS for remote servers. The panel reports when live fixture state is available or the server fixture count does not match the preview.
 
 ## Scene
 
-- **San Francisco Civic Center Plaza** with City Hall (dome, portico, steps, window glow), surrounding civic buildings, lawns, walkways, tree rows, street lamps, bollards
-- **7×7 aluminum truss** with cross braces, support legs, base plates, ballast blocks
-- **49 volumetric laser beams** with additive blending, bloom postprocessing, per-beam color/intensity
+- **Default 7×7 aluminum truss** with 49 beams and the illustrated San Francisco Civic Center Plaza backdrop
+- **Volumetric laser beams** with additive blending, bloom postprocessing, per-beam color/intensity
+- **Projector placeholders** show live color at the fixture, not a vertical cannon beam. The live grid does not provide scanned cue geometry.
+- **Project fixtures** resolved from `config.layout`; projects with a measured `siteLayout` use its frame footprints, generator and fence, cable ramp, tent, barricade, tree and photo marker
 - **Human silhouettes** for scale reference
 - **Day / Dusk / Night** modes with appropriate lighting, fog, and building window emissives
 
@@ -31,7 +41,8 @@ Open `http://localhost:3004` and the viewer connects to the Server automatically
 
 | Control | Description |
 |---------|-------------|
-| **Camera presets** | 7 viewpoints: under beams, civic axis, reverse, aerial, drone, close-up, skyline |
+| **Camera presets** | Grid viewpoints, or project overview, aerial and plaza-level views fitted to the visible preview |
+| **Controls panel** | Tap **Controls** to collapse or expand the panel; on narrow screens it sits below the preview |
 | **Time of day** | Day, Dusk, Night |
 | **Brightness** | Global beam brightness (0–2) |
 | **Haze** | Fog/atmospheric density (0–1) |
@@ -49,14 +60,20 @@ Connects to the Server at `ws://localhost:3000` (same as Canvas and UI). Receive
 { "type": "state", "grid": [{ "h": 220, "s": 90, "b": 80 }, ...] }
 ```
 
-The `grid` array contains 49 HSB values which are converted to RGB for the 3D beams.
+The `grid` array contains one HSB value per fixture, converted to RGB for the 3D beams. Before applying live colors, the viewer checks the server's layout handshake against the preview's resolved fixture order, positions, labels, and kinds. Measured frames are matched by fixture label (`<frame-id>-<fixture>`) without changing that order.
+
+Site positions use the plan's local east/north metres and true bearings. The viewer aligns the plan's frame-row bearing, if supplied, to the scene's +Z axis. Individual mount heights and offsets and prop heights are illustrative, not surveyed.
+
+`siteLayout.bubbleMachines` can list props such as `{ "id": "f1-a", "frameId": "F1", "rightM": -1.45, "depthM": 0 }`. Offsets are in metres from the frame center in its local axes. An optional `plugId` overrides the machine ID for Shelly status matching. When the server sends a `shelly_status` snapshot, a machine's indicator glows only if its plug reports both `online: true` and `on: true`; otherwise the prop stays neutral. The viewer does not control the plugs.
+
+The file picker registers `SceneSource` adapters by extension. The Wavegrid adapter resolves layout and site data into a renderer-neutral `PreviewScene` (fixture positions and a tree of primitive nodes). A future Vim3D adapter can translate the upstream evaluator's results into the scene model without parsing Vim3D in Wavegrid or teaching the Three.js renderer about Wavegrid project files.
 
 ## Architecture
 
 ```
 src/
-  installation/   BeamState types, LaserArray (volumetric beams), TrussGrid
-  scene/          CivicCenterScene, CityHall, Plaza, Trees, CivicBuildings, Silhouettes
+  installation/   ProjectLayout, SiteLayout, SiteModels, BeamState, LaserArray, TrussGrid
+  scene/          SceneSource, SceneModels, CivicCenterScene and default plaza backdrop
   control/        StateController, MessageReceiver (WebSocket)
   ui/             CameraPresets
   main.ts         Entry point — wires everything together

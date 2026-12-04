@@ -1,48 +1,166 @@
 import * as THREE from 'three';
 
-import { MessageReceiver } from './control/MessageReceiver';
+import { liveSocketUrl, MessageReceiver } from './control/MessageReceiver';
 import { StateController } from './control/StateController';
-import { DEFAULT_CONFIG, type TimeOfDay } from './installation/BeamState';
+import type { TimeOfDay } from './installation/BeamState';
+import { DEFAULT_PROJECT, wavegridSceneSource } from './installation/ProjectLayout';
 import { CivicCenterScene } from './scene/CivicCenterScene';
-
-const SIMULATOR_URL = 'ws://localhost:3000';
+import type { PreviewScene, SceneSource } from './scene/SceneSource';
 
 // ── State ──
-const config = { ...DEFAULT_CONFIG };
-const controller = new StateController(config);
+const controller = new StateController(DEFAULT_PROJECT.config, DEFAULT_PROJECT.layout);
 const container = document.getElementById('viewer')!;
-const scene = new CivicCenterScene({ container, config });
-
-// ── WebSocket receiver ──
-const receiver = new MessageReceiver(SIMULATOR_URL, controller);
-receiver.connect();
+const scene = new CivicCenterScene({ container });
 
 // ── State → render ──
-controller.onChange(state => scene.updateState(state));
+controller.onChange(state => scene.updateState(state, controller.activeDevices));
 
 // ── Render loop ──
 scene.start();
 
 // ── UI ──
-const presets = scene.presets;
-
 // Connection status
 const statusDot = document.getElementById('status-dot')!;
-setInterval(() => {
-  statusDot.style.background = receiver.connected ? '#4f4' : '#f44';
-  statusDot.title = receiver.connected ? 'Connected to Simulator' : 'Disconnected — reconnecting...';
-}, 500);
+const connectionStatus = document.getElementById('connection-status')!;
+const loginForm = document.querySelector<HTMLFormElement>('#live-login')!;
+const connectButton = loginForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
+const disconnectButton = document.querySelector<HTMLButtonElement>('#live-disconnect')!;
+const loginError = document.getElementById('live-error')!;
+let receiver: MessageReceiver | undefined;
+let liveToken: string | undefined;
+
+function updateConnectionStatus() {
+  const count = controller.liveFixtureCount;
+  const expected = controller.state.beams.length;
+  const layoutStatus = controller.liveLayoutStatus;
+  const live = receiver?.connected && count === expected && layoutStatus === 'matched';
+  statusDot.style.background = live ? '#4f4' : '#fa4';
+  connectionStatus.textContent = live ? 'Live animation' : !receiver ? 'Static preview'
+    : !receiver.connected ? 'Connecting to Wavegrid server…'
+      : count !== null && count !== expected ? `Fixture count mismatch: server has ${count}, preview has ${expected}`
+        : layoutStatus === 'mismatch' ? 'Fixture layout mismatch: open the project running on the server'
+          : layoutStatus === 'waiting' ? 'Connected — waiting for fixture layout'
+            : 'Connected — waiting for fixture state';
+}
+setInterval(updateConnectionStatus, 500);
+
+function disconnectLive() {
+  receiver?.disconnect();
+  receiver = undefined;
+  liveToken = undefined;
+  loginForm.hidden = false;
+  disconnectButton.hidden = true;
+  controller.resetLiveState();
+  updateConnectionStatus();
+}
+
+loginForm.onsubmit = async event => {
+  event.preventDefault();
+  connectButton.disabled = true;
+  loginError.textContent = '';
+  const fields = new FormData(loginForm);
+  try {
+    const response = await fetch('/wavegrid-api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: fields.get('username')?.toString().trim(), password: fields.get('password') })
+    });
+    const result = await response.json() as { token?: string; error?: string };
+    if (!response.ok || typeof result.token !== 'string' || !result.token) {
+      loginError.textContent = result.error ?? 'Sign-in failed.';
+      return;
+    }
+    liveToken = result.token;
+    receiver = new MessageReceiver(liveSocketUrl(window.location.origin, liveToken), controller, () => {
+      disconnectLive();
+      loginError.textContent = 'Your session ended. Sign in again.';
+    });
+    receiver.connect();
+    loginForm.reset();
+    loginForm.hidden = true;
+    disconnectButton.hidden = false;
+    updateConnectionStatus();
+  } catch {
+    loginError.textContent = 'Could not reach the Wavegrid server.';
+  } finally {
+    connectButton.disabled = false;
+  }
+};
+
+connectButton.disabled = false;
+disconnectButton.onclick = () => {
+  const token = liveToken;
+  disconnectLive();
+  if (token) {
+    void fetch('/wavegrid-api/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+  }
+};
 
 // Camera presets
 const presetContainer = document.getElementById('presets')!;
-presets.forEach((p, i) => {
-  const btn = document.createElement('button');
-  btn.className = 'btn';
-  btn.textContent = p.name;
-  btn.onclick = () => scene.goToPreset(i);
-  if (p.name.startsWith('Ben')) btn.classList.add('ben-preset');
-  presetContainer.appendChild(btn);
-});
+function renderPresets() {
+  presetContainer.replaceChildren(...scene.presets.map((p, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'btn';
+    btn.textContent = p.name;
+    btn.onclick = () => scene.goToPreset(i);
+    if (p.name.startsWith('Ben')) btn.classList.add('ben-preset');
+    return btn;
+  }));
+}
+
+const projectName = document.getElementById('project-name')!;
+const previewDetails = document.getElementById('preview-details')!;
+const projectFile = document.querySelector<HTMLInputElement>('#project-file')!;
+const sceneSources: SceneSource[] = [wavegridSceneSource];
+projectFile.accept = sceneSources.flatMap(source => source.extensions).join(',');
+const projectError = document.getElementById('project-error')!;
+const resetProject = document.querySelector<HTMLButtonElement>('#reset-project')!;
+let beamHeight = DEFAULT_PROJECT.config.beamHeightFt;
+let beamWidth = 1;
+let fileRequest = 0;
+
+function renderProjectDetails(project: PreviewScene) {
+  const frameCount = project.frameCount ?? 0;
+  projectName.textContent = project.name;
+  previewDetails.textContent = `${project.config.numCannons} fixtures${frameCount ? ` · ${frameCount} frames` : ''}`;
+  resetProject.hidden = project === DEFAULT_PROJECT;
+  updateConnectionStatus();
+  renderPresets();
+}
+
+function showProject(project: PreviewScene) {
+  scene.setProject(project);
+  scene.laserArray.setBeamHeight(beamHeight);
+  scene.laserArray.setBeamWidth(beamWidth);
+  controller.setConfig(project.config, project.layout);
+  renderProjectDetails(project);
+}
+
+projectFile.onchange = async () => {
+  const request = ++fileRequest;
+  const file = projectFile.files?.[0];
+  projectError.textContent = '';
+  if (!file) return;
+  try {
+    const source = sceneSources.find(source => source.extensions.some(extension => file.name.toLowerCase().endsWith(extension)));
+    if (!source) throw new Error('Unsupported scene file format.');
+    const project = await source.read(await file.text());
+    if (request === fileRequest) showProject(project);
+  } catch (error) {
+    if (request === fileRequest) {
+      projectError.textContent = `Could not open project: ${(error as Error).message}`;
+      projectFile.value = '';
+    }
+  }
+};
+resetProject.onclick = () => {
+  fileRequest++;
+  projectFile.value = '';
+  projectError.textContent = '';
+  showProject(DEFAULT_PROJECT);
+};
+renderProjectDetails(DEFAULT_PROJECT);
 
 // Time of day
 const todBtns = document.querySelectorAll<HTMLButtonElement>('[data-tod]');
@@ -70,8 +188,15 @@ function bindSlider(id: string, cb: (v: number) => void) {
 
 bindSlider('brightness', v => controller.setGlobalBrightness(v));
 bindSlider('haze', v => controller.setHaze(v));
-bindSlider('beam-height', v => scene.laserArray.setBeamHeight(v));
-bindSlider('beam-width', v => scene.laserArray.setBeamWidth(v));
+bindSlider('beam-height', v => {
+  beamHeight = v;
+  scene.laserArray.setBeamHeight(v);
+});
+bindSlider('beam-width', v => {
+  beamWidth = v;
+  scene.laserArray.setBeamWidth(v);
+  scene.updateState(controller.state, controller.activeDevices);
+});
 
 // Debug toggle
 const debugBtn = document.getElementById('debug-btn');
@@ -95,19 +220,13 @@ container.addEventListener('mousemove', (e) => {
   raycaster.setFromCamera(mouse, scene.camera);
   const intersects = raycaster.intersectObjects(scene.laserArray.group.children, false);
 
-  if (intersects.length > 0) {
-    const mesh = intersects[0].object;
-    const idx = scene.laserArray.group.children.indexOf(mesh);
-    // Each beam has 4 meshes: beam, core, glow, fixture
-    const beamIdx = Math.floor(idx / 4);
-    if (beamIdx >= 0 && beamIdx < config.numCannons) {
-      const beam = controller.state.beams[beamIdx];
-      const r = Math.floor(beam.color[0] * 255);
-      const g = Math.floor(beam.color[1] * 255);
-      const b = Math.floor(beam.color[2] * 255);
-      infoEl.textContent = `Beam #${beam.id} [${beam.row},${beam.col}] rgb(${r},${g},${b}) intensity:${beam.intensity.toFixed(2)}`;
-      infoEl.style.display = 'block';
-    }
+  const beam = controller.state.beams[intersects[0]?.object.userData.beamId];
+  if (beam) {
+    const [r, g, b] = beam.color.map(channel => Math.floor(channel * 255));
+    const label = beam.label ? ` ${beam.label}` : '';
+    const gridPosition = beam.row >= 0 && beam.col >= 0 ? ` [${beam.row},${beam.col}]` : '';
+    infoEl.textContent = `${beam.kind === 'projector' ? 'Projector' : 'Beam'} #${beam.id}${label}${gridPosition} rgb(${r},${g},${b}) intensity:${beam.intensity.toFixed(2)}`;
+    infoEl.style.display = 'block';
   } else {
     infoEl.style.display = 'none';
   }

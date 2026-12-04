@@ -1,7 +1,11 @@
+import type { FixtureKind } from '@wavegrid/layout/client';
+
 export interface BeamState {
-  id: number;       // 0–48
-  row: number;      // 0–6
-  col: number;      // 0–6
+  id: number;
+  row: number;
+  col: number;
+  label?: string;
+  kind?: FixtureKind;
   enabled: boolean;
   color: [number, number, number]; // RGB 0–1
   intensity: number; // 0–1+
@@ -23,7 +27,20 @@ export interface InstallationConfig {
   footprintFt: number;     // total footprint width/depth in feet
   trussHeightFt: number;   // height of truss above ground
   beamHeightFt: number;    // visible beam length
+  fixtures?: BeamFixture[];
 }
+
+export interface BeamFixture {
+  x: number;
+  y: number;
+  z: number;
+  row: number;
+  col: number;
+  label?: string;
+  kind?: FixtureKind;
+}
+
+export const FT = 0.3048;
 
 export const DEFAULT_CONFIG: InstallationConfig = {
   numCannons: 49,
@@ -51,16 +68,35 @@ export function hsbToRgb(h: number, s: number, b: number): [number, number, numb
 }
 
 export function createDefaultBeams(config: InstallationConfig = DEFAULT_CONFIG): BeamState[] {
-  const cols = config.gridColumns;
-  return Array.from({ length: config.numCannons }, (_, i) => ({
+  return getBeamFixtures(config).map(({ row, col, label, kind }, i) => ({
     id: i,
-    row: Math.floor(i / cols),
-    col: i % cols,
+    row,
+    col,
+    ...(label === undefined ? {} : { label }),
+    ...(kind === undefined ? {} : { kind }),
     enabled: true,
     color: [1, 1, 1] as [number, number, number],
     intensity: 0.8,
     width: 1
   }));
+}
+
+export function getBeamFixtures(config: InstallationConfig): BeamFixture[] {
+  if (config.fixtures) return config.fixtures;
+  const cols = config.gridColumns;
+  const rows = Math.ceil(config.numCannons / cols);
+  const spacing = config.footprintFt * FT / Math.max(1, cols - 1);
+  return Array.from({ length: config.numCannons }, (_, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    return {
+      x: (col - (cols - 1) / 2) * spacing,
+      y: config.trussHeightFt * FT,
+      z: (row - (rows - 1) / 2) * spacing,
+      row,
+      col
+    };
+  });
 }
 
 export function createDefaultState(config?: InstallationConfig): InstallationState {
