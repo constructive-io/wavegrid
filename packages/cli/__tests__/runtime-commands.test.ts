@@ -1,9 +1,10 @@
+import { loadWavegridConfig } from '@wavegrid/layout';
 import { openStore } from '@wavegrid/settings';
-import { mkdtempSync, writeFileSync } from 'fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-import { applyAssignedShard, applyShardFlag, parseShardRange } from '../src/commands/runtime';
+import { applyAssignedShard, applyServerEnv, applyShardFlag, parseShardRange } from '../src/commands/runtime';
 import { resolveUpstream, runReceiver } from '../src/commands/receiver';
 import { runServer } from '../src/commands/server';
 import { buildConfig, CONFIG_FILENAME, serializeConfig } from '../src/config-file';
@@ -95,6 +96,25 @@ describe('applyAssignedShard', () => {
     applyAssignedShard(storeWithDevice(null), 'demo', 'dev-1');
     expect(process.env.SHARD_START).toBeUndefined();
   });
+});
+
+it('binds the brain environment to the selected non-active project', () => {
+  const saved = { ...process.env };
+  const root = mkdtempSync(join(tmpdir(), 'wg-brain-env-'));
+  try {
+    delete process.env.WAVEGRID_PROJECT;
+    const store = openStore({ baseDir: root });
+    store.createProject('active-show', {}, { activate: true });
+    store.createProject('selected-show', {}, { activate: false });
+    store.setSecret('selected-show', 'jwtSecret', 'test-jwt');
+    store.setSecret('selected-show', 'receiverKey', 'test-receiver-key');
+    applyServerEnv(store, 'selected-show', loadWavegridConfig({ cwd: root }));
+    expect(store.getActiveProject()).toBe('active-show');
+    expect(process.env.WAVEGRID_PROJECT).toBe('selected-show');
+  } finally {
+    process.env = saved;
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 describe('runServer (dry-run)', () => {

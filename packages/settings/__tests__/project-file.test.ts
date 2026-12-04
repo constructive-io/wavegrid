@@ -40,6 +40,22 @@ function writeJson(file: string, data: unknown): void {
 }
 
 describe('project files', () => {
+  it('round-trips Shelly settings without exporting the device password', () => {
+    const store = openStore({ baseDir: tmp('wg-pf-store-') });
+    const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');
+    const project = sampleFile();
+    const shelly = { plugs: [{ id: 'foh', label: 'Front of house', host: 'plug.local', channel: 0, enabled: true }] };
+    project.config.shelly = shelly;
+    store.openProjectFile(file, project);
+    store.setShellyPassword('venue', 'foh', 'local-test-password');
+    expect(store.getProjectConfig('venue')?.shelly).toEqual(shelly);
+    expect(store.getShellyPassword('venue', 'foh')).toBe('local-test-password');
+    store.saveProjectFile('venue');
+    const saved = fs.readFileSync(file, 'utf8');
+    expect(JSON.parse(saved).config.shelly).toEqual(shelly);
+    expect(saved).not.toContain('local-test-password');
+  });
+
   it('opens a file into the store without secrets or users in it', () => {
     const store = openStore({ baseDir: tmp('wg-pf-store-') });
     const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');

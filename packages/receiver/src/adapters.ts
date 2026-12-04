@@ -254,6 +254,8 @@ export class WebSocketInput extends EventEmitter implements InputAdapter {
             this.emit('state', msg.grid as CannonState[]);
           } else if (msg.type === 'command' && msg.action) {
             this.emit('command', msg);
+          } else if (msg.type === 'shelly_execute') {
+            this.emit('shelly_execute', msg);
           }
         } catch {
           // ignore malformed messages

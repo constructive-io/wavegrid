@@ -1,0 +1,34 @@
+{
+  "name": "@wavegrid/shelly",
+  "version": "0.1.0",
+  "description": "Local Shelly smart plug control for WaveGrid",
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./esm/index.js",
+      "require": "./index.js"
+    },
+    "./timing": {
+      "types": "./timing.d.ts",
+      "import": "./esm/timing.js",
+      "require": "./timing.js"
+    }
+  },
+  "publishConfig": { "access": "public", "directory": "dist" },
+  "scripts": {
+    "clean": "makage clean",
+    "build": "makage build",
+    "build:dev": "makage build --dev",
+    "prepack": "npm run build",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --fix",
+    "test": "jest --passWithNoTests"
+  },
+  "dependencies": {
+    "@wavegrid/extensions": "workspace:*",
+    "@wavegrid/layout": "workspace:*"
+  },
+  "devDependencies": { "makage": "^0.3.0" }
+}

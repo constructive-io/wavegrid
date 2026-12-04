@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@source '../node_modules/@wavegrid/shelly-ui/esm';
 
 @theme {
   --color-bg: #050508;

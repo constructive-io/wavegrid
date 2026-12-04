@@ -11,6 +11,9 @@ export default defineConfig(async () => ({
       '@': path.resolve(__dirname, 'src'),
       '@wavegrid/aircraft-lockout/config': path.resolve(
         path.dirname(require.resolve('@wavegrid/aircraft-lockout/config')), 'esm/config.js'
+      ),
+      '@wavegrid/shelly-ui': path.resolve(
+        path.dirname(require.resolve('@wavegrid/shelly-ui')), 'esm/index.js'
       )
     },
     // Forge's plugin-vite defaults to preserveSymlinks: true, which breaks
