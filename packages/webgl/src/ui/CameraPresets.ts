@@ -58,12 +58,12 @@ export function getCameraPresets(
       target: new THREE.Vector3(0, 100, 0)
     },
     {
-      name: 'Civic axis (from City Hall)',
+      name: 'Front view',
       position: new THREE.Vector3(0, 6 * FT, -120 * FT),
       target: new THREE.Vector3(0, 14 * FT, 0)
     },
     {
-      name: 'Reverse (through beams to City Hall)',
+      name: 'Reverse view',
       position: new THREE.Vector3(0, 6 * FT, 80 * FT),
       target: new THREE.Vector3(0, 20 * FT, -60 * FT)
     },

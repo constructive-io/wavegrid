@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 
+import example from '../../../examples/civic-center.scene.json';
 import { liveSocketUrl, MessageReceiver } from './control/MessageReceiver';
 import { StateController } from './control/StateController';
 import type { TimeOfDay } from './installation/BeamState';
 import { DEFAULT_PROJECT, wavegridSceneSource } from './installation/ProjectLayout';
-import { CivicCenterScene } from './scene/CivicCenterScene';
-import type { PreviewScene, SceneSource } from './scene/SceneSource';
+import { InstallationScene } from './scene/InstallationScene';
+import { resolveSceneFile, sceneFileSource } from './scene/SceneFile';
+import { type PreviewScene, readScene, type SceneSource } from './scene/SceneSource';
 
 // ── State ──
 const controller = new StateController(DEFAULT_PROJECT.config, DEFAULT_PROJECT.layout);
 const container = document.getElementById('viewer')!;
-const scene = new CivicCenterScene({ container });
+const scene = new InstallationScene({ container }, DEFAULT_PROJECT);
 
 // ── State → render ──
 controller.onChange(state => scene.updateState(state, controller.activeDevices));
@@ -38,7 +40,7 @@ function updateConnectionStatus() {
   connectionStatus.textContent = live ? 'Live animation' : !receiver ? 'Static preview'
     : !receiver.connected ? 'Connecting to Wavegrid server…'
       : count !== null && count !== expected ? `Fixture count mismatch: server has ${count}, preview has ${expected}`
-        : layoutStatus === 'mismatch' ? 'Fixture layout mismatch: open the project running on the server'
+        : layoutStatus === 'mismatch' ? 'Fixture layout mismatch: open a scene or project matching the server'
           : layoutStatus === 'waiting' ? 'Connected — waiting for fixture layout'
             : 'Connected — waiting for fixture state';
 }
@@ -112,10 +114,11 @@ function renderPresets() {
 const projectName = document.getElementById('project-name')!;
 const previewDetails = document.getElementById('preview-details')!;
 const projectFile = document.querySelector<HTMLInputElement>('#project-file')!;
-const sceneSources: SceneSource[] = [wavegridSceneSource];
+const sceneSources: SceneSource[] = [wavegridSceneSource, sceneFileSource];
 projectFile.accept = sceneSources.flatMap(source => source.extensions).join(',');
 const projectError = document.getElementById('project-error')!;
 const resetProject = document.querySelector<HTMLButtonElement>('#reset-project')!;
+const exampleButton = document.querySelector<HTMLButtonElement>('#example-scene')!;
 let beamHeight = DEFAULT_PROJECT.config.beamHeightFt;
 let beamWidth = 1;
 let fileRequest = 0;
@@ -137,22 +140,29 @@ function showProject(project: PreviewScene) {
   renderProjectDetails(project);
 }
 
-projectFile.onchange = async () => {
+async function openPreview(read: () => PreviewScene | Promise<PreviewScene>) {
   const request = ++fileRequest;
-  const file = projectFile.files?.[0];
   projectError.textContent = '';
-  if (!file) return;
   try {
-    const source = sceneSources.find(source => source.extensions.some(extension => file.name.toLowerCase().endsWith(extension)));
-    if (!source) throw new Error('Unsupported scene file format.');
-    const project = await source.read(await file.text());
+    const project = await read();
     if (request === fileRequest) showProject(project);
   } catch (error) {
     if (request === fileRequest) {
-      projectError.textContent = `Could not open project: ${(error as Error).message}`;
+      projectError.textContent = `Could not open preview: ${(error as Error).message}`;
       projectFile.value = '';
     }
   }
+}
+
+projectFile.onchange = () => {
+  const file = projectFile.files?.[0];
+  if (file) void openPreview(async () => readScene(sceneSources, file.name, await file.text()));
+};
+exampleButton.textContent = `Example: ${example.name}`;
+exampleButton.hidden = false;
+exampleButton.onclick = () => {
+  projectFile.value = '';
+  void openPreview(() => resolveSceneFile(example));
 };
 resetProject.onclick = () => {
   fileRequest++;
