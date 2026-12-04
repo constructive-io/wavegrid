@@ -1,3 +1,4 @@
+import { type CameraRef, pickPane, type PixelPane, pixelPanes, renderPanes } from '@wavegrid/multiview';
 import { BloomEffect, EffectComposer, EffectPass, RenderPass } from 'postprocessing';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -5,15 +6,18 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { type BeamFixture, getBeamFixtures, type InstallationState, type TimeOfDay } from '../installation/BeamState';
 import { LaserArray } from '../installation/LaserArray';
 import { createTrussGrid } from '../installation/TrussGrid';
-import { type CameraPreset, getCameraPresets, getPresetPolarLimit, getSiteCameraPresets } from '../ui/CameraPresets';
+import { type CameraPreset, findCameraPreset, getCameraPresets, getPresetPolarLimit, getSceneCameraPresets, getSiteCameraPresets, getTabletPreset, resolveCameraPreset } from '../ui/CameraPresets';
+import { DEFAULT_VIEW_LAYOUTS, type ViewLayouts } from '../ui/ViewLayouts';
 import { createBenFigure, updateBenIPad } from './BenFigure';
 import { createSceneModels } from './SceneModels';
 import type { PreviewScene } from './SceneSource';
 
 const DEFAULT_GROUND_COLOR = 0x7d858b;
+const TABLET_LAYER = 1;
 
 export interface SceneOptions {
   container: HTMLElement;
+  views?: ViewLayouts;
 }
 
 interface Rig {
@@ -33,7 +37,13 @@ export class InstallationScene {
   presets: CameraPreset[] = [];
 
   private rig: Rig;
-  private activePreset?: number;
+  private activePreset: CameraRef | null | undefined;
+  private split = true;
+  private panes: PixelPane[] = [];
+  private secondaryCameras = new Map<string, THREE.PerspectiveCamera>();
+  private readonly orbitSurface: HTMLDivElement;
+  private viewWidth = 0;
+  private viewHeight = 0;
   private readonly resizeObserver: ResizeObserver;
   private ground: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
   private fog: THREE.FogExp2;
@@ -44,7 +54,7 @@ export class InstallationScene {
   private ben: ReturnType<typeof createBenFigure>;
   private project: PreviewScene;
 
-  constructor(options: SceneOptions, project: PreviewScene) {
+  constructor(private readonly options: SceneOptions, project: PreviewScene) {
     this.project = project;
     // Renderer
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -73,10 +83,14 @@ export class InstallationScene {
     // Camera position set after presets are built (see below)
 
     // Controls
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.orbitSurface = document.createElement('div');
+    this.orbitSurface.className = 'orbit-surface';
+    options.container.appendChild(this.orbitSurface);
+    this.controls = new OrbitControls(this.camera, this.orbitSurface);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
-    this.controls.addEventListener('start', () => { this.activePreset = undefined; });
+    this.controls.maxPolarAngle = Math.PI * 0.95;
+    this.controls.addEventListener('start', () => { this.activePreset = null; });
 
     // Lighting
     this.ambientLight = new THREE.AmbientLight(0x334466, 0.3);
@@ -103,7 +117,6 @@ export class InstallationScene {
     this.ground.receiveShadow = true;
     this.scene.add(this.ground);
     this.rig = this.createRig(project);
-    this.updateSceneSettings();
 
     // Post-processing (bloom for laser glow)
     this.composer = new EffectComposer(this.renderer);
@@ -121,24 +134,89 @@ export class InstallationScene {
     this.setTimeOfDay('night');
 
     // Handle resize
-    this.resizeObserver = new ResizeObserver(() => {
-      const w = options.container.clientWidth;
-      const h = options.container.clientHeight;
-      if (!w || !h) return;
-      this.camera.aspect = w / h;
-      this.camera.updateProjectionMatrix();
-      this.renderer.setSize(w, h);
-      this.composer.setSize(w, h);
-      if (!this.project.camera && this.project.config.fixtures) {
-        this.presets = getSiteCameraPresets(this.rig.bounds, this.camera.aspect, this.camera.fov);
-        if (this.activePreset !== undefined) this.goToPreset(this.activePreset);
-      }
-    });
+    this.updateSceneSettings();
+    this.resizeObserver = new ResizeObserver(() => this.resizeViews());
     this.resizeObserver.observe(options.container);
   }
 
   get laserArray(): LaserArray {
     return this.rig.lasers;
+  }
+
+  setSplitView(split: boolean): void {
+    this.split = split;
+    this.resizeViews();
+  }
+
+  pickView(clientX: number, clientY: number) {
+    const bounds = this.renderer.domElement.getBoundingClientRect();
+    const hit = pickPane(this.panes, clientX - bounds.left, clientY - bounds.top);
+    if (!hit) return;
+    const camera = hit.pane.primary ? this.camera : this.secondaryCameras.get(hit.pane.id);
+    if (camera) return { ...hit, camera };
+  }
+
+  private getPresets(aspect: number): CameraPreset[] {
+    const { camera, config } = this.project;
+    const presets = camera ? getSceneCameraPresets(camera)
+      : config.fixtures ? getSiteCameraPresets(this.rig.bounds, aspect, this.camera.fov)
+        : getCameraPresets(config.footprintFt, this.ben.position);
+    const tablet = getTabletPreset(this.ben.ipadScreen, aspect, this.camera.fov);
+    while (presets.some(p => p.ref === tablet.ref)) tablet.ref = `builtin:${tablet.ref}`;
+    return [...presets, tablet];
+  }
+
+  private panePreset(pane: PixelPane, presets: CameraPreset[]): CameraPreset {
+    if (!this.options.views) {
+      if (pane.id === 'tablet') return presets.find(p => p.tablet)!;
+      if (this.project.camera) return presets[0];
+    }
+    return resolveCameraPreset(presets, pane.cameraRef);
+  }
+
+  private resizeViews(): void {
+    const { clientWidth: width, clientHeight: height } = this.options.container;
+    if (!width || !height) return;
+    this.viewWidth = width;
+    this.viewHeight = height;
+    const views = this.options.views ?? DEFAULT_VIEW_LAYOUTS;
+    const layout = width >= height ? views.landscape : views.portrait ?? views.landscape;
+    this.panes = pixelPanes(this.split ? layout : [
+      { id: 'main', cameraRef: layout[0]?.cameraRef ?? 'overview', rect: { x: 0, y: 0, width: 1, height: 1 } }
+    ], width, height);
+    this.secondaryCameras.clear();
+    const primary = this.panes.find(pane => pane.primary);
+    this.orbitSurface.hidden = !primary;
+    if (primary) {
+      const rect = primary.rect;
+      this.orbitSurface.style.inset = `${rect.y}px auto auto ${rect.x}px`;
+      this.orbitSurface.style.width = `${rect.width}px`;
+      this.orbitSurface.style.height = `${rect.height}px`;
+      this.camera.aspect = rect.width / rect.height;
+      this.camera.updateProjectionMatrix();
+      this.presets = this.getPresets(this.camera.aspect);
+      if (this.activePreset !== null) {
+        const preset = this.activePreset === undefined ? this.panePreset(primary, this.presets)
+          : resolveCameraPreset(this.presets, this.activePreset);
+        this.aimPrimary(preset);
+      }
+      // Composer sizes its buffers from the renderer, so restore the full canvas below.
+      this.composer.setSize(rect.width, rect.height, false);
+    }
+
+    for (const pane of this.panes) {
+      if (pane.primary) continue;
+      const aspect = pane.rect.width / pane.rect.height;
+      const presets = this.getPresets(aspect);
+      const preset = this.panePreset(pane, presets);
+      const camera = new THREE.PerspectiveCamera(this.camera.fov, aspect, this.camera.near, this.camera.far);
+      camera.position.copy(preset.position);
+      camera.lookAt(preset.target);
+      if (preset.tablet) camera.layers.enable(TABLET_LAYER);
+      this.secondaryCameras.set(pane.id, camera);
+    }
+
+    this.renderer.setSize(width, height);
   }
 
   private createRig({ config, nodes }: PreviewScene): Rig {
@@ -165,20 +243,16 @@ export class InstallationScene {
   }
 
   private updateSceneSettings(): void {
-    const { camera, config, environment } = this.project;
-    this.ben.group.visible = !config.fixtures;
+    const { config, environment } = this.project;
+    this.ben.group.traverse(object => object.layers.set(config.fixtures ? TABLET_LAYER : 0));
     const center = this.rig.bounds.getCenter(new THREE.Vector3());
     const { x, z } = this.rig.bounds.getSize(new THREE.Vector3());
     this.ground.position.set(center.x, 0, center.z);
     const diameter = 2 * this.camera.far;
     this.ground.scale.set(diameter + x, diameter + z, 1);
     this.ground.material.color.setHex(environment?.groundColor ?? DEFAULT_GROUND_COLOR);
-    this.presets = camera ? camera.map(({ name, position, target }) => ({
-      name, position: new THREE.Vector3(...position), target: new THREE.Vector3(...target)
-    })) : config.fixtures
-      ? getSiteCameraPresets(this.rig.bounds, this.camera.aspect, this.camera.fov)
-      : getCameraPresets(config.footprintFt, this.ben.position);
-    this.goToPreset(camera || config.fixtures ? 0 : 4);
+    this.activePreset = undefined;
+    this.resizeViews();
   }
 
   private disposeRig(): void {
@@ -197,9 +271,11 @@ export class InstallationScene {
       this.fog.density = state.haze * 0.008;
     }
     // Update Ben's iPad screen to mirror the beam colors
-    if (this.ben.group.visible) {
-      updateBenIPad(this.ben.ipadScreen, state.beams);
-    }
+    const { layout } = this.project;
+    const grid = layout?.topology === 'grid' && layout.cols > 0 && layout.rows > 0
+      ? { columns: layout.cols, rows: layout.rows }
+      : undefined;
+    updateBenIPad(this.ben.ipadScreen, state.beams, grid);
   }
 
   /**
@@ -241,10 +317,16 @@ export class InstallationScene {
   /**
    * Move to a camera preset.
    */
-  goToPreset(index: number): void {
-    const preset = this.presets[index];
+  goToPreset(ref: CameraRef): void {
+    const preset = findCameraPreset(this.presets, ref);
     if (!preset) return;
-    this.activePreset = index;
+    this.activePreset = ref;
+    this.aimPrimary(preset);
+  }
+
+  private aimPrimary(preset: CameraPreset): void {
+    if (preset.tablet) this.camera.layers.enable(TABLET_LAYER);
+    else this.camera.layers.disable(TABLET_LAYER);
     this.controls.maxPolarAngle = getPresetPolarLimit(preset);
     this.camera.position.copy(preset.position);
     this.controls.target.copy(preset.target);
@@ -297,10 +379,18 @@ export class InstallationScene {
    * Start the render loop.
    */
   start(): void {
+    if (this.animFrameId) return;
     const animate = () => {
       this.animFrameId = requestAnimationFrame(animate);
       this.controls.update();
-      this.composer.render();
+      if (!this.viewWidth || !this.viewHeight) return;
+      renderPanes(this.renderer, this.panes, this.viewWidth, this.viewHeight, pane => {
+        if (pane.primary) this.composer.render();
+        else {
+          const camera = this.secondaryCameras.get(pane.id);
+          if (camera) this.renderer.render(this.scene, camera);
+        }
+      });
     };
     animate();
   }
@@ -318,11 +408,14 @@ export class InstallationScene {
   dispose(): void {
     this.resizeObserver.disconnect();
     this.stop();
+    this.controls.dispose();
+    this.orbitSurface.remove();
     this.disposeRig();
     this.ground.geometry.dispose();
     this.ground.material.dispose();
-    this.renderer.dispose();
     this.composer.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
   }
 }
 
