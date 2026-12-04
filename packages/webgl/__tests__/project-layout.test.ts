@@ -159,6 +159,27 @@ describe('3D project preview', () => {
     expect(rightIndicator.emissive.getHex()).toBe(0);
   });
 
+  it('accepts ring coordinate rounding but rejects a materially different ring layout', () => {
+    const { config, layout } = resolvePreviewProject({
+      ...document, siteLayout: undefined, config: { layout: { kind: 'ring', count: 6 } }
+    });
+    const controller = new StateController(config, layout);
+    const grid = Array.from({ length: 6 }, () => ({ h: 120, s: 100, b: 100 }));
+    const rounded = layout!.fixtures.map(f => ({
+      ...f, x: Number(f.x.toFixed(15)), y: Number(f.y.toFixed(15))
+    }));
+    expect(rounded).not.toEqual(layout!.fixtures);
+    controller.handleMessage({ type: 'layout', layout: { ...layout, fixtures: rounded } });
+    controller.handleMessage({ type: 'state', grid });
+    expect(controller.liveLayoutStatus).toBe('matched');
+    expect(controller.state.beams[0].color).toEqual([0, 1, 0]);
+    const moved = rounded.map((f, i) => i ? f : { ...f, x: f.x + 0.01 });
+    controller.handleMessage({ type: 'layout', layout: { ...layout, fixtures: moved } });
+    controller.handleMessage({ type: 'state', grid });
+    expect(controller.liveLayoutStatus).toBe('mismatch');
+    expect(controller.state.beams[0].color).toEqual([1, 1, 1]);
+  });
+
   it('rejects bubble machines assigned to a frame that does not exist', () => {
     const bubbleMachines = [{ id: 'unknown', frameId: 'F6', rightM: 1.5, depthM: 0 }];
     expect(() => resolvePreviewProject({ ...document, siteLayout: { ...document.siteLayout, bubbleMachines } }))

@@ -2,6 +2,11 @@ import type { Layout } from '@wavegrid/layout/client';
 
 import { type BeamState, createDefaultBeams, createDefaultState, hsbToRgb, type InstallationConfig, type InstallationState, type TimeOfDay } from '../installation/BeamState';
 
+function sameCoordinate(actual: unknown, expected: number): boolean {
+  return typeof actual === 'number' && Number.isFinite(actual) &&
+    Math.abs(actual - expected) <= 1e-12 * Math.max(1, Math.abs(expected));
+}
+
 export type StateChangeCallback = (state: InstallationState) => void;
 
 /**
@@ -40,7 +45,7 @@ export class StateController {
     return expected.fixtures.every((f, i) => {
       const other = fixtures[i];
       return other && other.index === f.index && other.label === f.label && other.kind === f.kind &&
-        other.x === f.x && other.y === f.y && other.row === f.row && other.col === f.col;
+        sameCoordinate(other.x, f.x) && sameCoordinate(other.y, f.y) && other.row === f.row && other.col === f.col;
     }) ? 'matched' : 'mismatch';
   }
 
