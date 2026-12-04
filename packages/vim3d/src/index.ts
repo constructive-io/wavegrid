@@ -97,7 +97,6 @@ export function parseVim3dScene(path: string, { readFile, metadata }: Vim3dScene
   const cameras = [initial];
   const geometry: Geometry[] = [];
   const names = new Map<string, Entity>([['Cam0', initial]]);
-  let cameraSequence = 1;
 
   function requireCurrent<T extends Entity['kind']>(kind: T): Extract<Entity, { kind: T }> {
     if (current?.kind !== kind) throw new Error(`Select a ${kind} first.`);
@@ -127,8 +126,9 @@ export function parseVim3dScene(path: string, { readFile, metadata }: Vim3dScene
       return;
     case 'add':
       if (args[0] === 'cam' || args[0] === 'camera') {
+        let cameraSequence = 0;
         while (names.has(`Cam${cameraSequence}`)) cameraSequence++;
-        current = newCamera(`Cam${cameraSequence++}`);
+        current = newCamera(`Cam${cameraSequence}`);
         active = current;
         names.set(current.view.name, current);
         cameras.push(current);

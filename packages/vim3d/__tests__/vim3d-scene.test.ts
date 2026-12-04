@@ -41,8 +41,13 @@ view cam Overview
   expect(scene.camera).toEqual([
     { name: 'Overview', position: [4, 5, 6], target: [0, 0, 0] },
     { name: 'Cam0', position: [1, 2, 3], target: [0, 1, 0] },
-    { name: 'Cam2', position: [-16, 10, -16], target: [0, 1, 0] }
+    { name: 'Cam1', position: [-16, 10, -16], target: [0, 1, 0] }
   ]);
+});
+
+test('reuses the lowest free automatic camera name after a rename', () => {
+  const scene = convert('vim3d 2\nadd cam\nname Overview\nadd cam\nview cam Cam1\n');
+  expect(scene.camera?.map(({ name }) => name)).toEqual(['Cam1', 'Overview']);
 });
 
 test.each(['load asset.obj', 'add light', 'at 2 add cube', 'view bgcolor 0 0 0'])(
