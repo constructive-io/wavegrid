@@ -16,14 +16,14 @@ export function PowerTab({ status, connected, send }: {
   const [group, setGroup] = useState('');
   const plugs = status?.plugs ?? [];
   const groups = [...new Set(plugs.flatMap(plug => plug.group ? [plug.group] : []))];
-  const target = groups.includes(group) ? group : '';
+  const missingGroup = group !== '' && !groups.includes(group);
   const running = connected ? status?.running : null;
   const ready = connected && plugs.length > 0;
-  const onlineTarget = plugs.some(plug => plug.online && (!target || plug.group === target));
+  const onlineTarget = plugs.some(plug => plug.online && (!group || plug.group === group));
   const validSeconds = (value: string, max: number) => Number(value) >= SHELLY_TIMING.minSeconds && Number(value) <= max;
   const action = (action: string, fields: Record<string, unknown> = {}) => send({ type: 'shelly_control', action, ...fields });
   const start = (kind: 'burst' | 'wave') => action(kind, {
-    ...(target && { group: target }), pulseSeconds: Number(pulse),
+    ...(group && { group }), pulseSeconds: Number(pulse),
     ...(kind === 'wave' && { stepSeconds: Number(step), direction })
   });
   const blocked = !ready || !onlineTarget || !!running || !validSeconds(pulse, SHELLY_TIMING.maxPulseSeconds);
@@ -38,7 +38,7 @@ export function PowerTab({ status, connected, send }: {
       <p role="status" className="text-sm text-text-2">
         {!connected ? 'Disconnected' : !status ? 'Waiting for plugs…' :
           running === 'stopping' ? 'Stopping plugs…' : running ? `${running === 'burst' ? 'Burst' : 'Wave'} running` :
-            target ? `Target: ${target}` : 'Target: All plugs'}
+            missingGroup ? 'Selected group is unavailable' : group ? `Target: ${group}` : 'Target: All plugs'}
       </p>
       <ul className="space-y-2">
         {plugs.map(plug => (
@@ -72,9 +72,11 @@ export function PowerTab({ status, connected, send }: {
               <option value="forward">Forward</option><option value="reverse">Reverse</option>
             </select>
           </label>
-          {groups.length > 0 && <label className="grid gap-1 text-sm">Target
-            <select className={input} value={target} onChange={event => setGroup(event.target.value)}>
-              <option value="">All plugs</option>{groups.map(group => <option key={group}>{group}</option>)}
+          {(groups.length > 0 || missingGroup) && <label className="grid gap-1 text-sm">Target
+            <select className={input} value={group} onChange={event => setGroup(event.target.value)}>
+              <option value="">All plugs</option>
+              {missingGroup && <option value={group} disabled>{group} (unavailable)</option>}
+              {groups.map(group => <option key={group} value={group}>{group}</option>)}
             </select>
           </label>}
         </div>

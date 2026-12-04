@@ -9,7 +9,7 @@ const payload = {
   type: 'shelly_status',
   running: null,
   plugs: [
-    { id: 'a', label: 'First plug', group: 'Frame 1', online: true, busy: false, on: true },
+    { id: 'a', label: 'First plug', group: 'Frame  1', online: true, busy: false, on: true },
     { id: 'b', label: 'Second plug', online: false, busy: false, on: null }
   ]
 };
@@ -26,7 +26,8 @@ it('renders online/offline controls, bursts and waves, and collapsed timing pref
   expect(html).toContain('>Burst</button>');
   expect(html).toContain('>Wave</button>');
   expect(html).toContain('>Stop all plugs</button>');
-  expect(html).toContain('Frame 1 · Online');
+  expect(html).toContain('Frame  1 · Online');
+  expect(html).toContain('<option value="Frame  1">Frame  1</option>');
   expect(html).toMatch(/aria-label="First plug" aria-checked="true"[^>]*>On<\/button>/);
   expect(html).toMatch(/aria-label="Second plug" aria-checked="false"[^>]*disabled=""[^>]*>—<\/button>/);
   expect(html).toMatch(/<details class="[^"]+"><summary[^>]*>Advanced<\/summary>/);
