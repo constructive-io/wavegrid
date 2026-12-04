@@ -1,3 +1,6 @@
+import { Raycaster, Vector3 } from 'three';
+
+import { createSceneModels } from '../src/scene/SceneModels';
 import { previewOpenError, readSelectedScene } from '../src/scene/SceneSource';
 import { vim3dSceneSource } from '../src/scene/Vim3dScene';
 
@@ -30,4 +33,14 @@ test('does not read unselected includes', async () => {
   await expect(readSelectedScene([vim3dSceneSource], [
     file('root.vim3d', 'vim3d 2\ninclude missing.vim3d\n')
   ])).rejects.toThrow("root.vim3d:2: include: no file 'missing.vim3d'");
+});
+
+test('a Vim3D ring is visible from both faces', async () => {
+  const scene = await readSelectedScene([vim3dSceneSource], [file('ring.vim3d', 'add ring\nname Ring\n')]);
+  const ring = createSceneModels(scene.nodes).group.getObjectByName('Ring')!;
+  ring.updateMatrixWorld(true);
+  for (const z of [-1, 1]) {
+    const ray = new Raycaster(new Vector3(10, 0, z), new Vector3(0, 0, -z));
+    expect(ray.intersectObject(ring)).not.toHaveLength(0);
+  }
 });

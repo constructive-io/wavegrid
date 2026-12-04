@@ -30,7 +30,7 @@ function newCamera(name: string): Camera {
 }
 
 function newGeometry(shape?: Mesh['shape'], position?: Vector3): Geometry {
-  const material = shape ? { position, mesh: { shape, color: 0xcccccc } } : undefined;
+  const material = shape ? { position, mesh: { shape, color: 0xcccccc, doubleSided: shape.kind === 'ring' } } : undefined;
   return {
     kind: 'geometry', basis: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], material,
     node: { position: [0, 0, 0], scale: [1, 1, 1], children: material ? [material] : [] }
