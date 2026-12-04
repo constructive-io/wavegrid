@@ -120,7 +120,12 @@ export function parseProjectFile(raw: unknown): ProjectFile {
   if (raw.description != null && typeof raw.description !== 'string') problems.push('"description" must be a string');
   if (!isObject(raw.config)) {
     problems.push('"config" must be an object');
-  } else if (raw.config.layout != null || raw.config.bindings !== undefined) {
+  } else {
+    if (raw.config.scene !== undefined && (typeof raw.config.scene !== 'string' || !raw.config.scene.trim())) {
+      problems.push('config.scene must be a non-empty path.');
+    }
+  }
+  if (isObject(raw.config) && (raw.config.layout != null || raw.config.bindings !== undefined)) {
     let layout;
     try {
       layout = resolveLayout((raw.config.layout ?? DEFAULT_CONFIG.layout) as WavegridConfig['layout']);

@@ -24,7 +24,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isRef(value: unknown): value is string {
-  return typeof value === 'string' && value.length > 0 && !/\s/.test(value);
+  return typeof value === 'string' && value.trim().length > 0;
 }
 
 export function bindingLayoutKey(layout: BindingLayout): string {
@@ -35,7 +35,7 @@ export function bindingLayoutKey(layout: BindingLayout): string {
   ]);
 }
 
-export function resolveBindings(value: unknown, layout: BindingLayout): BindingIndex {
+export function resolveBindings(value: unknown, layout: BindingLayout, placements?: ReadonlySet<string>): BindingIndex {
   const bindings = new Map<string, readonly number[]>();
   if (value === undefined) return bindings;
   if (!isRecord(value) || !Array.isArray(value.targets)) {
@@ -45,7 +45,8 @@ export function resolveBindings(value: unknown, layout: BindingLayout): BindingI
     throw new Error('Bindings do not match the layout revision.');
   }
   for (const target of value.targets) {
-    if (!isRecord(target) || !isRef(target.ref)) throw new Error('Each binding needs a non-empty name without spaces.');
+    if (!isRecord(target) || !isRef(target.ref)) throw new Error('Each binding needs a non-empty name.');
+    if (placements && !placements.has(target.ref)) throw new Error(`Unknown scene placement "${target.ref}".`);
     if (bindings.has(target.ref)) throw new Error(`Duplicate binding "${target.ref}".`);
     const indices: unknown[] = Array.isArray(target.fixtures) ? target.fixtures : [target.fixtures];
     const fixtures = new Set<number>();

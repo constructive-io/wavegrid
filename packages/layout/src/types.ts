@@ -247,6 +247,7 @@ export interface ShellyConfig {
 
 export interface WavegridConfig {
   layout: LayoutSpec;
+  scene?: string;
   bindings?: FixtureBindings;
   stations?: StationConfig;
   aircraftLockout?: AircraftLockoutSettings;

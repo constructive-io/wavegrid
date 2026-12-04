@@ -1,8 +1,7 @@
-import { type Fixture, type Layout, type LayoutSpec, resolveLayout } from '@wavegrid/layout/client';
+import { asObject, findFixtureFrame, type Fixture, fixtureFrames, FRAME_DECK_HEIGHT, type Layout, type LayoutSpec, offsetPoint, parseSiteLayout, resolveLayout, type SiteLayout } from '@wavegrid/layout/client';
 
 import type { PreviewScene, SceneSource } from '../scene/SceneSource';
 import { type BeamFixture, DEFAULT_CONFIG, FT } from './BeamState';
-import { asObject, FRAME_DECK_HEIGHT, offsetPoint, parseSiteLayout, type SiteLayout } from './SiteLayout';
 import { createSiteNodes } from './SiteModels';
 
 export const DEFAULT_PROJECT: PreviewScene = {
@@ -65,10 +64,10 @@ function placeInPlaza(layout: Layout): BeamFixture[] {
 }
 
 function placeOnFrames(layout: Layout, site: SiteLayout): BeamFixture[] {
-  const frames = [...site.frames].sort((a, b) => b.id.length - a.id.length);
+  const frames = fixtureFrames(site.frames);
   const mounts = new Map(frames.map(frame => [frame.id, [] as Fixture[]]));
   for (const fixture of layout.fixtures) {
-    const frame = frames.find(({ id }) => fixture.label === id || fixture.label.startsWith(`${id}-`));
+    const frame = findFixtureFrame(fixture.label, frames);
     if (!frame) throw new Error(`Fixture "${fixture.label}" has no matching site frame.`);
     mounts.get(frame.id)!.push(fixture);
   }

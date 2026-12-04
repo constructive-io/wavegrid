@@ -1,35 +1,8 @@
-import type { Layout } from '@wavegrid/layout/client';
+import type { Layout, SceneEnvironment, SceneNode, SceneView } from '@wavegrid/layout/client';
 
 import type { InstallationConfig } from '../installation/BeamState';
 
-export type Vector3 = [number, number, number];
-
-export interface SceneView {
-  name: string;
-  position: Vector3;
-  target: Vector3;
-}
-
-export interface SceneEnvironment {
-  groundColor?: number;
-}
-
-export interface SceneNode {
-  name?: string;
-  position?: Vector3;
-  rotation?: Vector3;
-  scale?: Vector3;
-  children?: SceneNode[];
-  mesh?: {
-    shape:
-      | { kind: 'box'; size: Vector3 }
-      | { kind: 'cone'; radius: number; height: number; segments: number }
-      | { kind: 'ring'; innerRadius: number; outerRadius: number };
-    color: number;
-    powerId?: string;
-    unlit?: boolean;
-  };
-}
+export type { SceneView } from '@wavegrid/layout/client';
 
 export interface PreviewScene {
   name: string;

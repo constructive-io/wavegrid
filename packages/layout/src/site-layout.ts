@@ -32,6 +32,14 @@ export interface SiteLayout {
 
 export const FRAME_DECK_HEIGHT = 0.75;
 
+export function fixtureFrames(frames: readonly SiteFrame[]): SiteFrame[] {
+  return [...frames].sort((a, b) => b.id.length - a.id.length);
+}
+
+export function findFixtureFrame(label: string, frames: readonly SiteFrame[]): SiteFrame | undefined {
+  return frames.find(({ id }) => label === id || label.startsWith(`${id}-`));
+}
+
 export function asObject(value: unknown, path: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error(`${path} must be an object`);

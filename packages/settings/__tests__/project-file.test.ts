@@ -50,9 +50,13 @@ describe('project files', () => {
       targets: [{ ref: 'tower-east', fixtures: [0, 1] }]
     };
     project.config.bindings = bindings;
+    project.config.scene = 'scenes/tower.scene.json';
     store.openProjectFile(file, project);
     store.saveProjectFile('venue');
     expect(parseProjectFile(JSON.parse(fs.readFileSync(file, 'utf8'))).config.bindings).toEqual(bindings);
+    expect(store.getProjectConfig('venue')?.scene).toBe('scenes/tower.scene.json');
+    expect(parseProjectFile(JSON.parse(fs.readFileSync(file, 'utf8'))).config.scene).toBe('scenes/tower.scene.json');
+    expect(() => parseProjectFile({ ...project, config: { ...project.config, scene: [] } })).toThrow('config.scene must be a non-empty path');
     project.config.layout = DEFAULT_CONFIG.layout;
     expect(() => parseProjectFile(project)).toThrow('config.bindings: Bindings do not match the layout revision.');
   });

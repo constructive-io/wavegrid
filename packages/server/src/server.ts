@@ -1,5 +1,5 @@
 import { advertise, type AdvertiseHandle } from '@wavegrid/discovery';
-import { type BindingIndex, resolveBindings, resolveTarget, targetCatalog } from '@wavegrid/fixture-bindings';
+import { resolveTarget, targetCatalog } from '@wavegrid/fixture-bindings';
 import { type Layout, loadWavegridConfig, type ResolvedConfig } from '@wavegrid/layout';
 import {
   cannonPoints,
@@ -38,6 +38,7 @@ import type {
   SyncUpdateMessage,
   SystemStatus
 } from './protocol';
+import { loadFixtureBindings } from './scene-bindings';
 import { applyScene, scenes } from './scenes';
 
 export interface ServerHandle {
@@ -328,14 +329,9 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ noServer: true });
 const liveness = new Map<WebSocket, LivenessState>();
-const bindings: BindingIndex = (() => {
-  try {
-    return resolveBindings(resolved.config.bindings, layout);
-  } catch (error) {
-    console.warn(`  ⚠ Fixture bindings disabled: ${(error as Error).message}`);
-    return new Map();
-  }
-})();
+const projectLink = resolved.config.scene === undefined ? null : resolveSyncTarget();
+const bindings = loadFixtureBindings(layout, resolved.config.bindings, resolved.config.scene,
+  projectLink?.store.getProjectFileLink(projectLink.project)?.path);
 const extensions: ReturnType<typeof loadBrainExtensions> = loadBrainExtensions(resolved, {
   getProject: resolveSyncTarget,
   publish: (audience, payload) => {
