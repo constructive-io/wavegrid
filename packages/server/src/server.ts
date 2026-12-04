@@ -1,4 +1,5 @@
 import { advertise, type AdvertiseHandle } from '@wavegrid/discovery';
+import { type BindingIndex, resolveBindings, resolveTarget, targetCatalog } from '@wavegrid/fixture-bindings';
 import { type Layout, loadWavegridConfig, type ResolvedConfig } from '@wavegrid/layout';
 import {
   cannonPoints,
@@ -327,6 +328,14 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ noServer: true });
 const liveness = new Map<WebSocket, LivenessState>();
+const bindings: BindingIndex = (() => {
+  try {
+    return resolveBindings(resolved.config.bindings, layout);
+  } catch (error) {
+    console.warn(`  ⚠ Fixture bindings disabled: ${(error as Error).message}`);
+    return new Map();
+  }
+})();
 const extensions: ReturnType<typeof loadBrainExtensions> = loadBrainExtensions(resolved, {
   getProject: resolveSyncTarget,
   publish: (audience, payload) => {
@@ -336,7 +345,7 @@ const extensions: ReturnType<typeof loadBrainExtensions> = loadBrainExtensions(r
     const targets = [...wss.clients].filter(ws => ws.readyState === WebSocket.OPEN && extensions.receiverDeviceId(ws) === deviceId);
     return targets.length === 1 && sendToClient(targets[0], JSON.stringify(payload));
   }
-}, shelly);
+}, shelly, bindings);
 
 function* fullClients() {
   for (const ws of wss.clients) if (!extensions.isScoped(ws)) yield ws;
@@ -800,6 +809,7 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   // Send the resolved layout first — the single source of truth for geometry —
   // so UI and receiver render/route from the same fixtures the server uses.
   sendToClient(ws, JSON.stringify({ type: 'layout', layout, runMode: RUN_MODE }));
+  if (payload && bindings.size) sendToClient(ws, JSON.stringify(targetCatalog(bindings)));
   // Send initial state + orientation
   const initGrid = maskInhibitedOutput(remapGridForUi(
     grid.map(c => ({ h: c.h, s: c.s, b: c.b })),
@@ -908,6 +918,19 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   }
 });
 
+function paintLogical(cells: readonly ({ idx: number } & Partial<CannonState>)[]) {
+  currentAnimation = null;
+  cancelPlaylistIfActive();
+  patternEngine.stop();
+  deactivatePool();
+  for (const { idx, h, s, b } of cells) setCannonTarget(grid, idx, h, s, b, currentAttack);
+  broadcastCommand({
+    action: 'paint',
+    cells: cells.map(({ idx, h, s, b }) => ({ idx, h: h ?? 0, s: s ?? 0, b: b ?? 0 }))
+  });
+  scheduleSave();
+}
+
 function handleMessage(msg: any, ws?: WebSocket) {
   if (extensions.operatorMessage(msg, ws)) return;
   switch (msg.type) {
@@ -962,21 +985,14 @@ function handleMessage(msg: any, ws?: WebSocket) {
     break;
   case 'cannon': {
     // A plain paint stroke takes the grid, as on the receiver (which drops its pattern on 'paint').
-    currentAnimation = null;
-    cancelPlaylistIfActive();
-    patternEngine.stop();
-    deactivatePool();
     const gi = mapUiToGrid(msg.index, GRID_COLUMNS, GRID_ROWS, orientation);
-    setCannonTarget(
-      grid,
-      gi,
-      msg.h ?? undefined,
-      msg.s ?? undefined,
-      msg.b ?? undefined,
-      currentAttack
-    );
-    broadcastCommand({ action: 'paint', cells: [{ idx: gi, h: msg.h ?? 0, s: msg.s ?? 0, b: msg.b ?? 0 }] });
-    scheduleSave();
+    paintLogical([{ idx: gi, h: msg.h ?? undefined, s: msg.s ?? undefined, b: msg.b ?? undefined }]);
+    break;
+  }
+  case 'target': {
+    if (calibrationMode || (ws && extensions.audience(ws) !== 'operator')) break;
+    const target = resolveTarget(msg, bindings);
+    if (target) paintLogical(target.indices.map(idx => ({ idx, ...target.color })));
     break;
   }
   case 'projector': {

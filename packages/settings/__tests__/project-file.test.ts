@@ -2,7 +2,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-import { DEFAULT_CONFIG } from '@wavegrid/layout';
+import { bindingLayoutKey } from '@wavegrid/fixture-bindings';
+import { DEFAULT_CONFIG, resolveLayout } from '@wavegrid/layout';
 
 import { openStore, parseProjectFile, type ProjectFile } from '../src';
 
@@ -40,6 +41,22 @@ function writeJson(file: string, data: unknown): void {
 }
 
 describe('project files', () => {
+  it('round-trips fixture bindings and rejects them against a different layout revision', () => {
+    const store = openStore({ baseDir: tmp('wg-pf-store-') });
+    const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');
+    const project = sampleFile();
+    const bindings = {
+      layout: bindingLayoutKey(resolveLayout(project.config.layout!)),
+      targets: [{ ref: 'tower-east', fixtures: [0, 1] }]
+    };
+    project.config.bindings = bindings;
+    store.openProjectFile(file, project);
+    store.saveProjectFile('venue');
+    expect(parseProjectFile(JSON.parse(fs.readFileSync(file, 'utf8'))).config.bindings).toEqual(bindings);
+    project.config.layout = DEFAULT_CONFIG.layout;
+    expect(() => parseProjectFile(project)).toThrow('config.bindings: Bindings do not match the layout revision.');
+  });
+
   it('round-trips Shelly settings without exporting the device password', () => {
     const store = openStore({ baseDir: tmp('wg-pf-store-') });
     const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');

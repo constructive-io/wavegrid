@@ -1,3 +1,4 @@
+import { readTargetCatalog } from '@wavegrid/fixture-bindings';
 import type { PoolSnapshot } from '@wavegrid/pool';
 import { parseShellyStatus, type ShellyStatusMessage } from '@wavegrid/shelly-ui';
 import { isStationMode, type StationMode, type StationProjection } from '@wavegrid/stations';
@@ -114,6 +115,7 @@ function aircraftStatus(value: unknown): AircraftStatus | undefined {
 
 export interface SocketSnapshot {
   grid: CannonColor[];
+  targetRefs: string[];
   stationLayout?: StationProjection;
   stationMode?: StationMode;
   stationOpen?: boolean;
@@ -136,6 +138,7 @@ export const SOCKET_FEED_STALE_MS = 8_000;
 export function createSocketSnapshot(now = 0): SocketSnapshot {
   return {
     grid: [],
+    targetRefs: [],
     orientation: { rotation: 0, flipH: false, flipV: false },
     playlistState: null,
     settings: null,
@@ -171,6 +174,10 @@ export function applySocketMessage(
   if (!msg || typeof msg !== 'object') return snapshot;
   const message = msg as Record<string, unknown>;
   switch (message.type) {
+  case 'target_catalog': {
+    const targetRefs = readTargetCatalog(message);
+    return targetRefs ? { ...snapshot, targetRefs, lastMessageAt: now } : snapshot;
+  }
   case 'aircraft_lockout':
     return { ...snapshot, aircraftLockout: aircraftStatus(message), lastMessageAt: now };
   case 'shelly_status': {

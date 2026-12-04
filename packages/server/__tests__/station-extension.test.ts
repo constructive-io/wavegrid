@@ -1,3 +1,4 @@
+import { bindingLayoutKey } from '@wavegrid/fixture-bindings';
 import { loadWavegridConfig, resolveLayout } from '@wavegrid/layout';
 import { openStore } from '@wavegrid/settings';
 import { stationLayoutKey } from '@wavegrid/stations';
@@ -30,6 +31,10 @@ test('the brain extension host isolates station painting from other fixtures and
     const config = {
       layout,
       server: { port: 0, host: '127.0.0.1' },
+      bindings: {
+        layout: bindingLayoutKey(resolveLayout(layout)),
+        targets: [{ ref: 'north-cannon', fixtures: 0 }, { ref: 'cross-station', fixtures: [0, 1] }]
+      },
       stations: {
         enabled: true,
         layout: stationLayoutKey(resolveLayout(layout)),
@@ -109,7 +114,13 @@ test('the brain extension host isolates station painting from other fixtures and
     expect(receiver.overlay()).toEqual(expect.arrayContaining([{ idx: projector, ...red }, { idx: 1, ...blue }]));
     expect(receiver.frames.slice(first).filter(frame => frame.type === 'command')
       .map(frame => frame.action).filter(action => action !== 'keepalive')).toEqual(['stationOverlay', 'stationOverlay']);
-    expect(clientA.frames.every(frame => ['station_layout', 'state'].includes(frame.type))).toBe(true);
+    expect(clientA.frames.every(frame => ['station_layout', 'target_catalog', 'state'].includes(frame.type))).toBe(true);
+    expect(clientA.frames.find(frame => frame.type === 'target_catalog')?.refs).toEqual(['north-cannon']);
+    expect(clientB.frames.find(frame => frame.type === 'target_catalog')).toBeUndefined();
+    clientA.send({ type: 'target', ref: 'cross-station', ...blue });
+    clientA.send({ type: 'target', ref: 'north-cannon', ...blue });
+    await waitFor(() => receiver.overlay()?.some((cell: { idx: number; h: number }) => cell.idx === 0 && cell.h === 240));
+    expect(receiver.frames.slice(first).filter(frame => frame.action === 'stationOverlay')).toHaveLength(3);
     full.send({ type: 'master_brightness', value: 0.2 });
     await waitFor(() => receiver.frames.some(frame => frame.action === 'setBrightness' && frame.value === 20));
     const returningReceiver = await dial({ key: 'station-test-receiver' });
@@ -183,6 +194,17 @@ test('the brain extension host isolates station painting from other fixtures and
     store.saveProjectConfig('demo', { ...config, stations: { ...config.stations, enabled: false } });
     await waitFor(() => clientB.ws.readyState === WebSocket.CLOSED);
     expect(full.ws.readyState).toBe(WebSocket.OPEN);
+
+    expect(full.frames.find(frame => frame.type === 'target_catalog')?.refs).toEqual(['north-cannon', 'cross-station']);
+    const expectedPaint = { type: 'command', action: 'paint', cells: [{ idx: 0, ...red }, { idx: 1, ...red }] };
+    const beforeTarget = receiver.frames.length;
+    receiver.send({ type: 'target', ref: 'cross-station', ...red });
+    receiver.send({ type: 'system_status' });
+    await waitFor(() => receiver.frames.slice(beforeTarget).some(frame => frame.type === 'system_status'));
+    expect(receiver.frames.slice(beforeTarget)).not.toContainEqual(expectedPaint);
+    full.send({ type: 'target', ref: 'cross-station', ...red, indices: [projector] });
+    await waitFor(() => receiver.frames.slice(beforeTarget).some(frame => frame.action === 'paint'));
+    expect(receiver.frames.slice(beforeTarget)).toContainEqual(expectedPaint);
   } finally {
     for (const socket of sockets) socket.terminate();
     handle?.stop();

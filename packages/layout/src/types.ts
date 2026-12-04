@@ -8,6 +8,7 @@
  */
 
 import type { AircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
+import type { FixtureBindings } from '@wavegrid/fixture-bindings';
 import type { StationConfig } from '@wavegrid/stations';
 
 import type { UnifiedRouting } from './routing';
@@ -246,6 +247,7 @@ export interface ShellyConfig {
 
 export interface WavegridConfig {
   layout: LayoutSpec;
+  bindings?: FixtureBindings;
   stations?: StationConfig;
   aircraftLockout?: AircraftLockoutSettings;
   shelly?: ShellyConfig;

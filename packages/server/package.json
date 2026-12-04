@@ -37,6 +37,7 @@
     "7x7"
   ],
   "dependencies": {
+    "@wavegrid/fixture-bindings": "workspace:*",
     "@wavegrid/aircraft-lockout": "workspace:*",
     "@wavegrid/stations": "workspace:*",
     "@wavegrid/animations": "workspace:*",

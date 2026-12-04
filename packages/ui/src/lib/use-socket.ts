@@ -1,3 +1,4 @@
+import { type TargetColor, targetMessage } from '@wavegrid/fixture-bindings';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
@@ -142,11 +143,16 @@ export function useSocket(
       wsRef.current.send(JSON.stringify(msg));
     }
   }, []);
+  const sendTarget = useCallback((ref: string, color: TargetColor) => {
+    send(targetMessage(ref, color));
+  }, [send]);
 
   return {
     connected: connection.state === 'open',
     connection,
     grid: snapshot.grid,
+    targetRefs: snapshot.targetRefs,
+    sendTarget,
     stationLayout: snapshot.stationLayout,
     stationMode: snapshot.stationMode,
     stationOpen: snapshot.stationOpen,
