@@ -13,7 +13,7 @@ The viewer previews project geometry on its own. For live beam animation, the co
 
 ```sh
 # From repo root
-pnpm --filter @wavegrid/vim3d... build # once, if workspace packages aren't built
+pnpm --filter '@wavegrid/webgl^...' build # once, if workspace packages aren't built
 pnpm dev:webgl
 ```
 
@@ -49,7 +49,15 @@ Start an animation in the controller UI, then open **Connect live animation** in
 | **Beam Height** | Visible beam length (100–3000 ft) |
 | **Beam Width** | Beam diameter scale (0.2–3) |
 | **Debug overlay** | Footprint outline + beam position markers |
-| **Hover** | Shows beam ID, row/col, RGB, intensity |
+| **Split view** | Show an overview and Ben’s iPad together; toggle off for a single camera |
+| **Hover** | Shows beam ID, row/col, RGB, intensity using the camera under the pointer |
+
+The primary view has orbit controls, camera presets, and bloom. The tablet
+close-up mirrors fixture colors and is read-only. The default panes sit side by
+side in landscape and stack in portrait. To customize them when embedding the
+viewer, pass `views` to `InstallationScene`: each pane has an ID, a camera preset
+reference, and a normalized rectangle measured from the top left. See
+`src/ui/ViewLayouts.ts` for an example.
 | **Orbit** | Click and drag to orbit the scene |
 
 ## WebSocket Protocol

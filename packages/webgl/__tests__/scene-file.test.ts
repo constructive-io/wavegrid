@@ -6,7 +6,7 @@ import { resolvePreviewProject, wavegridSceneSource } from '../src/installation/
 import { resolveSceneFile, sceneFileSource } from '../src/scene/SceneFile';
 import { createSceneModels } from '../src/scene/SceneModels';
 import { readScene } from '../src/scene/SceneSource';
-import { getCameraPresets, getPresetPolarLimit } from '../src/ui/CameraPresets';
+import { getCameraPresets, getPresetPolarLimit, getSceneCameraPresets, resolveCameraPreset } from '../src/ui/CameraPresets';
 
 const file = {
   wavegrid: 'scene', version: 1, name: 'Mixed fixtures',
@@ -22,6 +22,28 @@ const file = {
 };
 
 describe('Wavegrid scene files', () => {
+  it('resolves pane camera refs by their exact authored name', () => {
+    const overhead = { name: 'From above', position: [0, 10, 0], target: [0, 0, 0] };
+    const preview = resolveSceneFile({ ...file, camera: [...file.camera, overhead] });
+    const presets = getSceneCameraPresets(preview.camera!);
+    expect(resolveCameraPreset(presets, 'From above').position.toArray()).toEqual(overhead.position);
+    expect(resolveCameraPreset(presets, 'unknown').ref).toBe('Front');
+  });
+
+  it('warns about duplicate labels but retains first-match and index camera refs', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const other = { ...file.camera[0], position: [5, 4, 3] };
+      const preview = resolveSceneFile({ ...file, camera: [...file.camera, other] });
+      const presets = getSceneCameraPresets(preview.camera!);
+      expect(resolveCameraPreset(presets, 'Front').position.toArray()).toEqual(file.camera[0].position);
+      expect(resolveCameraPreset(presets, 1).position.toArray()).toEqual(other.position);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('duplicate camera names'));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('preserves logical fixture order while resolving world mounts, props and views', () => {
     const preview = resolveSceneFile(file);
     expect(preview.config.fixtures).toMatchObject([

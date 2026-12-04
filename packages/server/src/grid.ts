@@ -1,3 +1,5 @@
+import { mapGridIndex } from '@wavegrid/layout';
+
 export interface CannonState {
   h: number; // hue 0–360
   s: number; // saturation 0–100
@@ -200,64 +202,27 @@ export function defaultOrientation(): Orientation {
 }
 
 /**
- * Map a UI grid index through the orientation transform to a server grid index.
- * UI sends index in its own coordinate space; we remap to the physical grid.
+ * Map a show grid index to its output fixture under the current orientation.
  */
-export function mapUiToGrid(uiIndex: number, columns: number, rows: number, orient: Orientation): number {
-  if (columns <= 0 || rows <= 0) return uiIndex; // ring/1D layouts have no grid transform
-  let r = Math.floor(uiIndex / columns);
-  let c = uiIndex % columns;
-
-  // Apply flips first (in UI space)
-  if (orient.flipH) c = columns - 1 - c;
-  if (orient.flipV) r = rows - 1 - r;
-
-  // Apply rotation (UI → grid)
-  let gr: number, gc: number;
-  switch (orient.rotation) {
-  case 90:  gr = c;             gc = rows - 1 - r;    break;
-  case 180: gr = rows - 1 - r;  gc = columns - 1 - c; break;
-  case 270: gr = columns - 1 - c; gc = r;              break;
-  default:  gr = r;              gc = c;               break;
-  }
-
-  const idx = gr * columns + gc;
-  return idx >= 0 && idx < rows * columns ? idx : uiIndex;
+export function mapUiToGrid(uiIndex: number, columns: number, rows: number, orient: Orientation, count?: number): number {
+  return mapGridIndex(uiIndex, columns, rows, orient, false, count);
 }
 
 /**
- * Map a server grid index back to UI coordinate space for broadcasts.
+ * Find the show grid index that renders to a given output fixture.
  */
-export function mapGridToUi(gridIndex: number, columns: number, rows: number, orient: Orientation): number {
-  if (columns <= 0 || rows <= 0) return gridIndex; // ring/1D layouts have no grid transform
-  const gr = Math.floor(gridIndex / columns);
-  const gc = gridIndex % columns;
-
-  // Inverse rotation (grid → UI)
-  let r: number, c: number;
-  switch (orient.rotation) {
-  case 90:  r = rows - 1 - gc;    c = gr;              break;
-  case 180: r = rows - 1 - gr;    c = columns - 1 - gc; break;
-  case 270: r = gc;                c = columns - 1 - gr; break;
-  default:  r = gr;                c = gc;               break;
-  }
-
-  // Inverse flips
-  if (orient.flipH) c = columns - 1 - c;
-  if (orient.flipV) r = rows - 1 - r;
-
-  const idx = r * columns + c;
-  return idx >= 0 && idx < rows * columns ? idx : gridIndex;
+export function mapGridToUi(gridIndex: number, columns: number, rows: number, orient: Orientation, count?: number): number {
+  return mapGridIndex(gridIndex, columns, rows, orient, true, count);
 }
 
 /**
- * Remap an entire grid array from server order to UI order.
+ * Show the same fixture order as the receiver output.
  */
 export function remapGridForUi<T>(grid: T[], columns: number, rows: number, orient: Orientation): T[] {
-  if (orient.rotation === 0 && !orient.flipH && !orient.flipV) return grid;
+  if (columns <= 0 || rows <= 0 || orient.rotation === 0 && !orient.flipH && !orient.flipV) return grid;
   const result = new Array<T>(grid.length);
   for (let gi = 0; gi < grid.length; gi++) {
-    const uiIdx = mapGridToUi(gi, columns, rows, orient);
+    const uiIdx = mapUiToGrid(gi, columns, rows, orient, grid.length);
     result[uiIdx] = grid[gi];
   }
   return result;

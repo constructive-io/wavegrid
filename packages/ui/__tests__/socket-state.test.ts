@@ -7,6 +7,14 @@ import {
 } from '../src/lib/socket-state';
 
 describe('socket state snapshots', () => {
+  it('keeps only a valid target catalog and clears it on reconnect', () => {
+    const initial = createSocketSnapshot();
+    const snapshot = applySocketMessage(initial, { type: 'target_catalog', refs: ['tower-east'] });
+    expect(snapshot.targetRefs).toEqual(['tower-east']);
+    expect(applySocketMessage(snapshot, { type: 'target_catalog', refs: [42] })).toBe(snapshot);
+    expect(beginConnection(snapshot).targetRefs).toEqual([]);
+  });
+
   it('drops stale Shelly status on reconnect', () => {
     const payload = {
       type: 'shelly_status', running: null,

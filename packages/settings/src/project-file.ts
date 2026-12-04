@@ -1,3 +1,4 @@
+import { resolveBindings } from '@wavegrid/fixture-bindings';
 import { DEFAULT_CONFIG, resolveLayout, type WavegridConfig } from '@wavegrid/layout';
 import fs from 'fs';
 import path from 'path';
@@ -13,7 +14,7 @@ import {
 } from './paths';
 import { checkPluginFolderDestination, pluginRefProblems, type ProjectPluginRef, readProjectPlugins, replaceProjectPlugins, storedPluginSnapshots, writePluginFolder } from './plugins';
 import { type PortableDevice } from './portable';
-import { createProject, getProjectConfig, hasProject, isProjectName, type ProjectConfig } from './projects';
+import { createProject, getProjectConfig, hasProject, isProjectName, type ProjectConfig, saveProjectConfig } from './projects';
 import { type DeviceRecord } from './registry';
 import { generateSecrets, readSecrets } from './secrets';
 
@@ -119,11 +120,24 @@ export function parseProjectFile(raw: unknown): ProjectFile {
   if (raw.description != null && typeof raw.description !== 'string') problems.push('"description" must be a string');
   if (!isObject(raw.config)) {
     problems.push('"config" must be an object');
-  } else if (raw.config.layout != null) {
+  } else {
+    if (raw.config.scene !== undefined && (typeof raw.config.scene !== 'string' || !raw.config.scene.trim())) {
+      problems.push('config.scene must be a non-empty path.');
+    }
+  }
+  if (isObject(raw.config) && (raw.config.layout != null || raw.config.bindings !== undefined)) {
+    let layout;
     try {
-      resolveLayout(raw.config.layout as WavegridConfig['layout']);
+      layout = resolveLayout((raw.config.layout ?? DEFAULT_CONFIG.layout) as WavegridConfig['layout']);
     } catch (e) {
       problems.push(`config.layout: ${(e as Error).message}`);
+    }
+    if (layout && raw.config.bindings !== undefined) {
+      try {
+        resolveBindings(raw.config.bindings, layout);
+      } catch (e) {
+        problems.push(`config.bindings: ${(e as Error).message}`);
+      }
     }
   }
   if (raw.lightMaps != null) {
@@ -253,6 +267,12 @@ export function saveProjectFile(paths: StorePaths, project: string, opts: SavePr
   }
   const file = path.resolve(target);
   const result = buildProjectFile(paths, project);
+  parseProjectFile(result.document);
+  const scene = result.document.config.scene;
+  const rebasedScene = link && scene && !path.isAbsolute(scene) && path.dirname(link.path) !== path.dirname(file)
+    ? path.relative(path.dirname(file), path.resolve(path.dirname(link.path), scene)) || '.'
+    : undefined;
+  if (rebasedScene !== undefined) result.document.config.scene = rebasedScene;
   const { snapshots, errors } = storedPluginSnapshots(paths, project);
   if (errors.length) throw new Error(`Cannot save plugins:\n  - ${errors.join('\n  - ')}`);
   const sameFolder = link && path.dirname(file) === path.dirname(link.path);
@@ -264,6 +284,9 @@ export function saveProjectFile(paths: StorePaths, project: string, opts: SavePr
   }
   for (const snapshot of copies) writePluginFolder(snapshot.destination, snapshot.files, opts.overwrite);
   writeFileAtomic(file, JSON.stringify(result.document, null, 2) + '\n');
+  if (rebasedScene !== undefined) {
+    saveProjectConfig(paths, project, { ...getProjectConfig(paths, project), scene: rebasedScene });
+  }
   writeLink(paths, project, { path: file, extra: link?.extra ?? {}, plugins: result.document.plugins });
   return { ...result, file };
 }

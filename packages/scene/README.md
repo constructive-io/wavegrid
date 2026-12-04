@@ -26,8 +26,17 @@ Wavegrid world vectors are `[x, y, z]` in metres, Y up; node rotations are local
 | `fixturePositions` | Optional world vectors in logical fixture order. Without explicit positions or frames, the viewer scales the 2D layout to a default footprint. | `position` or evaluated translations on named objects, joined to Wavegrid layout metadata. |
 | `siteLayout` | Alternative to `fixturePositions`. Same measured schema as projects: optional reference bearing, frame footprints, bubble machines, generator and fence, cable ramp, tent, barricade, holiday tree and photo marker. Frames place fixtures by label; props become scene nodes. | No georeferencing or typed site props. Translate survey coordinates and frame-local offsets to transforms before emitting geometry. |
 | `nodes` | Optional additional node tree: `name`, `position`, `rotation`, `scale`, `children`, and optional `mesh`. Shapes: `box` with `size`, `cone` with `radius`, `height`, `segments` (3–256), or `ring` with `innerRadius` and `outerRadius`. Mesh fields: `color`, optional `unlit` or `powerId` (lit meshes only). | `name`, `position`, axis-angle `rotate` in degrees or a `matrix`, and `scale`. Use `add cube`, `add ring`, or constructed/imported geometry for cones. Map evaluated child transforms; `diffuse` is a starting point for color, but materials do not map exactly. `emission` can approximate a glowing indicator, not the live Shelly `powerId` binding. |
-| `camera` | Optional ordered list of `{ name, position, target }` views. The first view opens initially; omit the list for auto-framing. | `add camera`, `name`, `position`, `camera lookat`, and `view camera` to select the initial view. Wavegrid v1 does not expose Vim3D's camera up vector, FOV or clipping options. |
+| `camera` | Optional ordered list of `{ name, position, target }` views. Panes can select by exact name (first match) or zero-based index. The first view opens initially; omit the list for auto-framing. | `add camera`, `name`, `position`, `camera lookat`, and `view camera` to select the initial view. Wavegrid v1 does not expose Vim3D's camera up vector, FOV or clipping options. |
 | `environment.groundColor` | Optional tint for the viewer's ground plane; day/dusk/night lighting and fog remain viewer controls. | A flat mesh with `diffuse` can depict the ground. Vim3D's background and explicit lights are separate concepts and aren't imported by Wavegrid v1. |
+
+## Project bindings
+
+A project can reference a scene with `config.scene`, for example
+`"scene": "scenes/civic-center.scene.json"` in its `.wavegrid` file. The brain
+loads it relative to that project's folder. Named nodes and frame IDs can
+appear in `config.bindings.targets`; frames default to their matching logical
+cannons by fixture label. Explicit project bindings override those defaults.
+If the scene cannot be loaded, the brain warns and uses explicit bindings only.
 
 ## Vim3D source
 

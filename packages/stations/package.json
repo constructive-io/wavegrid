@@ -14,6 +14,6 @@
     "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --fix",
     "test": "jest --passWithNoTests"
   },
-  "dependencies": { "@wavegrid/extensions": "workspace:*" },
+  "dependencies": { "@wavegrid/extensions": "workspace:*", "@wavegrid/fixture-bindings": "workspace:*" },
   "devDependencies": { "makage": "^0.3.0" }
 }

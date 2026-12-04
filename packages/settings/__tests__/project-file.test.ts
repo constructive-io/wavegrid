@@ -2,7 +2,8 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
-import { DEFAULT_CONFIG } from '@wavegrid/layout';
+import { bindingLayoutKey } from '@wavegrid/fixture-bindings';
+import { DEFAULT_CONFIG, resolveLayout } from '@wavegrid/layout';
 
 import { openStore, parseProjectFile, type ProjectFile } from '../src';
 
@@ -40,6 +41,64 @@ function writeJson(file: string, data: unknown): void {
 }
 
 describe('project files', () => {
+  it('round-trips fixture bindings and rejects them against a different layout revision', () => {
+    const store = openStore({ baseDir: tmp('wg-pf-store-') });
+    const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');
+    const project = sampleFile();
+    const bindings = {
+      layout: bindingLayoutKey(resolveLayout(project.config.layout!)),
+      targets: [{ ref: 'tower-east', fixtures: [0, 1] }]
+    };
+    project.config.bindings = bindings;
+    project.config.scene = 'scenes/tower.scene.json';
+    store.openProjectFile(file, project);
+    store.saveProjectFile('venue');
+    expect(parseProjectFile(JSON.parse(fs.readFileSync(file, 'utf8'))).config.bindings).toEqual(bindings);
+    expect(store.getProjectConfig('venue')?.scene).toBe('scenes/tower.scene.json');
+    expect(parseProjectFile(JSON.parse(fs.readFileSync(file, 'utf8'))).config.scene).toBe('scenes/tower.scene.json');
+    expect(() => parseProjectFile({ ...project, config: { ...project.config, scene: [] } })).toThrow('config.scene must be a non-empty path');
+    project.config.layout = DEFAULT_CONFIG.layout;
+    expect(() => parseProjectFile(project)).toThrow('config.bindings: Bindings do not match the layout revision.');
+  });
+
+  it('rejects stale bindings on save without overwriting the last valid file', () => {
+    const store = openStore({ baseDir: tmp('wg-pf-store-') });
+    const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');
+    const project = sampleFile();
+    project.config.bindings = {
+      layout: bindingLayoutKey(resolveLayout(project.config.layout!)),
+      targets: [{ ref: 'tower-east', fixtures: [0, 1] }]
+    };
+    store.openProjectFile(file, project);
+    store.saveProjectFile('venue');
+    const valid = fs.readFileSync(file, 'utf8');
+
+    store.saveProjectConfig('venue', { ...project.config, layout: DEFAULT_CONFIG.layout });
+
+    expect(() => store.saveProjectFile('venue')).toThrow('config.bindings: Bindings do not match the layout revision.');
+    expect(fs.readFileSync(file, 'utf8')).toBe(valid);
+  });
+
+  it('preserves the referenced scene across save-as and subsequent saves', () => {
+    const root = tmp('wg-pf-scene-');
+    const store = openStore({ baseDir: path.join(root, 'store') });
+    const source = path.join(root, 'original', 'venue.wavegrid');
+    const destination = path.join(root, 'copy', 'nested', 'venue.wavegrid');
+    const scene = path.join(path.dirname(source), 'scenes', 'tower.scene.json');
+    fs.mkdirSync(path.dirname(scene), { recursive: true });
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    writeJson(scene, { wavegrid: 'scene', version: 1 });
+    const project = sampleFile();
+    project.config.scene = path.join('scenes', 'tower.scene.json');
+    store.openProjectFile(source, project);
+    store.saveProjectFile('venue', { file: destination });
+    expect(store.getProjectFileLink('venue')?.path).toBe(destination);
+    expect(path.resolve(path.dirname(destination), store.getProjectConfig('venue')!.scene!)).toBe(scene);
+    const saved = store.saveProjectFile('venue');
+    const reopened = parseProjectFile(JSON.parse(fs.readFileSync(saved.file, 'utf8')));
+    expect(path.resolve(path.dirname(saved.file), reopened.config.scene!)).toBe(scene);
+  });
+
   it('round-trips Shelly settings without exporting the device password', () => {
     const store = openStore({ baseDir: tmp('wg-pf-store-') });
     const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');

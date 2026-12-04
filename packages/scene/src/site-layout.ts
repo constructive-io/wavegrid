@@ -156,19 +156,21 @@ export function offsetPoint({ x, z, yaw }: SiteFootprint, right: number, depth: 
   return { x: x + right * cos + depth * sin, z: z - right * sin + depth * cos };
 }
 
-export function placeFixturesOnFrames(layout: Layout, frames: readonly SiteFrame[]): Vector3[] | undefined {
-  if (!frames.length) return undefined;
+export function fixturesByFrame(layout: Layout, frames: readonly SiteFrame[]): Map<SiteFrame, Fixture[]> {
   const sorted = [...frames].sort((a, b) => b.id.length - a.id.length);
-  const mounts = new Map(sorted.map(frame => [frame.id, [] as Fixture[]]));
+  const mounts = new Map(sorted.map(frame => [frame, [] as Fixture[]]));
   for (const fixture of layout.fixtures) {
     const frame = sorted.find(({ id }) => fixture.label === id || fixture.label.startsWith(`${id}-`));
     if (!frame) throw new Error(`Fixture "${fixture.label}" has no matching site frame.`);
-    mounts.get(frame.id)!.push(fixture);
+    mounts.get(frame)!.push(fixture);
   }
+  return mounts;
+}
 
+export function placeFixturesOnFrames(layout: Layout, frames: readonly SiteFrame[]): Vector3[] | undefined {
+  if (!frames.length) return undefined;
   const positions: Vector3[] = [];
-  for (const frame of sorted) {
-    const mounted = mounts.get(frame.id)!;
+  for (const [frame, mounted] of fixturesByFrame(layout, frames)) {
     const xOffset = slotOffset(mounted.map(f => f.x), frame.width);
     const depthOffset = slotOffset(mounted.map(f => f.y), frame.depth);
     for (const f of mounted) {
