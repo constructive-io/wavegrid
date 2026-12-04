@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { type BeamFixture, getBeamFixtures, type InstallationState, type TimeOfDay } from '../installation/BeamState';
 import { LaserArray } from '../installation/LaserArray';
 import { createTrussGrid } from '../installation/TrussGrid';
-import { type CameraPreset, getCameraPresets, getSiteCameraPresets } from '../ui/CameraPresets';
+import { type CameraPreset, getCameraPresets, getPresetPolarLimit, getSiteCameraPresets } from '../ui/CameraPresets';
 import { createBenFigure, updateBenIPad } from './BenFigure';
 import { createSceneModels } from './SceneModels';
 import type { PreviewScene } from './SceneSource';
@@ -76,7 +76,6 @@ export class InstallationScene {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
-    this.controls.maxPolarAngle = Math.PI * 0.95;
     this.controls.addEventListener('start', () => { this.activePreset = undefined; });
 
     // Lighting
@@ -246,6 +245,7 @@ export class InstallationScene {
     const preset = this.presets[index];
     if (!preset) return;
     this.activePreset = index;
+    this.controls.maxPolarAngle = getPresetPolarLimit(preset);
     this.camera.position.copy(preset.position);
     this.controls.target.copy(preset.target);
     this.controls.update();

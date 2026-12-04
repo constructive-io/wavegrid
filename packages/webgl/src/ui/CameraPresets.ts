@@ -8,6 +8,11 @@ export interface CameraPreset {
   target: THREE.Vector3;
 }
 
+export function getPresetPolarLimit({ position, target }: CameraPreset): number {
+  const offset = new THREE.Vector3().subVectors(position, target);
+  return Math.max(Math.PI * 0.95, new THREE.Spherical().setFromVector3(offset).phi);
+}
+
 export function getSiteCameraPresets(bounds: THREE.Box3, aspect: number, fov: number): CameraPreset[] {
   const center = bounds.getCenter(new THREE.Vector3());
   const verticalSlope = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * 0.9;

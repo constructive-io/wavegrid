@@ -1,4 +1,4 @@
-import { Mesh, MeshStandardMaterial } from 'three';
+import { MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 
 import example from '../../../examples/civic-center.scene.json';
 import { StateController } from '../src/control/StateController';
@@ -6,6 +6,7 @@ import { resolvePreviewProject, wavegridSceneSource } from '../src/installation/
 import { resolveSceneFile, sceneFileSource } from '../src/scene/SceneFile';
 import { createSceneModels } from '../src/scene/SceneModels';
 import { readScene } from '../src/scene/SceneSource';
+import { getCameraPresets, getPresetPolarLimit } from '../src/ui/CameraPresets';
 
 const file = {
   wavegrid: 'scene', version: 1, name: 'Mixed fixtures',
@@ -67,6 +68,17 @@ describe('Wavegrid scene files', () => {
     expect(preview.config.fixtures).toHaveLength(6);
     expect(preview.layout?.id).toBe('ring-6');
     expect(preview.camera).toBeUndefined();
+  });
+
+  it('widens the orbit limit only as far as needed for an authored camera view', () => {
+    const steep = { name: 'Looking up', position: [0, 1, 0], target: [0, 100, 1] };
+    const { camera } = resolveSceneFile({ ...file, camera: [steep, ...file.camera] });
+    const limits = camera?.map(({ name, position, target }) => MathUtils.radToDeg(getPresetPolarLimit({
+      name, position: new Vector3(...position), target: new Vector3(...target)
+    })));
+    expect(limits?.[0]).toBeCloseTo(179.42127);
+    expect(limits?.[1]).toBeCloseTo(171);
+    expect(getPresetPolarLimit(getCameraPresets(60)[0])).toBe(Math.PI);
   });
 
   it.each<[object, string]>([
