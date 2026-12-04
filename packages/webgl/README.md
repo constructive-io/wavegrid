@@ -17,9 +17,9 @@ pnpm --filter @wavegrid/layout... build # once, if workspace packages aren't bui
 pnpm dev:webgl
 ```
 
-Open `http://localhost:3004`. The viewer starts with the 7×7 truss. To preview Five Frames, choose **Open Wavegrid project** and select [`2026-12-civic-center/civic-center.wavegrid`](https://github.com/illuminate-sf/wavegrid-projects/blob/main/2026-12-civic-center/civic-center.wavegrid). The file stays in the browser.
+Open `http://localhost:3004`. The viewer starts with the 7×7 truss. Select **Example: Civic Center — Five Frames** to load the bundled [scene file](../../examples/civic-center.scene.json), or use **Open scene or Wavegrid project** to select a local `.scene.json` or `.wavegrid` file. Files stay in the browser. Use [the scene file reference](SCENE_FILES.md) to author your own.
 
-For live simulation, open and run the **same** project in Wavegrid. For a preview without a hardware receiver, use the built CLI:
+For live simulation, open and run a project with the **same logical fixture layout** in Wavegrid. The scene file is preview-only; the Civic Center example matches the [Five Frames project](https://github.com/illuminate-sf/wavegrid-projects/blob/main/2026-12-civic-center/civic-center.wavegrid). For a preview without a hardware receiver, use the built CLI:
 
 ```sh
 node packages/cli/dist/bin.js projects open /path/to/civic-center.wavegrid
@@ -30,18 +30,18 @@ Start an animation in the controller UI, then open **Connect live animation** in
 
 ## Scene
 
-- **Default 7×7 aluminum truss** with 49 beams and the illustrated San Francisco Civic Center Plaza backdrop
+- **Default 7×7 aluminum truss** with 49 beams
 - **Volumetric laser beams** with additive blending, bloom postprocessing, per-beam color/intensity
 - **Projector placeholders** show live color at the fixture, not a vertical cannon beam. The live grid does not provide scanned cue geometry.
 - **Project fixtures** resolved from `config.layout`; projects with a measured `siteLayout` use its frame footprints, generator and fence, cable ramp, tent, barricade, tree and photo marker
-- **Human silhouettes** for scale reference
-- **Day / Dusk / Night** modes with appropriate lighting, fog, and building window emissives
+- **Scene files** with optional explicit fixture placements, primitive props, camera views and a ground color
+- **Day / Dusk / Night** modes with appropriate lighting and fog
 
 ## Controls
 
 | Control | Description |
 |---------|-------------|
-| **Camera presets** | Grid viewpoints, or project overview, aerial and plaza-level views fitted to the visible preview |
+| **Camera presets** | Authored scene views, grid viewpoints, or an overview, aerial and plaza-level views fitted to the visible preview |
 | **Controls panel** | Tap **Controls** to collapse or expand the panel; on narrow screens it sits below the preview |
 | **Time of day** | Day, Dusk, Night |
 | **Brightness** | Global beam brightness (0–2) |
@@ -66,14 +66,12 @@ Site positions use the plan's local east/north metres and true bearings. The vie
 
 `siteLayout.bubbleMachines` can list props such as `{ "id": "f1-a", "frameId": "F1", "rightM": -1.45, "depthM": 0 }`. Offsets are in metres from the frame center in its local axes. An optional `plugId` overrides the machine ID for Shelly status matching. When the server sends a `shelly_status` snapshot, a machine's indicator glows only if its plug reports both `online: true` and `on: true`; otherwise the prop stays neutral. The viewer does not control the plugs.
 
-The file picker registers `SceneSource` adapters by extension. The Wavegrid adapter resolves layout and site data into a renderer-neutral `PreviewScene` (fixture positions and a tree of primitive nodes). A future Vim3D adapter can translate the upstream evaluator's results into the scene model without parsing Vim3D in Wavegrid or teaching the Three.js renderer about Wavegrid project files.
-
 ## Architecture
 
 ```
 src/
   installation/   ProjectLayout, SiteLayout, SiteModels, BeamState, LaserArray, TrussGrid
-  scene/          SceneSource, SceneModels, CivicCenterScene and default plaza backdrop
+  scene/          SceneSource, SceneFile, SceneModels, InstallationScene
   control/        StateController, MessageReceiver (WebSocket)
   ui/             CameraPresets
   main.ts         Entry point — wires everything together

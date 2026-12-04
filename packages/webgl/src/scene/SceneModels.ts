@@ -36,7 +36,7 @@ export function createSceneModels(nodes: SceneNode[]) {
     return object;
   }
   const group = new THREE.Group();
-  group.add(...nodes.map(createNode));
+  for (const node of nodes) group.add(createNode(node));
   let previous: ReadonlySet<string> | undefined;
   return {
     group,
