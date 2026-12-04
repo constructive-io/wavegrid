@@ -50,6 +50,42 @@ test('reuses the lowest free automatic camera name after a rename', () => {
   expect(scene.camera?.map(({ name }) => name)).toEqual(['Cam1', 'Overview']);
 });
 
+test('instances an object under both parents with its final local transform', () => {
+  const scene = convert(`vim3d 2
+add geo
+name Left
+position -5 0 0
+add geo
+name Right
+position 5 0 0
+add cube
+name Shared
+object child Left Shared
+object child Right Shared
+s Shared
+position 0 2 0
+`);
+  expect(scene.nodes.map(({ name }) => name)).toEqual(['Left', 'Right']);
+  const [left, right] = scene.nodes.map(node => node.children![0]);
+  expect(left).toMatchObject({ name: 'Shared', position: [0, 2, 0] });
+  expect(right).toEqual(left);
+  expect(right).not.toBe(left);
+});
+
+test('rejects a cycle through a multiply attached object', () => {
+  expect(() => convert(`vim3d 2
+add geo
+name Left
+add geo
+name Right
+add cube
+name Shared
+object child Left Shared
+object child Right Shared
+object child Shared Left
+`)).toThrow('demo.vim3d:10: Object parenting would form a cycle.');
+});
+
 test.each(['load asset.obj', 'add light', 'at 2 add cube', 'view bgcolor 0 0 0'])(
   'rejects unsupported command: %s',
   command => expect(() => convert(`vim3d 2\n${command}\n`)).toThrow('demo.vim3d:2: Unsupported Vim3D construct')

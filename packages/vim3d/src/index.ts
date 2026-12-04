@@ -7,7 +7,7 @@ interface Geometry {
   kind: 'geometry';
   node: SceneNode;
   basis: Basis;
-  parent?: Geometry;
+  parents: Set<Geometry>;
   material?: SceneNode;
 }
 interface Camera {
@@ -32,7 +32,7 @@ function newCamera(name: string): Camera {
 function newGeometry(shape?: Mesh['shape'], position?: Vector3): Geometry {
   const material = shape ? { position, mesh: { shape, color: 0xcccccc, doubleSided: shape.kind === 'ring' } } : undefined;
   return {
-    kind: 'geometry', basis: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], material,
+    kind: 'geometry', basis: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], material, parents: new Set(),
     node: { position: [0, 0, 0], scale: [1, 1, 1], children: material ? [material] : [] }
   };
 }
@@ -216,11 +216,16 @@ export function parseVim3dScene(path: string, { readFile, metadata }: Vim3dScene
       if (args[0] !== 'child' || args.length !== 3) throw unsupported();
       const parent = find(args[1]), child = find(args[2]);
       if (parent.kind !== 'geometry' || child.kind !== 'geometry') throw unsupported();
-      if (child.parent) throw new Error('Object already has a parent.');
-      for (let ancestor: Geometry | undefined = parent; ancestor; ancestor = ancestor.parent) {
+      const ancestors = [parent];
+      const seen = new Set<Geometry>();
+      while (ancestors.length) {
+        const ancestor = ancestors.pop()!;
         if (ancestor === child) throw new Error('Object parenting would form a cycle.');
+        if (seen.has(ancestor)) continue;
+        seen.add(ancestor);
+        for (const next of ancestor.parents) ancestors.push(next);
       }
-      child.parent = parent;
+      child.parents.add(parent);
       parent.node.children!.push(child.node);
       return;
     }
@@ -248,14 +253,14 @@ export function parseVim3dScene(path: string, { readFile, metadata }: Vim3dScene
   let fixturePositions: Vector3[] | undefined;
   if (fixtureMarkers.some(Boolean)) {
     fixturePositions = fixtureMarkers.map((entity, i) => {
-      if (entity?.kind !== 'geometry' || entity.material || entity.parent || entity.node.children!.length) {
+      if (entity?.kind !== 'geometry' || entity.material || entity.parents.size || entity.node.children!.length) {
         throw new Error(`Fixture "${layout.fixtures[i].label}" needs a top-level empty geometry marker.`);
       }
       return entity.node.position!;
     });
   }
   const nodes = geometry
-    .filter(object => !object.parent && !fixtureMarkers.includes(object))
+    .filter(object => !object.parents.size && !fixtureMarkers.includes(object))
     .map(object => object.node);
   const views = [active, ...cameras.filter(camera => camera !== active)]
     .filter(camera => camera !== initial || camera.authored)
