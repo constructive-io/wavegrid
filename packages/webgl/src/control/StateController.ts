@@ -20,6 +20,7 @@ export class StateController {
   liveFixtureCount: number | null = null;
   activeDevices?: ReadonlySet<string>;
   targetRefs: readonly string[] = [];
+  private calibrationMode?: boolean;
   private listeners: StateChangeCallback[] = [];
   private config: InstallationConfig;
   private serverLayout?: unknown;
@@ -37,6 +38,10 @@ export class StateController {
 
   get hasLiveFixtureState(): boolean {
     return this.liveLayoutStatus === 'matched' && this.liveFixtureCount === this.state.beams.length;
+  }
+
+  get canPaintFixtures(): boolean {
+    return this.hasLiveFixtureState && this.calibrationMode === false;
   }
 
   private compareLayouts(): 'waiting' | 'matched' | 'mismatch' {
@@ -73,6 +78,7 @@ export class StateController {
     this.serverLayout = undefined;
     this.layoutStatus = this.compareLayouts();
     this.targetRefs = [];
+    this.calibrationMode = undefined;
     this.activeDevices = undefined;
     this.notify();
   }
@@ -117,6 +123,7 @@ export class StateController {
     if (msg.type === 'state' && Array.isArray(msg.grid)) {
       const grid = msg.grid as Array<{ h: number; s: number; b: number }>;
       const wasLive = this.hasLiveFixtureState;
+      this.calibrationMode = typeof msg.calibrationMode === 'boolean' ? msg.calibrationMode : undefined;
       this.liveFixtureCount = grid.length;
       if (!this.hasLiveFixtureState) {
         if (wasLive) this.notify();

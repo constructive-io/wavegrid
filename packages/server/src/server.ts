@@ -455,7 +455,7 @@ function broadcastState() {
       GRID_COLUMNS, GRID_ROWS, orientation
     );
   const composite = maskInhibitedOutput(calibrationMode ? output : extensions.compositeOutput(output));
-  const fullState = extensions.fullState(composite);
+  const fullState = { ...extensions.fullState(composite), calibrationMode };
   const payload = JSON.stringify(fullState);
   // Lossy: this goes out 60 times a second and each frame replaces the last, so
   // a client that cannot keep up must skip frames rather than build a backlog
@@ -811,11 +811,11 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   sendToClient(ws, JSON.stringify({ type: 'layout', layout, runMode: RUN_MODE }));
   if (payload && bindings.size) sendToClient(ws, JSON.stringify(targetCatalog(bindings)));
   // Send initial state + orientation
-  const initGrid = maskInhibitedOutput(remapGridForUi(
+  const initGrid = maskInhibitedOutput(calibrationMode ? getCalibrationOutput() : remapGridForUi(
     scalePreview(grid.map(c => ({ h: c.h, s: c.s, b: c.b }))),
     GRID_COLUMNS, GRID_ROWS, orientation
   ));
-  const initialState = extensions.stateFor(ws, extensions.fullState(initGrid), initGrid);
+  const initialState = extensions.stateFor(ws, { ...extensions.fullState(initGrid), calibrationMode }, initGrid);
   if (initialState) sendToClient(ws, JSON.stringify(initialState));
   sendToClient(ws, JSON.stringify({ type: 'orientation', ...orientation }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setOrientation', rotation: orientation.rotation, flipH: orientation.flipH, flipV: orientation.flipV }));
@@ -996,6 +996,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
     pool.release();
     break;
   case 'cannon': {
+    if (calibrationMode && msg.tablet === true) break;
     // A plain paint stroke takes the grid, as on the receiver (which drops its pattern on 'paint').
     if (Number.isInteger(msg.index) && msg.index >= 0 && msg.index < NUM_CANNONS) {
       paintFixtures([{ idx: msg.index, h: msg.h ?? undefined, s: msg.s ?? undefined, b: msg.b ?? undefined }]);

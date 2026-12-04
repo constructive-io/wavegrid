@@ -78,6 +78,25 @@ describe('Paint look replay after a brain restart', () => {
   const operator = (port: number) => connect(port, `token=${signJwt('operator')}`);
   const receiver = (port: number) => connect(port, `key=${receiverKey}`);
 
+  it('marks identification frames and rejects tablet paint while identifying', async () => {
+    const port = await start();
+    const ui = operator(port);
+    const live = receiver(port);
+    await until(ui.packets, looksState);
+    await until(live.packets, looksState);
+    ui.send({ type: 'physical_preview', physicalIndex: 0 });
+    await until(ui.packets, packet => packet.type === 'state' && packet.calibrationMode === true);
+    const joining = operator(port);
+    expect(await until(joining.packets, packet => packet.type === 'state'))
+      .toMatchObject({ calibrationMode: true });
+    const stroke = { type: 'cannon', index: 0, h: 120, s: 100, b: 80 };
+    ui.send({ ...stroke, tablet: true });
+    ui.send({ type: 'calibration_mode', enabled: false });
+    ui.send({ ...stroke, b: 60, tablet: true });
+    const paint = await until(live.packets, packet => packet.action === 'paint');
+    expect(paint).toMatchObject({ cells: [{ idx: 0, h: 120, s: 100, b: 60 }] });
+  });
+
   it.each([0.5, 0])('replays only the original static paint at master brightness %s', async value => {
     const port = await start();
     const ui = operator(port);

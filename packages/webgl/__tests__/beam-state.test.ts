@@ -69,6 +69,22 @@ describe('hsbToRgb', () => {
 });
 
 describe('StateController', () => {
+  it('mirrors live fixture state without letting the tablet paint during identification', () => {
+    const ctrl = new StateController(DEFAULT_CONFIG);
+    const grid = Array.from({ length: 49 }, () => ({ h: 45, s: 0, b: 100 }));
+    ctrl.handleMessage({ type: 'state', grid });
+    expect(ctrl.canPaintFixtures).toBe(false);
+    ctrl.handleMessage({ type: 'state', grid, calibrationMode: false });
+    expect(ctrl.canPaintFixtures).toBe(true);
+    ctrl.handleMessage({ type: 'state', grid, calibrationMode: true });
+    expect(ctrl.hasLiveFixtureState).toBe(true);
+    expect(ctrl.state.beams[0].intensity).toBe(1);
+    expect(ctrl.canPaintFixtures).toBe(false);
+    ctrl.handleMessage({ type: 'state', grid, calibrationMode: false });
+    expect(ctrl.canPaintFixtures).toBe(true);
+    ctrl.clearLiveConnection();
+    expect(ctrl.canPaintFixtures).toBe(false);
+  });
   it('should handle state messages from Simulator', () => {
     const ctrl = new StateController(DEFAULT_CONFIG);
     const grid = Array.from({ length: 49 }, (_, i) => ({

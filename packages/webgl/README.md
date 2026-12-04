@@ -68,7 +68,9 @@ then touch a numbered cell to paint that cannon. **Paint: Off** makes subsequent
 it does not switch off the rig. If the grid spans multiple pages, tap its page indicator to advance.
 When the brain advertises named targets, tap the target name to cycle and **Apply** to paint the selected target.
 These are ordinary Paint commands: they can take over the running show and reach live hardware.
-Without opt-in, authentication, or matching live fixture state, the tablet only mirrors colors.
+Without opt-in, authentication, matching live fixture state, or when the brain is identifying or
+calibrating fixtures, the tablet only mirrors colors. Interactive mode requires a brain that
+reports calibration status.
 
 ## WebSocket Protocol
 

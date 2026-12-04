@@ -32,7 +32,7 @@ export class MessageReceiver {
   }
 
   sendPaint(message: PaintMessage): void {
-    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(message));
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify({ ...message, tablet: true }));
   }
 
   connect(): void {

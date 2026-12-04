@@ -21,7 +21,7 @@ let receiver: MessageReceiver | undefined;
 let liveToken: string | undefined;
 
 function activeTablet() {
-  if (interactiveTablet && liveToken && receiver?.connected && controller.hasLiveFixtureState) {
+  if (interactiveTablet && liveToken && receiver?.connected && controller.canPaintFixtures) {
     return tabletScreen(tablet, controller.state.beams, controller.targetRefs);
   }
 }
