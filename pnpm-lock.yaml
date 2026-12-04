@@ -612,6 +612,9 @@ importers:
 
   packages/webgl:
     dependencies:
+      '@wavegrid/layout':
+        specifier: workspace:*
+        version: link:../layout/dist
       postprocessing:
         specifier: ^6.36.7
         version: 6.39.1(three@0.170.0)

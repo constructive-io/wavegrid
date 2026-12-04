@@ -1,4 +1,4 @@
-import { type BeamState, createDefaultState, hsbToRgb, type InstallationConfig, type InstallationState, type TimeOfDay } from '../installation/BeamState';
+import { type BeamState, createDefaultBeams, createDefaultState, hsbToRgb, type InstallationConfig, type InstallationState, type TimeOfDay } from '../installation/BeamState';
 
 export type StateChangeCallback = (state: InstallationState) => void;
 
@@ -9,12 +9,24 @@ export type StateChangeCallback = (state: InstallationState) => void;
  */
 export class StateController {
   state: InstallationState;
+  liveFixtureCount: number | null = null;
   private listeners: StateChangeCallback[] = [];
   private config: InstallationConfig;
 
   constructor(config: InstallationConfig) {
     this.config = config;
     this.state = createDefaultState(config);
+  }
+
+  setConfig(config: InstallationConfig): void {
+    this.config = config;
+    this.resetLiveState();
+  }
+
+  resetLiveState(): void {
+    this.liveFixtureCount = null;
+    this.state.beams = createDefaultBeams(this.config);
+    this.notify();
   }
 
   onChange(cb: StateChangeCallback): () => void {
@@ -35,7 +47,9 @@ export class StateController {
   handleMessage(msg: Record<string, unknown>): void {
     if (msg.type === 'state' && Array.isArray(msg.grid)) {
       const grid = msg.grid as Array<{ h: number; s: number; b: number }>;
-      for (let i = 0; i < Math.min(grid.length, this.state.beams.length); i++) {
+      this.liveFixtureCount = grid.length;
+      if (grid.length !== this.state.beams.length) return;
+      for (let i = 0; i < grid.length; i++) {
         const { h, s, b } = grid[i];
         const beam = this.state.beams[i];
         beam.color = hsbToRgb(h, s, b);

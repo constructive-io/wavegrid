@@ -1,11 +1,9 @@
 import * as THREE from 'three';
 
-import type { BeamState, InstallationConfig } from './BeamState';
-
-const FT = 0.3048;
+import { type BeamFixture, type BeamState, FT, getBeamFixtures, type InstallationConfig } from './BeamState';
 
 /**
- * 7×7 laser beam array rendered as glowing cylinders with additive blending.
+ * Laser beam array rendered as glowing cylinders with additive blending.
  * Each beam has:
  *  - A volumetric cylinder (additive, transparent)
  *  - A core bright line (higher intensity)
@@ -17,25 +15,19 @@ export class LaserArray {
   private beamMeshes: THREE.Mesh[] = [];
   private coreMeshes: THREE.Mesh[] = [];
   private glowMeshes: THREE.Mesh[] = [];
-  private fixtureMeshes: THREE.Mesh[] = [];
-  private config: InstallationConfig;
+  private fixtures: BeamFixture[];
+  private baseBeamHeight: number;
   private beamHeight: number;
+  private beamWidth = 1;
 
   constructor(config: InstallationConfig) {
-    this.config = config;
+    this.fixtures = getBeamFixtures(config);
     this.group.name = 'LaserArray';
-    this.beamHeight = config.beamHeightFt * FT;
+    this.baseBeamHeight = this.beamHeight = config.beamHeightFt * FT;
     this.buildBeams();
   }
 
   private buildBeams(): void {
-    const cols = this.config.gridColumns;
-    const rows = Math.ceil(this.config.numCannons / cols);
-    const spacing = (this.config.footprintFt / (cols - 1)) * FT;
-    const halfW = ((cols - 1) * spacing) / 2;
-    const halfD = ((rows - 1) * spacing) / 2;
-    const trussH = this.config.trussHeightFt * FT;
-
     // Shared geometries (instanced later if perf needed)
     const beamGeo = new THREE.CylinderGeometry(0.06, 0.06, this.beamHeight, 8, 1, true);
     const coreGeo = new THREE.CylinderGeometry(0.015, 0.015, this.beamHeight, 4, 1, true);
@@ -48,11 +40,7 @@ export class LaserArray {
       roughness: 0.3
     });
 
-    for (let i = 0; i < this.config.numCannons; i++) {
-      const row = Math.floor(i / cols);
-      const col = i % cols;
-      const x = -halfW + col * spacing;
-      const z = -halfD + row * spacing;
+    for (const [id, { x, y, z }] of this.fixtures.entries()) {
 
       // Volumetric beam (outer glow)
       const beamMat = new THREE.MeshBasicMaterial({
@@ -64,7 +52,7 @@ export class LaserArray {
         depthWrite: false
       });
       const beam = new THREE.Mesh(beamGeo, beamMat);
-      beam.position.set(x, trussH + this.beamHeight / 2, z);
+      beam.position.set(x, y + this.beamHeight / 2, z);
       this.group.add(beam);
       this.beamMeshes.push(beam);
 
@@ -77,7 +65,7 @@ export class LaserArray {
         depthWrite: false
       });
       const core = new THREE.Mesh(coreGeo, coreMat);
-      core.position.set(x, trussH + this.beamHeight / 2, z);
+      core.position.set(x, y + this.beamHeight / 2, z);
       this.group.add(core);
       this.coreMeshes.push(core);
 
@@ -90,16 +78,16 @@ export class LaserArray {
         depthWrite: false
       });
       const glow = new THREE.Mesh(glowGeo, glowMat);
-      glow.position.set(x, trussH + 0.1, z);
+      glow.position.set(x, y + 0.1, z);
       this.group.add(glow);
       this.glowMeshes.push(glow);
 
       // Fixture box
       const fixture = new THREE.Mesh(fixtureGeo, fixtureMat);
-      fixture.position.set(x, trussH - 0.06, z);
+      fixture.position.set(x, y - 0.06, z);
       fixture.castShadow = true;
       this.group.add(fixture);
-      this.fixtureMeshes.push(fixture);
+      for (const mesh of [beam, core, glow, fixture]) mesh.userData.beamId = id;
     }
   }
 
@@ -125,9 +113,10 @@ export class LaserArray {
       glowMat.opacity = b.enabled ? 0.4 + brightness * 0.4 : 0;
 
       // Scale beam width
-      const s = b.width * (0.5 + brightness * 0.5);
-      this.beamMeshes[i].scale.set(s, 1, s);
-      this.coreMeshes[i].scale.set(s, 1, s);
+      const s = this.beamWidth * b.width * (0.5 + brightness * 0.5);
+      const heightScale = this.beamHeight / this.baseBeamHeight;
+      this.beamMeshes[i].scale.set(s, heightScale, s);
+      this.coreMeshes[i].scale.set(s, heightScale, s);
       this.glowMeshes[i].scale.set(s * 2, s * 2, s * 2);
     }
   }
@@ -137,13 +126,13 @@ export class LaserArray {
    */
   setBeamHeight(heightFt: number): void {
     this.beamHeight = heightFt * FT;
-    const trussH = this.config.trussHeightFt * FT;
-
     for (let i = 0; i < this.beamMeshes.length; i++) {
-      this.beamMeshes[i].scale.y = this.beamHeight / (this.config.beamHeightFt * FT);
-      this.beamMeshes[i].position.y = trussH + this.beamHeight / 2;
-      this.coreMeshes[i].scale.y = this.beamHeight / (this.config.beamHeightFt * FT);
-      this.coreMeshes[i].position.y = trussH + this.beamHeight / 2;
+      const y = this.fixtures[i].y + this.beamHeight / 2;
+      const scale = this.beamHeight / this.baseBeamHeight;
+      for (const mesh of [this.beamMeshes[i], this.coreMeshes[i]]) {
+        mesh.scale.y = scale;
+        mesh.position.y = y;
+      }
     }
   }
 
@@ -151,9 +140,7 @@ export class LaserArray {
    * Update beam width globally.
    */
   setBeamWidth(width: number): void {
-    for (let i = 0; i < this.beamMeshes.length; i++) {
-      this.beamMeshes[i].scale.set(width, this.beamMeshes[i].scale.y, width);
-    }
+    this.beamWidth = width;
   }
 
   dispose(): void {

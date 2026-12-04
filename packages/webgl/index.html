@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>7×7 Civic Center Laser Installation</title>
+  <title>Wavegrid 3D Viewer</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -47,7 +47,16 @@
       border-radius: 50%;
       background: #f44;
       display: inline-block;
+      flex-shrink: 0;
     }
+    #project-file { width: 100%; font-size: 12px; margin-bottom: 6px; }
+    #preview-details, #connection-status { color: #b5b5c8; font-size: 11px; margin-bottom: 6px; }
+    #project-error, #live-error { color: #ffa0a0; margin-top: 6px; }
+    #live-controls input {
+      width: 100%; margin: 4px 0; padding: 5px 8px; border-radius: 6px;
+      color: inherit; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16);
+    }
+    #live-controls summary { cursor: pointer; }
 
     .section {
       margin-bottom: 14px;
@@ -131,7 +140,27 @@
   <div id="viewer"></div>
 
   <div id="controls">
-    <h1><span id="status-dot"></span> 7×7 Viewer</h1>
+    <h1><span id="status-dot"></span><span id="project-name">7×7 Viewer</span></h1>
+    <p id="preview-details"></p>
+    <p id="connection-status"></p>
+
+    <div class="section">
+      <label for="project-file" class="section-title">Open Wavegrid project</label>
+      <input id="project-file" type="file" accept=".wavegrid,application/json" />
+      <button class="btn" id="reset-project" hidden>Back to 7×7</button>
+      <p id="project-error" role="alert"></p>
+    </div>
+
+    <details id="live-controls" class="section">
+      <summary class="section-title">Connect live animation</summary>
+      <form id="live-login">
+        <input name="username" aria-label="Username" placeholder="Username" autocomplete="username" required />
+        <input name="password" type="password" aria-label="Password" placeholder="Password" autocomplete="current-password" required />
+        <button class="btn" type="submit">Connect</button>
+      </form>
+      <button class="btn" id="live-disconnect" hidden>Disconnect</button>
+      <p id="live-error" role="alert"></p>
+    </details>
 
     <div class="section">
       <div class="section-title">Camera</div>
