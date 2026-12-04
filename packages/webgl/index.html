@@ -153,10 +153,10 @@
 
     <details id="live-controls" class="section">
       <summary class="section-title">Connect live animation</summary>
-      <form id="live-login">
+      <form id="live-login" method="post">
         <input name="username" aria-label="Username" placeholder="Username" autocomplete="username" required />
         <input name="password" type="password" aria-label="Password" placeholder="Password" autocomplete="current-password" required />
-        <button class="btn" type="submit">Connect</button>
+        <button class="btn" type="submit" disabled>Connect</button>
       </form>
       <button class="btn" id="live-disconnect" hidden>Disconnect</button>
       <p id="live-error" role="alert"></p>

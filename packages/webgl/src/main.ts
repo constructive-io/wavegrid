@@ -84,6 +84,7 @@ loginForm.onsubmit = async event => {
   }
 };
 
+connectButton.disabled = false;
 disconnectButton.onclick = () => {
   const token = liveToken;
   disconnectLive();
