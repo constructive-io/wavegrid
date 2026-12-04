@@ -5,6 +5,9 @@ const target = process.env.WAVEGRID_VIEWER_SERVER || 'http://127.0.0.1:3000';
 export default defineConfig({
   root: '.',
   publicDir: 'public',
+  optimizeDeps: {
+    include: ['@wavegrid/vim3d > @vim3d/parser']
+  },
   build: {
     outDir: 'dist',
     sourcemap: true
