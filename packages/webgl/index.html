@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>7×7 Civic Center Laser Installation</title>
+  <title>Wavegrid 3D Viewer</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -11,28 +11,52 @@
       color: #e8e8f0;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       overflow: hidden;
-      height: 100vh;
+      height: 100dvh;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
     }
     #viewer {
-      position: fixed;
-      top: 0; left: 0;
-      width: 100%; height: 100%;
+      position: relative;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
     }
 
     /* ── Control panel ── */
     #controls {
-      position: fixed;
-      top: 12px; right: 12px;
-      width: 280px;
-      max-height: calc(100vh - 24px);
+      width: max-content;
+      max-height: calc(100dvh - 24px);
+      margin: 12px 12px 12px 0;
+      align-self: start;
       overflow-y: auto;
       background: rgba(10, 10, 20, 0.85);
       backdrop-filter: blur(12px);
       border: 1px solid rgba(255,255,255,0.08);
       border-radius: 12px;
-      padding: 16px;
       z-index: 10;
       font-size: 13px;
+    }
+    #controls[open] { width: 280px; }
+    #controls > summary {
+      min-height: 44px;
+      padding: 12px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    #controls > :not(summary) { margin-inline: 16px; }
+    @media (max-width: 640px) {
+      body {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+      }
+      #controls, #controls[open] {
+        width: auto;
+        max-height: 50dvh;
+        margin: 0 12px 12px;
+      }
+    }
+    @media (pointer: coarse) {
+      #controls button { min-height: 44px; }
     }
     #controls h1 {
       font-size: 15px;
@@ -47,7 +71,16 @@
       border-radius: 50%;
       background: #f44;
       display: inline-block;
+      flex-shrink: 0;
     }
+    #project-file { width: 100%; font-size: 12px; margin-bottom: 6px; }
+    #preview-details, #connection-status { color: #b5b5c8; font-size: 11px; margin-bottom: 6px; }
+    #project-error, #live-error { color: #ffa0a0; margin-top: 6px; }
+    #live-controls input {
+      width: 100%; margin: 4px 0; padding: 5px 8px; border-radius: 6px;
+      color: inherit; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16);
+    }
+    #live-controls summary { cursor: pointer; }
 
     .section {
       margin-bottom: 14px;
@@ -106,7 +139,7 @@
     }
 
     #beam-info {
-      position: fixed;
+      position: absolute;
       bottom: 12px;
       left: 12px;
       background: rgba(10, 10, 20, 0.85);
@@ -118,6 +151,7 @@
       font-family: monospace;
       color: #aaa;
       display: none;
+      pointer-events: none;
       z-index: 10;
     }
 
@@ -128,10 +162,31 @@
   </style>
 </head>
 <body>
-  <div id="viewer"></div>
+  <div id="viewer"><div id="beam-info"></div></div>
 
-  <div id="controls">
-    <h1><span id="status-dot"></span> 7×7 Viewer</h1>
+  <details id="controls" open>
+    <summary>Controls</summary>
+    <h1><span id="status-dot"></span><span id="project-name">7×7 Viewer</span></h1>
+    <p id="preview-details"></p>
+    <p id="connection-status"></p>
+
+    <div class="section">
+      <label for="project-file" class="section-title">Open Wavegrid project</label>
+      <input id="project-file" type="file" accept=".wavegrid,application/json" />
+      <button class="btn" id="reset-project" hidden>Back to 7×7</button>
+      <p id="project-error" role="alert"></p>
+    </div>
+
+    <details id="live-controls" class="section">
+      <summary class="section-title">Connect live animation</summary>
+      <form id="live-login" method="post">
+        <input name="username" aria-label="Username" placeholder="Username" autocomplete="username" required />
+        <input name="password" type="password" aria-label="Password" placeholder="Password" autocomplete="current-password" required />
+        <button class="btn" type="submit" disabled>Connect</button>
+      </form>
+      <button class="btn" id="live-disconnect" hidden>Disconnect</button>
+      <p id="live-error" role="alert"></p>
+    </details>
 
     <div class="section">
       <div class="section-title">Camera</div>
@@ -175,9 +230,7 @@
       <div class="section-title">Debug</div>
       <button class="btn" id="debug-btn">Toggle Debug Overlay</button>
     </div>
-  </div>
-
-  <div id="beam-info"></div>
+  </details>
 
   <script type="module" src="/src/main.ts"></script>
 </body>

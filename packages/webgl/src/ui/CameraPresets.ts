@@ -8,6 +8,39 @@ export interface CameraPreset {
   target: THREE.Vector3;
 }
 
+export function getSiteCameraPresets(bounds: THREE.Box3, aspect: number, fov: number): CameraPreset[] {
+  const center = bounds.getCenter(new THREE.Vector3());
+  const verticalSlope = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * 0.9;
+  const horizontalSlope = verticalSlope * aspect;
+
+  function fit(name: string, backwards: THREE.Vector3, target = center): CameraPreset {
+    backwards.normalize();
+    const right = new THREE.Vector3(0, 1, 0).cross(backwards).normalize();
+    const up = backwards.clone().cross(right);
+    let distance = 1;
+    const corner = new THREE.Vector3();
+    for (const x of [bounds.min.x, bounds.max.x]) {
+      for (const y of [bounds.min.y, bounds.max.y]) {
+        for (const z of [bounds.min.z, bounds.max.z]) {
+          corner.set(x, y, z).sub(target);
+          const depth = corner.dot(backwards);
+          distance = Math.max(distance, depth + Math.max(
+            1, Math.abs(corner.dot(right)) / horizontalSlope,
+            Math.abs(corner.dot(up)) / verticalSlope
+          ));
+        }
+      }
+    }
+    return { name, target, position: target.clone().addScaledVector(backwards, distance) };
+  }
+
+  return [
+    fit('Site overview', new THREE.Vector3(-0.82, 0.56, 0.27)),
+    fit('Aerial top-down', new THREE.Vector3(-0.0001, 1, 0)),
+    fit('Plaza level', new THREE.Vector3(-0.36, 0, 0.34), new THREE.Vector3(center.x, 1.7, center.z))
+  ];
+}
+
 /**
  * Camera presets for key viewpoints around the installation.
  * `benPosition` is optional — when provided, adds Ben-centered presets.

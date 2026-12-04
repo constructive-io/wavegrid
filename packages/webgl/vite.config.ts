@@ -1,5 +1,7 @@
 import { defineConfig } from 'vite';
 
+const target = process.env.WAVEGRID_VIEWER_SERVER || 'http://127.0.0.1:3000';
+
 export default defineConfig({
   root: '.',
   publicDir: 'public',
@@ -8,6 +10,19 @@ export default defineConfig({
     sourcemap: true
   },
   server: {
-    port: 3004
+    port: 3004,
+    proxy: {
+      '^/wavegrid-api/(login|logout)$': {
+        target,
+        changeOrigin: true,
+        rewrite: path => path.replace('/wavegrid-api/', '/api/')
+      },
+      '^/wavegrid-state(?:\\?|$)': {
+        target,
+        changeOrigin: true,
+        ws: true,
+        rewrite: path => path.replace('/wavegrid-state', '/')
+      }
+    }
   }
 });

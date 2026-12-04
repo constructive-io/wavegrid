@@ -2,7 +2,7 @@
   "name": "@wavegrid/webgl",
   "version": "1.0.1",
   "private": true,
-  "description": "WebGL 3D viewer for the 7×7 laser installation at SF Civic Center",
+  "description": "WebGL 3D viewer for Wavegrid installations",
   "scripts": {
     "dev": "vite --port 3004",
     "build": "tsc && vite build",
@@ -11,6 +11,7 @@
     "test": "jest --passWithNoTests"
   },
   "dependencies": {
+    "@wavegrid/layout": "workspace:*",
     "postprocessing": "^6.36.7",
     "three": "^0.170.0"
   },

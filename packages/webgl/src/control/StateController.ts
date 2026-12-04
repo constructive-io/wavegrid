@@ -1,4 +1,11 @@
-import { type BeamState, createDefaultState, hsbToRgb, type InstallationConfig, type InstallationState, type TimeOfDay } from '../installation/BeamState';
+import type { Layout } from '@wavegrid/layout/client';
+
+import { type BeamState, createDefaultBeams, createDefaultState, hsbToRgb, type InstallationConfig, type InstallationState, type TimeOfDay } from '../installation/BeamState';
+
+function sameCoordinate(actual: unknown, expected: number): boolean {
+  return typeof actual === 'number' && Number.isFinite(actual) &&
+    Math.abs(actual - expected) <= 1e-12 * Math.max(1, Math.abs(expected));
+}
 
 export type StateChangeCallback = (state: InstallationState) => void;
 
@@ -9,12 +16,59 @@ export type StateChangeCallback = (state: InstallationState) => void;
  */
 export class StateController {
   state: InstallationState;
+  liveFixtureCount: number | null = null;
+  activeDevices?: ReadonlySet<string>;
   private listeners: StateChangeCallback[] = [];
   private config: InstallationConfig;
+  private serverLayout?: unknown;
+  private layoutStatus: 'waiting' | 'matched' | 'mismatch';
 
-  constructor(config: InstallationConfig) {
+  constructor(config: InstallationConfig, private previewLayout?: Layout) {
     this.config = config;
     this.state = createDefaultState(config);
+    this.layoutStatus = this.compareLayouts();
+  }
+
+  get liveLayoutStatus(): 'waiting' | 'matched' | 'mismatch' {
+    return this.layoutStatus;
+  }
+
+  private compareLayouts(): 'waiting' | 'matched' | 'mismatch' {
+    if (!this.previewLayout) return 'matched';
+    if (this.serverLayout === undefined) return 'waiting';
+    const actual = this.serverLayout as Partial<Layout> | null;
+    const expected = this.previewLayout;
+    const fixtures = actual?.fixtures;
+    if (!Array.isArray(fixtures) || fixtures.length !== expected.count || actual?.count !== expected.count ||
+        actual.cols !== expected.cols || actual.rows !== expected.rows || actual.topology !== expected.topology ||
+        actual.hasGridCoords !== expected.hasGridCoords) return 'mismatch';
+    return expected.fixtures.every((f, i) => {
+      const other = fixtures[i];
+      return other && other.index === f.index && other.label === f.label && other.kind === f.kind &&
+        sameCoordinate(other.x, f.x) && sameCoordinate(other.y, f.y) && other.row === f.row && other.col === f.col;
+    }) ? 'matched' : 'mismatch';
+  }
+
+  setConfig(config: InstallationConfig, layout?: Layout): void {
+    this.config = config;
+    this.previewLayout = layout;
+    this.layoutStatus = this.compareLayouts();
+    this.resetLiveState();
+  }
+
+  resetLiveState(): void {
+    this.liveFixtureCount = null;
+    this.state.beams = createDefaultBeams(this.config);
+    this.notify();
+  }
+
+  clearLiveConnection(): void {
+    this.liveFixtureCount = null;
+    this.serverLayout = undefined;
+    this.layoutStatus = this.compareLayouts();
+    if (!this.activeDevices) return;
+    this.activeDevices = undefined;
+    this.notify();
   }
 
   onChange(cb: StateChangeCallback): () => void {
@@ -33,9 +87,26 @@ export class StateController {
    * The Simulator broadcasts `{ type: 'state', grid: [{h,s,b}, ...] }`.
    */
   handleMessage(msg: Record<string, unknown>): void {
+    if (msg.type === 'layout') {
+      this.serverLayout = msg.layout ?? null;
+      this.layoutStatus = this.compareLayouts();
+      this.resetLiveState();
+      return;
+    }
+    if (msg.type === 'shelly_status' && Array.isArray(msg.plugs)) {
+      const active = new Set<string>();
+      for (const plug of msg.plugs) {
+        if (typeof plug?.id === 'string' && plug.online === true && plug.on === true) active.add(plug.id);
+      }
+      this.activeDevices = active;
+      this.notify();
+      return;
+    }
     if (msg.type === 'state' && Array.isArray(msg.grid)) {
       const grid = msg.grid as Array<{ h: number; s: number; b: number }>;
-      for (let i = 0; i < Math.min(grid.length, this.state.beams.length); i++) {
+      this.liveFixtureCount = grid.length;
+      if (grid.length !== this.state.beams.length || this.liveLayoutStatus !== 'matched') return;
+      for (let i = 0; i < grid.length; i++) {
         const { h, s, b } = grid[i];
         const beam = this.state.beams[i];
         beam.color = hsbToRgb(h, s, b);
