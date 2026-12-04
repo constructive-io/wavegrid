@@ -1,4 +1,5 @@
 import type { BrainConnection, BrainExtensionRegistration, BrainMessage } from '@wavegrid/extensions';
+import { type BindingIndex, resolveTarget, targetCatalog } from '@wavegrid/fixture-bindings';
 
 import { resolveStations, type Station, type StationConfig } from './config';
 import {
@@ -41,7 +42,8 @@ export function projectStationLayout(
 export function stationExtension<LayoutSpec>(
   config: StationConfig | undefined,
   layout: StationLayout,
-  resolveLayout: (spec: LayoutSpec) => StationLayout
+  resolveLayout: (spec: LayoutSpec) => StationLayout,
+  bindings?: BindingIndex
 ): BrainExtensionRegistration<StationStore<LayoutSpec>> {
   const scopeSlug = ({ principal, url }: BrainConnection) =>
     principal ? url.searchParams.get('station') ?? principal.station : undefined;
@@ -84,9 +86,26 @@ export function stationExtension<LayoutSpec>(
             if (slug === undefined) return validOperator(connection) ? undefined : false;
             const scope = stations.find(station => station.slug === slug);
             if (!scope || !validScope(connection, scope)) return false;
+            const allowed = new Set(scope.fixtures);
             return {
-              onMessage(message) { if (dispatchStationTool(message, scope, paint)) publish(); },
-              onConnect: () => [{ type: 'station_layout', layout: projectStationLayout(layout, scope) }],
+              onMessage(message) {
+                if (message.type === 'target') {
+                  if (!bindings || !paint.acceptsInput || !isCurrent(scope)) return;
+                  const target = resolveTarget(message, bindings, allowed);
+                  if (!target) return;
+                  for (const index of target.indices) paint.write(scope, index, target.color);
+                  publish();
+                } else if (dispatchStationTool(message, scope, paint)) {
+                  publish();
+                }
+              },
+              onConnect: () => {
+                const catalog = bindings && targetCatalog(bindings, allowed);
+                return [
+                  { type: 'station_layout', layout: projectStationLayout(layout, scope) },
+                  ...(catalog?.refs.length ? [catalog] : [])
+                ];
+              },
               projectState: ({ grid }) => ({
                 type: 'state',
                 grid: scope.fixtures.map(idx => grid[idx] ?? { h: 0, s: 0, b: 0 }),

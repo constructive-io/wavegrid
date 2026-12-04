@@ -1,3 +1,4 @@
+import { bindingLayoutKey } from '@wavegrid/fixture-bindings';
 import { loadWavegridConfig, resolveLayout } from '@wavegrid/layout';
 import { openStore } from '@wavegrid/settings';
 import { stationLayoutKey } from '@wavegrid/stations';
@@ -30,6 +31,10 @@ test('the brain extension host isolates station painting from other fixtures and
     const config = {
       layout,
       server: { port: 0, host: '127.0.0.1' },
+      bindings: {
+        layout: bindingLayoutKey(resolveLayout(layout)),
+        targets: [{ ref: 'north-cannon', fixtures: 0 }, { ref: 'cross-station', fixtures: [0, 1] }]
+      },
       stations: {
         enabled: true,
         layout: stationLayoutKey(resolveLayout(layout)),
@@ -109,7 +114,13 @@ test('the brain extension host isolates station painting from other fixtures and
     expect(receiver.overlay()).toEqual(expect.arrayContaining([{ idx: projector, ...red }, { idx: 1, ...blue }]));
     expect(receiver.frames.slice(first).filter(frame => frame.type === 'command')
       .map(frame => frame.action).filter(action => action !== 'keepalive')).toEqual(['stationOverlay', 'stationOverlay']);
-    expect(clientA.frames.every(frame => ['station_layout', 'state'].includes(frame.type))).toBe(true);
+    expect(clientA.frames.every(frame => ['station_layout', 'target_catalog', 'state'].includes(frame.type))).toBe(true);
+    expect(clientA.frames.find(frame => frame.type === 'target_catalog')?.refs).toEqual(['north-cannon']);
+    expect(clientB.frames.find(frame => frame.type === 'target_catalog')).toBeUndefined();
+    clientA.send({ type: 'target', ref: 'cross-station', ...blue });
+    clientA.send({ type: 'target', ref: 'north-cannon', ...blue });
+    await waitFor(() => receiver.overlay()?.some((cell: { idx: number; h: number }) => cell.idx === 0 && cell.h === 240));
+    expect(receiver.frames.slice(first).filter(frame => frame.action === 'stationOverlay')).toHaveLength(3);
     full.send({ type: 'master_brightness', value: 0.2 });
     await waitFor(() => receiver.frames.some(frame => frame.action === 'setBrightness' && frame.value === 20));
     const returningReceiver = await dial({ key: 'station-test-receiver' });
@@ -119,6 +130,8 @@ test('the brain extension host isolates station painting from other fixtures and
     expect(returningReceiver.frames.slice(0, overlayIndex)).toContainEqual({
       type: 'command', action: 'setBrightness', value: 20
     });
+    full.send({ type: 'master_brightness', value: 1 });
+    await waitFor(() => receiver.frames.some(frame => frame.action === 'setBrightness' && frame.value === 100));
 
     clientA.send({ type: 'clear' });
     await waitFor(() => clientA.state()?.grid[1]?.b === 0);
@@ -183,6 +196,49 @@ test('the brain extension host isolates station painting from other fixtures and
     store.saveProjectConfig('demo', { ...config, stations: { ...config.stations, enabled: false } });
     await waitFor(() => clientB.ws.readyState === WebSocket.CLOSED);
     expect(full.ws.readyState).toBe(WebSocket.OPEN);
+
+    expect(full.frames.find(frame => frame.type === 'target_catalog')?.refs).toEqual(['north-cannon', 'cross-station']);
+    full.send({ type: 'mirror', axis: 'vertical' });
+    await waitFor(() => receiver.frames.some(frame => frame.action === 'setOrientation' && frame.flipV));
+    const expectedPaint = { type: 'command', action: 'paint', cells: [{ idx: projector, ...red }, { idx: projector + 1, ...red }] };
+    const beforeTarget = receiver.frames.length;
+    receiver.send({ type: 'target', ref: 'cross-station', ...red });
+    receiver.send({ type: 'system_status' });
+    await waitFor(() => receiver.frames.slice(beforeTarget).some(frame => frame.type === 'system_status'));
+    expect(receiver.frames.slice(beforeTarget)).not.toContainEqual(expectedPaint);
+    full.send({ type: 'target', ref: 'cross-station', ...red, indices: [projector] });
+    await waitFor(() => receiver.frames.slice(beforeTarget).some(frame => frame.action === 'paint'));
+    expect(receiver.frames.slice(beforeTarget)).toContainEqual(expectedPaint);
+    await waitFor(() => full.state()?.grid[0]?.b > 50 && full.state()?.grid[1]?.b > 50);
+    expect(full.state().grid[projector].b).toBe(0);
+
+    full.send({ type: 'cannon', index: projector, ...blue });
+    await waitFor(() => full.state()?.grid[projector]?.b > 50);
+    expect(full.state().grid[0].b).toBeGreaterThan(50);
+    expect(full.state().grid[projector].h).toBeGreaterThan(180);
+
+    full.send({ type: 'mirror', axis: 'vertical' });
+    full.send({ type: 'rotate', direction: 'cw' });
+    full.send({ type: 'clear' });
+    full.send({ type: 'attack', value: 0.5 });
+    const beforeRotationPaint = receiver.frames.length;
+    full.send({ type: 'target', ref: 'north-cannon', ...red });
+    await waitFor(() => receiver.frames.slice(beforeRotationPaint).some(frame => frame.action === 'paint') &&
+      full.state()?.grid[0]?.b > 25);
+    expect(receiver.frames.slice(beforeRotationPaint)).toContainEqual({
+      type: 'command', action: 'paint', cells: [{ idx: projector, ...red }]
+    });
+    expect(full.state().grid.slice(1).every((cell: { b: number }) => cell.b === 0)).toBe(true);
+
+    const joining = await dial({ key: 'station-test-receiver' });
+    await waitFor(() => joining.frames.some(frame => frame.action === 'setAttack' && frame.value === 0.5));
+    const commands = joining.frames.filter(frame => frame.type === 'command');
+    const paintIndex = commands.findIndex(frame => frame.action === 'paint');
+    expect(paintIndex).toBeGreaterThan(0);
+    expect(commands[paintIndex - 1]).toMatchObject({ action: 'setAttack', value: 1 });
+    expect(commands[paintIndex].cells.filter((cell: { b: number }) => cell.b > 0))
+      .toEqual([{ idx: projector, h: 0, s: 50, b: 50 }]);
+    expect(commands[paintIndex + 1]).toMatchObject({ action: 'setAttack', value: 0.5 });
   } finally {
     for (const socket of sockets) socket.terminate();
     handle?.stop();

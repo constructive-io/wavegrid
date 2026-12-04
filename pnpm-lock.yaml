@@ -343,6 +343,13 @@ importers:
         version: 0.3.1
     publishDirectory: dist
 
+  packages/fixture-bindings:
+    devDependencies:
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
   packages/flight-radar:
     dependencies:
       '@base-ui/react':
@@ -403,6 +410,9 @@ importers:
       '@wavegrid/aircraft-lockout':
         specifier: workspace:*
         version: link:../aircraft-lockout/dist
+      '@wavegrid/fixture-bindings':
+        specifier: workspace:*
+        version: link:../fixture-bindings/dist
       '@wavegrid/stations':
         specifier: workspace:*
         version: link:../stations/dist
@@ -523,6 +533,9 @@ importers:
       '@wavegrid/extensions':
         specifier: workspace:*
         version: link:../extensions/dist
+      '@wavegrid/fixture-bindings':
+        specifier: workspace:*
+        version: link:../fixture-bindings/dist
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist
@@ -535,6 +548,9 @@ importers:
       '@wavegrid/sandbox':
         specifier: workspace:*
         version: link:../sandbox/dist
+      '@wavegrid/scene':
+        specifier: workspace:*
+        version: link:../scene/dist
       '@wavegrid/settings':
         specifier: workspace:*
         version: link:../settings/dist
@@ -564,6 +580,9 @@ importers:
       '@wavegrid/animations':
         specifier: workspace:*
         version: link:../animations/dist
+      '@wavegrid/fixture-bindings':
+        specifier: workspace:*
+        version: link:../fixture-bindings/dist
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist
@@ -621,6 +640,9 @@ importers:
       '@wavegrid/extensions':
         specifier: workspace:*
         version: link:../extensions/dist
+      '@wavegrid/fixture-bindings':
+        specifier: workspace:*
+        version: link:../fixture-bindings/dist
     devDependencies:
       makage:
         specifier: ^0.3.0
@@ -632,6 +654,9 @@ importers:
       '@wavegrid/animations':
         specifier: workspace:*
         version: link:../animations/dist
+      '@wavegrid/fixture-bindings':
+        specifier: workspace:*
+        version: link:../fixture-bindings/dist
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist

@@ -1,4 +1,5 @@
 import { advertise, type AdvertiseHandle } from '@wavegrid/discovery';
+import { resolveTarget, targetCatalog } from '@wavegrid/fixture-bindings';
 import { type Layout, loadWavegridConfig, type ResolvedConfig } from '@wavegrid/layout';
 import {
   cannonPoints,
@@ -20,7 +21,7 @@ import { animations } from './animations';
 import { loadBrainExtensions, resolveShellyConfig } from './brain-extensions';
 import { computeCoverage } from './coverage';
 import type { BlendMode, CannonState, Orientation, Rotation } from './grid';
-import {compositeLayer, createGrid, DEFAULT_ALPHA, defaultOrientation, mapUiToGrid, remapGridForUi, resetGrid, setAllTargets, setCannonTarget, shiftGrid, tickGrid } from './grid';
+import { compositeLayer, createGrid, DEFAULT_ALPHA, defaultOrientation, mapGridToUi, remapGridForUi, resetGrid, setCannonTarget, shiftGrid, tickGrid } from './grid';
 import { createHttpApp, lanVisitors, resolveUiDir } from './http-app';
 import { fanout, fanoutLossy, type LivenessState,selectRevokedSockets, sweepLiveness, WS_CLOSE_SESSION_REVOKED, WS_REASON_SESSION_REVOKED } from './hub';
 import { verifyJwt } from './jwt';
@@ -37,6 +38,7 @@ import type {
   SyncUpdateMessage,
   SystemStatus
 } from './protocol';
+import { loadFixtureBindings } from './scene-bindings';
 import { applyScene, scenes } from './scenes';
 
 export interface ServerHandle {
@@ -246,7 +248,7 @@ function tickPool(dt: number) {
   const emit = ++poolFrame % 4 === 0;
   const cells: Array<{ idx: number; h: number; s: number; b: number }> = [];
   for (let ui = 0; ui < out.length; ui++) {
-    const gi = mapUiToGrid(ui, GRID_COLUMNS, GRID_ROWS, orientation);
+    const gi = showIndex(ui);
     if (gi < 0 || gi >= grid.length) continue;
     setCannonTarget(grid, gi, out[ui].h, out[ui].s, out[ui].b, currentAttack);
     if (!emit) continue;
@@ -327,6 +329,9 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ noServer: true });
 const liveness = new Map<WebSocket, LivenessState>();
+const projectLink = resolved.config.scene === undefined ? null : resolveSyncTarget();
+const bindings = loadFixtureBindings(layout, resolved.config.bindings, resolved.config.scene,
+  projectLink?.store.getProjectFileLink(projectLink.project)?.path);
 const extensions: ReturnType<typeof loadBrainExtensions> = loadBrainExtensions(resolved, {
   getProject: resolveSyncTarget,
   publish: (audience, payload) => {
@@ -336,7 +341,7 @@ const extensions: ReturnType<typeof loadBrainExtensions> = loadBrainExtensions(r
     const targets = [...wss.clients].filter(ws => ws.readyState === WebSocket.OPEN && extensions.receiverDeviceId(ws) === deviceId);
     return targets.length === 1 && sendToClient(targets[0], JSON.stringify(payload));
   }
-}, shelly);
+}, shelly, bindings);
 
 function* fullClients() {
   for (const ws of wss.clients) if (!extensions.isScoped(ws)) yield ws;
@@ -429,6 +434,10 @@ function disconnectRevokedSessions(): void {
   }
 }
 
+function scalePreview(frame: CannonState[]): CannonState[] {
+  return frame.map(c => ({ ...c, b: c.b * (masterBrightness / 100) }));
+}
+
 // Broadcast the current grid snapshot to all UI clients.
 // Used for calibration, orientation changes, and paint/clear — so the
 // browser UI preview stays up-to-date.  Receivers ignore these messages
@@ -441,7 +450,7 @@ function broadcastState() {
         let base = grid.map(c => ({ h: c.h, s: c.s, b: c.b }));
         if (audioLayer) base = compositeLayer(base, audioLayer, audioBlend);
         if (videoLayer) base = compositeLayer(base, videoLayer, videoBlend);
-        return base;
+        return scalePreview(base);
       })(),
       GRID_COLUMNS, GRID_ROWS, orientation
     );
@@ -800,9 +809,10 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   // Send the resolved layout first — the single source of truth for geometry —
   // so UI and receiver render/route from the same fixtures the server uses.
   sendToClient(ws, JSON.stringify({ type: 'layout', layout, runMode: RUN_MODE }));
+  if (payload && bindings.size) sendToClient(ws, JSON.stringify(targetCatalog(bindings)));
   // Send initial state + orientation
   const initGrid = maskInhibitedOutput(remapGridForUi(
-    grid.map(c => ({ h: c.h, s: c.s, b: c.b })),
+    scalePreview(grid.map(c => ({ h: c.h, s: c.s, b: c.b }))),
     GRID_COLUMNS, GRID_ROWS, orientation
   ));
   const initialState = extensions.stateFor(ws, extensions.fullState(initGrid), initGrid);
@@ -810,6 +820,13 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   sendToClient(ws, JSON.stringify({ type: 'orientation', ...orientation }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setOrientation', rotation: orientation.rotation, flipH: orientation.flipH, flipV: orientation.flipV }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setSmoothness', value: currentAlpha }));
+  if (extensions.audience(ws) === 'receiver' && !currentAnimation && !activePlaylist && !patternEngine.active && !poolActive &&
+      grid.some(c => c.targetH || c.targetS || c.targetB)) {
+    // The targets are already attack-adjusted; seed them before restoring the live attack.
+    sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAttack', value: 1 }));
+    const cells = grid.map(({ targetH: h, targetS: s, targetB: b }, idx) => ({ idx, h, s, b }));
+    sendToClient(ws, JSON.stringify({ type: 'command', action: 'paint', cells }));
+  }
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAttack', value: currentAttack }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setSpeed', value: animSpeed }));
   sendToClient(ws, JSON.stringify({
@@ -908,6 +925,24 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   }
 });
 
+function showIndex(index: number): number {
+  return mapGridToUi(index, GRID_COLUMNS, GRID_ROWS, orientation, NUM_CANNONS);
+}
+
+function paintFixtures(cells: readonly ({ idx: number } & Partial<CannonState>)[]) {
+  currentAnimation = null;
+  cancelPlaylistIfActive();
+  patternEngine.stop();
+  deactivatePool();
+  const paint = cells.map(({ idx, ...color }) => ({ idx: showIndex(idx), ...color }));
+  for (const { idx, h, s, b } of paint) setCannonTarget(grid, idx, h, s, b, currentAttack);
+  broadcastCommand({
+    action: 'paint',
+    cells: paint.map(({ idx, h, s, b }) => ({ idx, h: h ?? 0, s: s ?? 0, b: b ?? 0 }))
+  });
+  scheduleSave();
+}
+
 function handleMessage(msg: any, ws?: WebSocket) {
   if (extensions.operatorMessage(msg, ws)) return;
   switch (msg.type) {
@@ -962,21 +997,15 @@ function handleMessage(msg: any, ws?: WebSocket) {
     break;
   case 'cannon': {
     // A plain paint stroke takes the grid, as on the receiver (which drops its pattern on 'paint').
-    currentAnimation = null;
-    cancelPlaylistIfActive();
-    patternEngine.stop();
-    deactivatePool();
-    const gi = mapUiToGrid(msg.index, GRID_COLUMNS, GRID_ROWS, orientation);
-    setCannonTarget(
-      grid,
-      gi,
-      msg.h ?? undefined,
-      msg.s ?? undefined,
-      msg.b ?? undefined,
-      currentAttack
-    );
-    broadcastCommand({ action: 'paint', cells: [{ idx: gi, h: msg.h ?? 0, s: msg.s ?? 0, b: msg.b ?? 0 }] });
-    scheduleSave();
+    if (Number.isInteger(msg.index) && msg.index >= 0 && msg.index < NUM_CANNONS) {
+      paintFixtures([{ idx: msg.index, h: msg.h ?? undefined, s: msg.s ?? undefined, b: msg.b ?? undefined }]);
+    }
+    break;
+  }
+  case 'target': {
+    if (calibrationMode || (ws && extensions.audience(ws) !== 'operator')) break;
+    const target = resolveTarget(msg, bindings);
+    if (target) paintFixtures(target.indices.map(idx => ({ idx, ...target.color })));
     break;
   }
   case 'projector': {
@@ -999,7 +1028,6 @@ function handleMessage(msg: any, ws?: WebSocket) {
     break;
   case 'master_brightness':
     masterBrightness = msg.value * 100;
-    setAllTargets(grid, undefined, undefined, masterBrightness, currentAttack);
     broadcastCommand({ action: 'setBrightness', value: masterBrightness });
     scheduleSave();
     break;
@@ -1056,7 +1084,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
       deactivatePool();
       const cells: Array<{ idx: number; h: number; s: number; b: number }> = [];
       for (const uiIdx of msg.indices) {
-        const gi = mapUiToGrid(uiIdx, GRID_COLUMNS, GRID_ROWS, orientation);
+        const gi = showIndex(uiIdx);
         if (gi >= 0 && gi < grid.length) {
           setCannonTarget(
             grid,
@@ -1080,7 +1108,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
       // Remap audio layer from UI coordinate space to grid space
       const remapped = new Array<CannonState>(msg.grid.length);
       for (let ui = 0; ui < msg.grid.length; ui++) {
-        const gi = mapUiToGrid(ui, GRID_COLUMNS, GRID_ROWS, orientation);
+        const gi = showIndex(ui);
         remapped[gi] = msg.grid[ui];
       }
       audioLayer = remapped;
@@ -1096,7 +1124,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
     if (Array.isArray(msg.grid)) {
       const remapped = new Array<CannonState>(msg.grid.length);
       for (let ui = 0; ui < msg.grid.length; ui++) {
-        const gi = mapUiToGrid(ui, GRID_COLUMNS, GRID_ROWS, orientation);
+        const gi = showIndex(ui);
         remapped[gi] = msg.grid[ui];
       }
       videoLayer = remapped;

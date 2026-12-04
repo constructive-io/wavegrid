@@ -43,6 +43,7 @@ export {
 } from './generators';
 
 // Presets + spec resolution
+export { type GridOrientation, mapGridIndex } from './orientation';
 export { getPresetNames, presets, resolveLayout } from './presets';
 
 // Human-writable layout shorthand ("annulus:25@0.4", "rings:12,8,4,1", …)

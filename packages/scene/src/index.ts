@@ -1,5 +1,6 @@
 export { parseSceneFile } from './scene-file';
 export {
+  fixturesByFrame,
   FRAME_DECK_HEIGHT,
   parseSiteLayout,
   placeFixturesOnFrames,
