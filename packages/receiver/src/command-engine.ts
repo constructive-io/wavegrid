@@ -33,6 +33,7 @@ export function handleCommand(state: AnimationState, cmd: CommandMessage): boole
     return true;
 
   case 'paint':
+  case 'fixturePaint':
     state.currentAnimation = null;
     state.currentScene = null;
     state.patternActive = false;
@@ -118,7 +119,8 @@ export function handleCommand(state: AnimationState, cmd: CommandMessage): boole
 export function tickCommandMode(
   grid: FilteredCannon[],
   state: AnimationState,
-  layout: Layout
+  layout: Layout,
+  fixed?: ReadonlySet<number>
 ): void {
   // Evaluate animation if one is active (skip if pattern is active)
   if (!state.patternActive) {
@@ -139,7 +141,7 @@ export function tickCommandMode(
     const stepsX = Math.trunc(state.shiftAccX);
     const stepsY = Math.trunc(state.shiftAccY);
     if (stepsX !== 0 || stepsY !== 0) {
-      shiftGridTargets(grid, layout.cols, layout.rows, stepsX, stepsY);
+      shiftGridTargets(grid, layout.cols, layout.rows, stepsX, stepsY, fixed);
       state.shiftAccX -= stepsX;
       state.shiftAccY -= stepsY;
     }
@@ -169,7 +171,8 @@ function shiftGridTargets(
   cols: number,
   rows: number,
   dx: number,
-  dy: number
+  dy: number,
+  fixed?: ReadonlySet<number>
 ): void {
   const snapshot = grid.map(c => ({ h: c.targetH, s: c.targetS, b: c.targetB }));
   for (let r = 0; r < rows; r++) {
@@ -178,8 +181,8 @@ function shiftGridTargets(
       const srcC = ((c - dx) % cols + cols) % cols;
       const srcIdx = srcR * cols + srcC;
       const dstIdx = r * cols + c;
-      if (dstIdx >= grid.length || srcIdx >= grid.length) continue;
-      const src = snapshot[srcIdx];
+      if (dstIdx >= grid.length || srcIdx >= grid.length || fixed?.has(dstIdx)) continue;
+      const src = fixed?.has(srcIdx) ? { h: 0, s: 0, b: 0 } : snapshot[srcIdx];
       grid[dstIdx].targetH = src.h;
       grid[dstIdx].targetS = src.s;
       grid[dstIdx].targetB = src.b;

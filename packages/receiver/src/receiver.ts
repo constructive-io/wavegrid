@@ -98,6 +98,7 @@ export class Receiver {
   private stopping?: Promise<void>;
   private _animState: AnimationState = createDefaultAnimationState();
   private stationOverlay: StationCell[] = [];
+  private fixturePaint = new Set<number>();
   private stationBrightness = this._animState.brightness;
   private calibrationPreview: CannonState[] | null = null;
   private readonly permitLease?: AircraftPermitLease;
@@ -134,6 +135,15 @@ export class Receiver {
     return this.grid;
   }
 
+  private releaseFixturePaint() {
+    if (this.grid) {
+      for (const idx of this.fixturePaint) {
+        Object.assign(this.grid[idx], { h: 0, s: 0, b: 0, targetH: 0, targetS: 0, targetB: 0 });
+      }
+    }
+    this.fixturePaint.clear();
+  }
+
   /** Get the current output state (after filtering, orientation remap, station compositing, and sharding). */
   getOutputState(): CannonState[] {
     const live = Date.now() - this.lastDataAt <= this.config.fallbackDelay;
@@ -152,8 +162,13 @@ export class Receiver {
       b: c.b
     }));
     const brightnessScale = this.stationBrightness / 100;
+    const base = this.fixturePaint.size
+      ? full.map((cell, idx) => this.fixturePaint.has(idx) ? { h: 0, s: 0, b: 0 } : cell)
+      : full;
+    const frame = remapGridForOutput(base, this.config.layout.cols, this.config.layout.rows, this._animState);
+    for (const idx of this.fixturePaint) frame[idx] = full[idx];
     return compositeStationPaint(
-      remapGridForOutput(full, this.config.layout.cols, this.config.layout.rows, this._animState),
+      frame,
       live ? this.stationOverlay.map(cell => ({ ...cell, b: cell.b * brightnessScale })) : []
     );
   }
@@ -243,6 +258,7 @@ export class Receiver {
         this.permitTimer = setInterval(() => this.requestPermit(), AIRCRAFT_PERMIT_POLL_MS);
       }
       this.stationOverlay = [];
+      this.releaseFixturePaint();
       this._status = 'connected';
       this.lastDataAt = Date.now();
       console.log('  \u25C8 Input connected');
@@ -318,10 +334,18 @@ export class Receiver {
       // Visual commands: create the grid (if needed) and start output
       const grid = this.ensureGrid();
 
-      if (cmd.action === 'paint') {
+      if (cmd.action === 'paint' || cmd.action === 'fixturePaint') {
         handleCommand(this._animState, cmd);
-        applyPaint(grid, cmd.cells, this._animState.attack);
+        const cells = cmd.action === 'fixturePaint'
+          ? cmd.cells.filter(cell => this.config.layout.fixtures[cell.idx]?.kind === 'cannon')
+          : cmd.cells;
+        for (const { idx } of cells) {
+          if (cmd.action === 'fixturePaint') this.fixturePaint.add(idx);
+          else this.fixturePaint.delete(idx);
+        }
+        applyPaint(grid, cells, this._animState.attack);
       } else if (cmd.action === 'evalPattern') {
+        this.releaseFixturePaint();
         // Only a full param set counts as a re-send: an evalPattern with no params
         // (a playlist, a restart) still reloads and resets the clock.
         const sameCode =
@@ -340,11 +364,13 @@ export class Receiver {
           this.handleEvalPattern(cmd);
         }
       } else if (cmd.action === 'clear') {
+        this.fixturePaint.clear();
         handleCommand(this._animState, cmd);
         this.disposeSandbox();
         resetFilteredGrid(grid);
       } else {
         // setAnimation, setScene — LP filter handles smooth transition
+        if (cmd.action === 'setAnimation' || cmd.action === 'setScene') this.releaseFixturePaint();
         handleCommand(this._animState, cmd);
       }
     });
@@ -404,7 +430,7 @@ export class Receiver {
           if (this._animState.patternActive && this._sandbox?.loaded) {
             this.tickPattern();
           }
-          tickCommandMode(this.grid, this._animState, this.config.layout);
+          tickCommandMode(this.grid, this._animState, this.config.layout, this.fixturePaint);
         }
 
         // Always tick the low-pass filter — this ensures smooth output

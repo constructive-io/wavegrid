@@ -1,5 +1,5 @@
 import { advertise, type AdvertiseHandle } from '@wavegrid/discovery';
-import { type BindingIndex, resolveBindings, resolveTarget, targetCatalog } from '@wavegrid/fixture-bindings';
+import { type BindingIndex, bindingLayoutKey, resolveBindings, resolveTarget, targetCatalog } from '@wavegrid/fixture-bindings';
 import { type Layout, loadWavegridConfig, type ResolvedConfig } from '@wavegrid/layout';
 import {
   cannonPoints,
@@ -113,6 +113,7 @@ interface PersistedState {
   shiftVx: number;
   shiftVy: number;
   grid: Array<{ h: number; s: number; b: number }>;
+  fixturePaint?: { layout: string; indices: number[] };
   playlist: PlaylistDef | null;
   pattern?: { code: string; params: Record<string, unknown> };
   poolSettings?: PoolSettings;
@@ -142,6 +143,7 @@ function saveState() {
     shiftVx,
     shiftVy,
     grid: grid.map(c => ({ h: c.targetH, s: c.targetS, b: c.targetB })),
+    ...(fixturePaint.size > 0 ? { fixturePaint: { layout: bindingLayoutKey(layout), indices: [...fixturePaint] } } : {}),
     playlist: activePlaylist,
     ...(!activePlaylist && code !== null ? { pattern: { code, params: patternEngine.currentParams } } : {}),
     poolSettings: pool.settings
@@ -160,6 +162,22 @@ function scheduleSave() {
 
 // ── Grid & state variables ────────────────────────────────────────
 const grid = createGrid(NUM_CANNONS);
+const fixturePaint = new Set<number>();
+
+function releaseFixturePaint() {
+  for (const idx of fixturePaint) {
+    Object.assign(grid[idx], { h: 0, s: 0, b: 0, targetH: 0, targetS: 0, targetB: 0 });
+  }
+  fixturePaint.clear();
+}
+
+function previewFrame(frame: CannonState[]): CannonState[] {
+  if (!fixturePaint.size) return remapGridForUi(frame, GRID_COLUMNS, GRID_ROWS, orientation);
+  const base = frame.map((cell, idx) => fixturePaint.has(idx) ? { h: 0, s: 0, b: 0 } : cell);
+  const result = remapGridForUi(base, GRID_COLUMNS, GRID_ROWS, orientation).slice();
+  for (const idx of fixturePaint) result[idx] = frame[idx];
+  return result;
+}
 let currentAlpha = DEFAULT_ALPHA;
 let currentAttack = 1.0;
 let masterBrightness = 100;
@@ -249,10 +267,11 @@ function tickPool(dt: number) {
   for (let ui = 0; ui < out.length; ui++) {
     const gi = mapUiToGrid(ui, GRID_COLUMNS, GRID_ROWS, orientation);
     if (gi < 0 || gi >= grid.length) continue;
+    if (fixturePaint.has(gi) && !emit) continue;
     setCannonTarget(grid, gi, out[ui].h, out[ui].s, out[ui].b, currentAttack);
     if (!emit) continue;
     const q = quantize(out[ui]);
-    if (!sameHsb(q, poolSent[gi])) {
+    if (fixturePaint.delete(gi) || !sameHsb(q, poolSent[gi])) {
       poolSent[gi] = q;
       cells.push({ idx: gi, ...q });
     }
@@ -305,6 +324,10 @@ if (restored) {
       grid[i].b = c.b ?? 0;
     }
   }
+  for (const idx of restored.fixturePaint?.indices ?? []) {
+    if (grid[idx]) fixturePaint.add(idx);
+  }
+  if (restored.fixturePaint?.layout !== bindingLayoutKey(layout)) releaseFixturePaint();
   activePlaylist = restored.playlist ?? null;
   console.log(`  ◈ Restored state from ${STATE_FILE}`);
 }
@@ -445,14 +468,13 @@ function disconnectRevokedSessions(): void {
 function broadcastState() {
   const output = calibrationMode
     ? getCalibrationOutput()
-    : remapGridForUi(
+    : previewFrame(
       (() => {
         let base = grid.map(c => ({ h: c.h, s: c.s, b: c.b }));
         if (audioLayer) base = compositeLayer(base, audioLayer, audioBlend);
         if (videoLayer) base = compositeLayer(base, videoLayer, videoBlend);
         return base;
-      })(),
-      GRID_COLUMNS, GRID_ROWS, orientation
+      })()
     );
   const composite = maskInhibitedOutput(calibrationMode ? output : extensions.compositeOutput(output));
   const fullState = extensions.fullState(composite);
@@ -811,10 +833,7 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   sendToClient(ws, JSON.stringify({ type: 'layout', layout, runMode: RUN_MODE }));
   if (payload && bindings.size) sendToClient(ws, JSON.stringify(targetCatalog(bindings)));
   // Send initial state + orientation
-  const initGrid = maskInhibitedOutput(remapGridForUi(
-    grid.map(c => ({ h: c.h, s: c.s, b: c.b })),
-    GRID_COLUMNS, GRID_ROWS, orientation
-  ));
+  const initGrid = maskInhibitedOutput(previewFrame(grid.map(c => ({ h: c.h, s: c.s, b: c.b }))));
   const initialState = extensions.stateFor(ws, extensions.fullState(initGrid), initGrid);
   if (initialState) sendToClient(ws, JSON.stringify(initialState));
   sendToClient(ws, JSON.stringify({ type: 'orientation', ...orientation }));
@@ -841,6 +860,9 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   } else if (patternEngine.active && patternEngine.code) {
     // A receiver that reconnects mid-pattern picks it up where it is.
     sendToClient(ws, JSON.stringify({ type: 'command', action: 'evalPattern', code: patternEngine.code, params: patternEngine.currentParams }));
+  } else if (fixturePaint.size > 0) {
+    const cells = [...fixturePaint].map(idx => ({ idx, h: grid[idx].targetH, s: grid[idx].targetS, b: grid[idx].targetB }));
+    sendToClient(ws, JSON.stringify({ type: 'command', action: 'fixturePaint', cells }));
   }
   if (shiftVx !== 0 || shiftVy !== 0) {
     sendToClient(ws, JSON.stringify({ type: 'command', action: 'setShift', vx: shiftVx, vy: shiftVy }));
@@ -918,14 +940,18 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   }
 });
 
-function paintLogical(cells: readonly ({ idx: number } & Partial<CannonState>)[]) {
+function paintLogical(cells: readonly ({ idx: number } & Partial<CannonState>)[], byFixture = false) {
   currentAnimation = null;
   cancelPlaylistIfActive();
   patternEngine.stop();
   deactivatePool();
-  for (const { idx, h, s, b } of cells) setCannonTarget(grid, idx, h, s, b, currentAttack);
+  for (const { idx, h, s, b } of cells) {
+    if (byFixture) fixturePaint.add(idx);
+    else fixturePaint.delete(idx);
+    setCannonTarget(grid, idx, h, s, b, currentAttack);
+  }
   broadcastCommand({
-    action: 'paint',
+    action: byFixture ? 'fixturePaint' : 'paint',
     cells: cells.map(({ idx, h, s, b }) => ({ idx, h: h ?? 0, s: s ?? 0, b: b ?? 0 }))
   });
   scheduleSave();
@@ -992,7 +1018,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
   case 'target': {
     if (calibrationMode || (ws && extensions.audience(ws) !== 'operator')) break;
     const target = resolveTarget(msg, bindings);
-    if (target) paintLogical(target.indices.map(idx => ({ idx, ...target.color })));
+    if (target) paintLogical(target.indices.map(idx => ({ idx, ...target.color })), true);
     break;
   }
   case 'projector': {
@@ -1025,6 +1051,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
       cancelPlaylistIfActive();
       patternEngine.stop();
       deactivatePool();
+      releaseFixturePaint();
       applyScene(grid, msg.name, layout);
       broadcastCommand({ action: 'setScene', name: msg.name });
       scheduleSave();
@@ -1037,6 +1064,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
       cancelPlaylistIfActive();
       patternEngine.stop();
       deactivatePool();
+      releaseFixturePaint();
       broadcastCommand({ action: 'setAnimation', name: msg.name, speed: animSpeed });
       scheduleSave();
     } else if (msg.name === 'stop') {
@@ -1074,6 +1102,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
       for (const uiIdx of msg.indices) {
         const gi = mapUiToGrid(uiIdx, GRID_COLUMNS, GRID_ROWS, orientation);
         if (gi >= 0 && gi < grid.length) {
+          fixturePaint.delete(gi);
           setCannonTarget(
             grid,
             gi,
@@ -1144,6 +1173,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
     patternEngine.stop();
     deactivatePool();
     resetGrid(grid);
+    fixturePaint.clear();
     broadcastCommand({ action: 'clear' });
     previewPhysicalIndex = null;
     if (calibrationMode) broadcastCalibrationPreview();
@@ -1197,6 +1227,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
       cancelPlaylistIfActive();
       deactivatePool();
       const params = msg.params && typeof msg.params === 'object' ? (msg.params as Record<string, unknown>) : {};
+      releaseFixturePaint();
       patternEngine.load(msg.code, params);
       broadcastCommand({
         action: 'evalPattern',
@@ -1247,6 +1278,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
       currentAnimation = null;
       deactivatePool();
       const compiled = compilePlaylist(playlistDef, playlistCurrentStep);
+      releaseFixturePaint();
       patternEngine.load(compiled);
       broadcastCommand({ action: 'evalPattern', code: compiled, params: {} });
       broadcastPlaylistState();
@@ -1307,7 +1339,7 @@ const tickTimer = setInterval(() => {
     const stepsX = Math.trunc(shiftAccX);
     const stepsY = Math.trunc(shiftAccY);
     if (stepsX !== 0 || stepsY !== 0) {
-      shiftGrid(grid, GRID_COLUMNS, GRID_ROWS, stepsX, stepsY);
+      shiftGrid(grid, GRID_COLUMNS, GRID_ROWS, stepsX, stepsY, fixturePaint);
       shiftAccX -= stepsX;
       shiftAccY -= stepsY;
     }
@@ -1321,7 +1353,10 @@ const tickTimer = setInterval(() => {
     if (audioLayer) base = compositeLayer(base, audioLayer, audioBlend);
     if (videoLayer) base = compositeLayer(base, videoLayer, videoBlend);
     const cells = base.map((c, i) => ({ idx: i, h: c.h, s: c.s, b: c.b }));
-    broadcastCommand({ action: 'paint', cells });
+    broadcastCommand({ action: 'paint', cells: cells.filter(cell => !fixturePaint.has(cell.idx)) });
+    if (fixturePaint.size > 0) {
+      broadcastCommand({ action: 'fixturePaint', cells: cells.filter(cell => fixturePaint.has(cell.idx)) });
+    }
     framesSinceLastCommand = 0;
   }
 
