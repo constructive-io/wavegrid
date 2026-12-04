@@ -20,22 +20,31 @@ let tablet = createTabletState();
 let receiver: MessageReceiver | undefined;
 let liveToken: string | undefined;
 
+function canUseTablet() {
+  return interactiveTablet && liveToken && receiver?.connected && controller.canPaintFixtures;
+}
+
 function activeTablet() {
-  if (interactiveTablet && liveToken && receiver?.connected && controller.canPaintFixtures) {
+  if (canUseTablet()) {
     return tabletScreen(tablet, controller.state.beams, controller.targetRefs);
   }
 }
 
 const scene = new InstallationScene({
   container,
-  onTabletTap: interactiveTablet ? (u, v) => {
+  pickTabletAction: interactiveTablet ? (u, v) => {
     const screen = activeTablet();
     const action = screen && tabletActionAtUv(screen, u, v);
     if (!action) return;
-    const result = applyTabletAction(tablet, action);
-    tablet = result.state;
-    if (result.message) receiver?.sendPaint(result.message);
-    else renderState();
+    const pressed = { tablet, beams: controller.state.beams, refs: controller.targetRefs, receiver };
+    return () => {
+      if (!canUseTablet() || pressed.tablet !== tablet || pressed.beams !== controller.state.beams ||
+          pressed.refs !== controller.targetRefs || pressed.receiver !== receiver) return;
+      const result = applyTabletAction(tablet, action);
+      tablet = result.state;
+      if (result.message) receiver?.sendPaint(result.message);
+      else renderState();
+    };
   } : undefined
 }, DEFAULT_PROJECT);
 

@@ -20,7 +20,7 @@ const TABLET_LAYER = 1;
 export interface SceneOptions {
   container: HTMLElement;
   views?: ViewLayouts;
-  onTabletTap?: (u: number, v: number) => void;
+  pickTabletAction?: (u: number, v: number) => (() => void) | undefined;
 }
 
 interface Rig {
@@ -113,7 +113,7 @@ export class InstallationScene {
 
     this.ben = createBenFigure(project.config);
     this.scene.add(this.ben.group);
-    if (options.onTabletTap) {
+    if (options.pickTabletAction) {
       options.container.classList.add('tablet-touch');
       options.container.addEventListener('pointerdown', this.startTabletTap, true);
       options.container.addEventListener('pointermove', this.moveTabletTap, true);
@@ -169,13 +169,14 @@ export class InstallationScene {
     if (camera) return { ...hit, camera };
   }
 
-  private readonly startTabletTap = (event: PointerEvent) => this.tabletTap.down(event);
+  private readonly startTabletTap = (event: PointerEvent) => this.tabletTap.down(event, this.pickTabletAction);
   private readonly moveTabletTap = (event: PointerEvent) => this.tabletTap.move(event);
   private readonly cancelTabletTap = (event: PointerEvent) => this.tabletTap.cancel(event);
 
-  private readonly tapTablet = (event: PointerEvent): void => {
-    if (!this.tabletTap.up(event)) return;
-    const view = this.pickView(event.clientX, event.clientY);
+  private readonly tapTablet = (event: PointerEvent) => this.tabletTap.up(event);
+
+  private readonly pickTabletAction = ({ clientX, clientY }: Pick<PointerEvent, 'clientX' | 'clientY'>) => {
+    const view = this.pickView(clientX, clientY);
     if (!view) return;
     const { camera, x, y } = view;
     const raycaster = this.tabletRaycaster;
@@ -192,7 +193,7 @@ export class InstallationScene {
       const material = Array.isArray(materials) ? materials[other.face?.materialIndex ?? 0] : materials;
       return other.object.visible && material?.visible && !material.transparent && material.depthWrite;
     });
-    if (!hidden) this.options.onTabletTap?.(hit.uv.x, hit.uv.y);
+    if (!hidden) return this.options.pickTabletAction?.(hit.uv.x, hit.uv.y);
   };
 
   private getPresets(aspect: number): CameraPreset[] {
@@ -449,7 +450,7 @@ export class InstallationScene {
 
   dispose(): void {
     this.resizeObserver.disconnect();
-    if (this.options.onTabletTap) {
+    if (this.options.pickTabletAction) {
       this.options.container.removeEventListener('pointerdown', this.startTabletTap, true);
       this.options.container.removeEventListener('pointermove', this.moveTabletTap, true);
       this.options.container.removeEventListener('pointerup', this.tapTablet, true);

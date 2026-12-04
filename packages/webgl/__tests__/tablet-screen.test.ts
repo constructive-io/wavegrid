@@ -2,6 +2,7 @@ import { createTabletState } from '@wavegrid/tablet-controller';
 
 import { createDefaultBeams } from '../src/installation/BeamState';
 import { tabletActionAtUv, tabletScreen } from '../src/scene/TabletScreen';
+import { TabletTap } from '../src/scene/TabletTap';
 
 it('maps Three.js UVs to row-major cannon cells, ignoring margins and projector fixtures', () => {
   const beams = createDefaultBeams().slice(0, 10);
@@ -21,6 +22,23 @@ it('hits paint controls and current catalog targets, including after a catalog c
   expect(tabletActionAtUv(screen, 0.2, 0.19)).toEqual({ type: 'toggle' });
   expect(tabletActionAtUv(screen, 0.2, 0.07)).toEqual({ type: 'select-target', ref: 'Rear wash' });
   expect(tabletActionAtUv(screen, 0.8, 0.07)).toEqual({ type: 'paint-target', ref: 'Front wash' });
+});
+
+it('paints the pressed cell when a small slip onto another cell is still a tap', () => {
+  const screen = tabletScreen(createTabletState(), createDefaultBeams(), []);
+  const tap = new TabletTap();
+  const fire = jest.fn();
+  // The same 4 px movement crosses between adjacent rows in a small tablet pane.
+  const pressed = { pointerId: 1, clientX: 7, clientY: 8, button: 0, isPrimary: true };
+  const released = { ...pressed, clientY: 12 };
+  tap.down(pressed, ({ clientX, clientY }) => {
+    const action = tabletActionAtUv(screen, clientX / 100, 1 - clientY / 100);
+    return () => fire(action);
+  });
+  expect(fire).not.toHaveBeenCalled();
+  expect(tabletActionAtUv(screen, 0.07, 0.88)).toEqual({ type: 'paint', index: 7 });
+  tap.up(released);
+  expect(fire).toHaveBeenCalledWith({ type: 'paint', index: 0 });
 });
 
 it('keeps all fixtures reachable by paging', () => {
