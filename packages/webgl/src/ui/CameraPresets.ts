@@ -9,11 +9,11 @@ export interface CameraPreset {
 }
 
 export function getSiteCameraPresets(bounds: THREE.Box3, aspect: number, fov: number): CameraPreset[] {
-  const target = bounds.getCenter(new THREE.Vector3());
+  const center = bounds.getCenter(new THREE.Vector3());
   const verticalSlope = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * 0.9;
   const horizontalSlope = verticalSlope * aspect;
 
-  function fit(name: string, backwards: THREE.Vector3): CameraPreset {
+  function fit(name: string, backwards: THREE.Vector3, target = center): CameraPreset {
     backwards.normalize();
     const right = new THREE.Vector3(0, 1, 0).cross(backwards).normalize();
     const up = backwards.clone().cross(right);
@@ -37,7 +37,7 @@ export function getSiteCameraPresets(bounds: THREE.Box3, aspect: number, fov: nu
   return [
     fit('Site overview', new THREE.Vector3(-0.82, 0.56, 0.27)),
     fit('Aerial top-down', new THREE.Vector3(-0.0001, 1, 0)),
-    fit('Plaza level', new THREE.Vector3(-0.36, 0.01, 0.34))
+    fit('Plaza level', new THREE.Vector3(-0.36, 0, 0.34), new THREE.Vector3(center.x, 1.7, center.z))
   ];
 }
 

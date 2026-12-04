@@ -47,6 +47,10 @@ describe('3D project preview', () => {
     const bounds = new Box3().setFromObject(createSceneModels(nodes).group);
     const camera = new PerspectiveCamera(55, aspect, 0.1, 2000);
     for (const preset of getSiteCameraPresets(bounds, aspect, camera.fov)) {
+      if (preset.name === 'Plaza level') {
+        expect(preset.position.y).toBeCloseTo(1.7);
+        expect(preset.target.y).toBeCloseTo(1.7);
+      }
       camera.position.copy(preset.position);
       camera.lookAt(preset.target);
       camera.updateMatrixWorld();
