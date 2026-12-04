@@ -56,12 +56,9 @@ export class ShellySequenceController {
     const startedAt = performance.now();
     this.publish();
     try {
-      let previousGroupIssued: Promise<void[]> | undefined;
+      let nextGroupStart: Promise<void> | undefined;
       await Promise.all(steps.flatMap((plugs, index) => {
-        const ready = command.action === 'wave' && index > 0 ? Promise.all([
-          previousGroupIssued,
-          delay(Math.max(0, startedAt + index * command.stepSeconds * 1000 - performance.now()), undefined, { signal })
-        ]) : undefined;
+        const ready = nextGroupStart;
         const groupIssued: Promise<void>[] = [];
         const pulses = plugs.map(async plug => {
           let onIssued!: () => void;
@@ -78,7 +75,13 @@ export class ShellySequenceController {
           await delay(command.pulseSeconds * 1000, undefined, { signal });
           await this.manager.run(plug.id, { action: 'set', on: false }, { waitForWrite: true, signal });
         });
-        previousGroupIssued = Promise.all(groupIssued);
+        if (command.action === 'wave' && index < steps.length - 1) {
+          const { stepSeconds } = command;
+          const groupStarted = ready ? ready.then(() => performance.now()) : Promise.resolve(startedAt);
+          const nextSlot = groupStarted.then(at =>
+            delay(Math.max(0, Math.ceil(at + stepSeconds * 1000 - performance.now())), undefined, { signal }));
+          nextGroupStart = Promise.all([nextSlot, ...groupIssued]).then(() => {});
+        }
         return pulses;
       }));
     } catch (error) {

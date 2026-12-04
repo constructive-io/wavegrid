@@ -8,8 +8,8 @@ const plug = (id: string, group: string, order: number): ShellyPlugConfig => ({
   id, label: id, group, order, enabled: true, host: 'localhost', channel: 0
 });
 
-function fixture() {
-  const plugs = [plug('b', 'two', 2), plug('a', 'one', 1), plug('c', 'one', 1)];
+function fixture(extraPlugs: ShellyPlugConfig[] = []) {
+  const plugs = [plug('b', 'two', 2), plug('a', 'one', 1), plug('c', 'one', 1), ...extraPlugs];
   const execute = jest.fn(async (_id: string, op: ShellyOperation, onIssued?: () => void) => {
     onIssued?.();
     return { on: op.on ?? false, generation: 2 as const };
@@ -69,6 +69,27 @@ it('issues later groups at the step deadline without waiting for an earlier devi
     reply();
     await wave;
   }
+});
+
+it('preserves the step delay between subsequent groups after an earlier dispatch stalls', async () => {
+  const { execute, manager, sequence } = fixture([plug('d', 'three', 3)]);
+  let finishPoll!: () => void;
+  execute.mockImplementationOnce(() => new Promise(resolve => {
+    finishPoll = () => resolve({ on: false, generation: 2 });
+  }));
+  const started = new Map<string, number>();
+  execute.mockImplementation(async (id, op, onIssued) => {
+    if (op.on) started.set(id, performance.now());
+    onIssued?.();
+    return { on: op.on ?? false, generation: 2 };
+  });
+  const poll = manager.run('a', { action: 'refresh' });
+  const wave = sequence.start(parseShellySequence({ action: 'wave', pulseSeconds: 0.25, stepSeconds: 0.25 }));
+  await delay(600);
+  finishPoll();
+  await Promise.all([poll, wave]);
+  expect([...started.keys()]).toEqual(['c', 'a', 'b', 'd']);
+  expect(started.get('d') - started.get('b')).toBeGreaterThanOrEqual(245);
 });
 
 it('cancels queued pulses and forces off all plugs, even during a wave', async () => {
