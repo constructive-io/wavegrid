@@ -39,7 +39,7 @@ export class LaserArray {
       metalness: 0.8,
       roughness: 0.3
     });
-    const beamMesh = (geometry: THREE.BufferGeometry, opacity: number, side = THREE.FrontSide) =>
+    const beamMesh = (geometry: THREE.BufferGeometry, opacity: number, side: THREE.Side = THREE.FrontSide) =>
       new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
         color: 0xffffff, transparent: true, opacity, blending: THREE.AdditiveBlending, side, depthWrite: false
       }));
