@@ -1,8 +1,8 @@
-import { type Fixture, type Layout, type LayoutSpec, resolveLayout } from '@wavegrid/layout/client';
+import { type Layout, type LayoutSpec, resolveLayout } from '@wavegrid/layout/client';
+import { FRAME_DECK_HEIGHT, parseSiteLayout, placeFixturesOnFrames, type SiteLayout, type Vector3 } from '@wavegrid/scene';
 
 import type { PreviewScene, SceneSource } from '../scene/SceneSource';
 import { type BeamFixture, DEFAULT_CONFIG, FT } from './BeamState';
-import { asObject, FRAME_DECK_HEIGHT, offsetPoint, parseSiteLayout, type SiteLayout } from './SiteLayout';
 import { createSiteNodes } from './SiteModels';
 
 export const DEFAULT_PROJECT: PreviewScene = {
@@ -24,19 +24,20 @@ export function resolvePreviewProject(raw: unknown): PreviewScene {
   if (config.layout === undefined && !site) return { ...DEFAULT_PROJECT, name: project.name };
 
   const spec = asObject(config.layout ?? { preset: 'grid-7x7' }, 'config.layout') as LayoutSpec;
-  return resolveInstallationPreview(project.name, resolveLayout(spec), site);
+  const layout = resolveLayout(spec);
+  return resolveInstallationPreview(project.name, layout, site, placeFixturesOnFrames(layout, site?.frames ?? []));
 }
 
 export function resolveInstallationPreview(
   name: string,
   layout: Layout,
   site?: SiteLayout,
-  positions?: [number, number, number][]
+  positions?: Vector3[]
 ): PreviewScene {
   const fixtures = positions ? layout.fixtures.map(f => {
     const [x, y, z] = positions[f.index];
     return { x, y, z, label: f.label, kind: f.kind, row: f.row, col: f.col };
-  }) : site?.frames.length ? placeOnFrames(layout, site) : placeInPlaza(layout);
+  }) : placeInPlaza(layout);
   if (!fixtures.length || fixtures.some(f => ![f.x, f.y, f.z].every(Number.isFinite))) {
     throw new Error('The preview needs a layout with finite fixture positions.');
   }
@@ -51,7 +52,7 @@ export function resolveInstallationPreview(
       footprintFt: Math.max(DEFAULT_CONFIG.footprintFt, footprintM / FT),
       fixtures
     },
-    nodes: positions ? [] : createSiteNodes(site, fixtures),
+    nodes: site || !positions ? createSiteNodes(site, fixtures) : [],
     frameCount: site?.frames.length
   };
 }
@@ -64,35 +65,9 @@ function placeInPlaza(layout: Layout): BeamFixture[] {
   }));
 }
 
-function placeOnFrames(layout: Layout, site: SiteLayout): BeamFixture[] {
-  const frames = [...site.frames].sort((a, b) => b.id.length - a.id.length);
-  const mounts = new Map(frames.map(frame => [frame.id, [] as Fixture[]]));
-  for (const fixture of layout.fixtures) {
-    const frame = frames.find(({ id }) => fixture.label === id || fixture.label.startsWith(`${id}-`));
-    if (!frame) throw new Error(`Fixture "${fixture.label}" has no matching site frame.`);
-    mounts.get(frame.id)!.push(fixture);
+function asObject(value: unknown, path: string): Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`${path} must be an object`);
   }
-
-  const positions: BeamFixture[] = [];
-  for (const frame of frames) {
-    const mounted = mounts.get(frame.id)!;
-    const xOffset = slotOffset(mounted.map(f => f.x), frame.width);
-    const depthOffset = slotOffset(mounted.map(f => f.y), frame.depth);
-    for (const f of mounted) {
-      positions[f.index] = {
-        ...offsetPoint(frame, xOffset(f.x), -depthOffset(f.y)),
-        y: FRAME_DECK_HEIGHT, label: f.label, kind: f.kind, row: f.row, col: f.col
-      };
-    }
-  }
-  return positions;
-}
-
-function slotOffset(values: number[], length: number): (value: number) => number {
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const slots = new Set(values).size;
-  if (slots <= 1) return () => 0;
-  const span = length * (slots - 1) / slots;
-  return value => ((value - min) / (max - min) - 0.5) * span;
+  return value as Record<string, unknown>;
 }
