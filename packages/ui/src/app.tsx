@@ -271,7 +271,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const [configRev, setConfigRev] = useState(0);
   const config = useConfig(configRev);
   const { user, token, checked, endedSession, lastUser, login, logout, sessionEnded } = auth;
-  const { connection, grid, orientation, playlistState, settings, pool, pattern, looks, epoch, send, stationMode, stationOpen, aircraftLockout } = useSocket(
+  const { connection, grid, orientation, playlistState, settings, pool, pattern, looks, epoch, send, stationMode, stationOpen, aircraftLockout, shelly } = useSocket(
     config?.simulatorUrl ?? null,
     token,
     useCallback(() => setConfigRev((n) => n + 1), [])
@@ -292,7 +292,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const GRID_COLUMNS = config?.gridColumns ?? 7;
   const FIXTURES = config?.layout?.fixtures;
   const LAYOUT = config?.layout ?? FALLBACK_LAYOUT;
-  const registry = useMemo(() => registryFor(config?.plugins ?? []), [config?.plugins]);
+  const registry = useMemo(() => registryFor(config?.plugins ?? [], config?.shellyEnabled === true), [config?.plugins, config?.shellyEnabled]);
   const tabs = useMemo(() => tabsFor(LAYOUT, registry), [LAYOUT, registry]);
 
   const [tab, setTab] = useState<string>(() => {
@@ -675,6 +675,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
 
   const toolContentProps = {
     registry, pattern, registerPluginPaint,
+    shelly, connected: connection.state === 'open',
     hue, sat, bright, brushSize, softEdge, trailFade,
     setHue, setSat, setBright, setBrushSize, setSoftEdge, setTrailFade,
     gradient, dropsConfig, setDropsConfig,

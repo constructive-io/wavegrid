@@ -46,6 +46,7 @@
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/pool": "workspace:*",
     "@wavegrid/settings": "workspace:*",
+    "@wavegrid/shelly": "workspace:*",
     "@wavegrid/ui": "workspace:*",
     "ws": "^8.18.0",
     "@wavegrid/sandbox": "workspace:*"

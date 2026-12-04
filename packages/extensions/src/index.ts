@@ -8,6 +8,7 @@ export interface BrainConnection {
   url: URL;
   request: { headers: Record<string, string | string[] | undefined> };
   principal: BrainPrincipal | null;
+  receiverDeviceId?: string;
 }
 
 export interface BrainColor { h: number; s: number; b: number }
@@ -20,6 +21,7 @@ export interface BrainProject<Store> { store: Store; project: string }
 export interface BrainExtensionContext<Store> {
   getProject(): BrainProject<Store> | null;
   publish(audience: BrainAudience, payload: BrainMessage): void;
+  sendToReceiver?(deviceId: string, payload: BrainMessage): boolean;
 }
 
 export interface BrainScope {
@@ -92,6 +94,15 @@ export function createBrainExtensionHost<Socket extends object, Store>(
       return { connection, scope };
     },
     attach(socket: Socket, peer: BrainPeer): void { peers.set(socket, peer); },
+    identifyReceiver(socket: Socket, id: unknown): void {
+      const peer = peers.get(socket);
+      if (peer && !peer.scope && !peer.connection.principal && typeof id === 'string' && id && !peer.connection.receiverDeviceId) {
+        peer.connection.receiverDeviceId = id;
+      }
+    },
+    receiverDeviceId(socket: Socket): string | undefined {
+      return peers.get(socket)?.connection.receiverDeviceId;
+    },
     principal(socket: Socket): BrainPrincipal | null { return peers.get(socket)?.connection.principal ?? null; },
     isScoped(socket: Socket): boolean { return peers.get(socket)?.scope !== undefined; },
     audience(socket: Socket): BrainAudience | undefined {

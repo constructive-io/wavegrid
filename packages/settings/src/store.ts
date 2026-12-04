@@ -78,6 +78,7 @@ import {
   type GenerateResult,
   generateSecrets,
   getIntegrationSecret,
+  getShellyPassword,
   hasSecret,
   type IntegrationSecretName,
   type ProjectSecrets,
@@ -85,7 +86,8 @@ import {
   requireSecret,
   type SecretName,
   setIntegrationSecrets,
-  setSecret
+  setSecret,
+  setShellyPassword
 } from './secrets';
 import {
   createSession,
@@ -152,6 +154,8 @@ export interface SettingsStore {
   readSecrets(project: string): Partial<ProjectSecrets>;
   getIntegrationSecret(project: string, name: IntegrationSecretName): string | undefined;
   setIntegrationSecrets(project: string, patch: Partial<Record<IntegrationSecretName, string | null>>): void;
+  getShellyPassword(project: string, plugId: string): string | undefined;
+  setShellyPassword(project: string, plugId: string, password: string): void;
   requiredSecrets(project: string): RequiredSecret[];
 
   // Users
@@ -265,6 +269,8 @@ export function openStore(opts: StoreOptions = {}): SettingsStore {
     readSecrets: (project) => readSecrets(paths, project),
     getIntegrationSecret: (project, name) => getIntegrationSecret(paths, project, name),
     setIntegrationSecrets: (project, patch) => setIntegrationSecrets(paths, project, patch),
+    getShellyPassword: (project, plugId) => getShellyPassword(paths, project, plugId),
+    setShellyPassword: (project, plugId, password) => setShellyPassword(paths, project, plugId, password),
     requiredSecrets: (project) => requiredSecrets(paths, project),
 
     listUsers: (project) => listUsernames(paths, project),

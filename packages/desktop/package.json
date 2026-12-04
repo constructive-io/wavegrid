@@ -37,6 +37,7 @@
     "@wavegrid/receiver": "workspace:*",
     "@wavegrid/server": "workspace:*",
     "@wavegrid/settings": "workspace:*",
+    "@wavegrid/shelly-ui": "workspace:*",
     "@wavegrid/ui": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

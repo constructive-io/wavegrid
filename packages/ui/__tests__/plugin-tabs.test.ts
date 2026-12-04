@@ -23,6 +23,11 @@ const raw = [{ id: 'demo', name: 'Demo', pattern: 'pattern.js', presetsFile: 'pr
 describe('plugin tab registry', () => {
   const plugins = coercePlugins(raw);
   const registry = registryFor(plugins);
+  it('registers Power only for a configured installation', () => {
+    const layout = presets['grid-7x7']();
+    expect(tabsFor(layout, registryFor([])).map(tab => tab.id)).not.toContain('power');
+    expect(tabsFor(layout, registryFor([], true)).map(tab => tab.id)).toContain('power');
+  });
   it('appends namespaced tabs in plugin order without changing built-ins', () => {
     expect(registry.slice(0, allTabs.length)).toEqual(allTabs);
     expect(registry.slice(allTabs.length).map(tab => tab.id)).toEqual(['demo/all', 'demo/projectors', 'demo/rings', 'demo/hidden', 'second/tab']);

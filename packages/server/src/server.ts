@@ -17,7 +17,7 @@ import { URL } from 'url';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 
 import { animations } from './animations';
-import { loadBrainExtensions } from './brain-extensions';
+import { loadBrainExtensions, resolveShellyConfig } from './brain-extensions';
 import { computeCoverage } from './coverage';
 import type { BlendMode, CannonState, Orientation, Rotation } from './grid';
 import {compositeLayer, createGrid, DEFAULT_ALPHA, defaultOrientation, mapUiToGrid, remapGridForUi, resetGrid, setAllTargets, setCannonTarget, shiftGrid, tickGrid } from './grid';
@@ -310,8 +310,10 @@ if (restored) {
 
 // One origin: static UI + JSON API on the same port the WebSocket upgrades on.
 const uiDir = opts.uiDir !== undefined ? opts.uiDir : resolveUiDir();
+const shelly = resolveShellyConfig(resolved.config.shelly);
 const httpApp = createHttpApp(resolved, {
   uiDir,
+  shellyEnabled: shelly.plugs.some(plug => plug.enabled),
   // An admin revoking through the API shouldn't have to wait for the sweep.
   onSessionsRevoked: () => disconnectRevokedSessions()
 });
@@ -329,8 +331,12 @@ const extensions: ReturnType<typeof loadBrainExtensions> = loadBrainExtensions(r
   getProject: resolveSyncTarget,
   publish: (audience, payload) => {
     fanout([...wss.clients].filter(ws => extensions.audience(ws) === audience), JSON.stringify(payload), dropClient);
+  },
+  sendToReceiver: (deviceId, payload) => {
+    const targets = [...wss.clients].filter(ws => ws.readyState === WebSocket.OPEN && extensions.receiverDeviceId(ws) === deviceId);
+    return targets.length === 1 && sendToClient(targets[0], JSON.stringify(payload));
   }
-});
+}, shelly);
 
 function* fullClients() {
   for (const ws of wss.clients) if (!extensions.isScoped(ws)) yield ws;
@@ -851,6 +857,7 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
 
       if (msg.type === 'hello' && msg.role === 'receiver' && info) {
         const hello = msg as HelloMessage;
+        extensions.identifyReceiver(ws, hello.deviceId);
         info.role = 'receiver';
         info.hello = {
           host: hello.host,

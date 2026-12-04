@@ -30,6 +30,7 @@ export function resolveUiDir(): string | undefined {
  * can be shared across laptops.
  */
 export function applyServerEnv(store: SettingsStore, project: string, resolved: ResolvedConfig): void {
+  process.env.WAVEGRID_PROJECT = project;
   if (!process.env.WG_RECEIVER_KEY) process.env.WG_RECEIVER_KEY = store.requireSecret(project, 'receiverKey');
   process.env.WG_JWT_SECRET = store.requireSecret(project, 'jwtSecret');
   applyConfigToEnv(resolved.config);

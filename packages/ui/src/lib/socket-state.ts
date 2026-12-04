@@ -1,4 +1,5 @@
 import type { PoolSnapshot } from '@wavegrid/pool';
+import { parseShellyStatus, type ShellyStatusMessage } from '@wavegrid/shelly-ui';
 import { isStationMode, type StationMode, type StationProjection } from '@wavegrid/stations';
 
 /** The server-run pool, as broadcast for viewers to draw. */
@@ -117,6 +118,7 @@ export interface SocketSnapshot {
   stationMode?: StationMode;
   stationOpen?: boolean;
   aircraftLockout?: AircraftStatus;
+  shelly?: ShellyStatusMessage;
   orientation: Orientation;
   playlistState: PlaylistState | null;
   settings: Settings | null;
@@ -171,6 +173,10 @@ export function applySocketMessage(
   switch (message.type) {
   case 'aircraft_lockout':
     return { ...snapshot, aircraftLockout: aircraftStatus(message), lastMessageAt: now };
+  case 'shelly_status': {
+    const shelly = parseShellyStatus(message);
+    return shelly ? { ...snapshot, shelly, lastMessageAt: now } : snapshot;
+  }
   case 'station_layout':
     return { ...snapshot, stationLayout: message.layout as StationProjection, lastMessageAt: now };
   case 'state':

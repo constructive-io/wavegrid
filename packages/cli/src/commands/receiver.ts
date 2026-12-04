@@ -82,7 +82,7 @@ async function selectProject(opts: ReceiverOptions): Promise<string> {
 export async function runReceiver(opts: ReceiverOptions = {}): Promise<ReceiverResult> {
   const cwd = opts.cwd ?? process.cwd();
   const flags = opts.flags ?? {};
-  const resolved = loadWavegridConfig({ cwd });
+  let resolved = loadWavegridConfig({ cwd });
 
   if (!applyShardFlag(flags.shard)) {
     console.log(c.red(`Invalid --shard: expected "start-end" (e.g. 0-24), got "${String(flags.shard)}"`));
@@ -110,6 +110,9 @@ export async function runReceiver(opts: ReceiverOptions = {}): Promise<ReceiverR
 
   const store = getStore();
   const project = await selectProject(opts);
+  if (project !== store.getActiveProject()) {
+    resolved = { ...resolved, config: { ...resolved.config, shelly: store.getProjectConfig(project)?.shelly } };
+  }
 
   // No brain on the LAN and this project replicates config across devices →
   // elect a coordinator so sync still has an authority. The winner promotes
@@ -136,7 +139,7 @@ export async function runReceiver(opts: ReceiverOptions = {}): Promise<ReceiverR
   printPlan(resolved, resolvedServer, project);
 
   const { startReceiver } = await import('@wavegrid/receiver');
-  const receiverHandle = startReceiver(resolved);
+  const receiverHandle = startReceiver(resolved, { project });
 
   const stop = receiverHandle.stop;
 
@@ -192,7 +195,7 @@ async function promoteToBrain(ctx: {
   });
   // The receiver dials in only once the port is actually bound.
   await awaitBind(serverHandle);
-  const receiverHandle = startReceiver(resolved);
+  const receiverHandle = startReceiver(resolved, { project });
 
   let stopping: Promise<void> | undefined;
   const stop = () => stopping ??= receiverHandle.stop().finally(() => serverHandle.stop());
