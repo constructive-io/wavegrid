@@ -7,11 +7,12 @@ export function createSceneModels(nodes: SceneNode[]) {
   function createNode(node: SceneNode): THREE.Object3D {
     let object: THREE.Object3D;
     if (node.mesh) {
-      const { shape, color, unlit, powerId } = node.mesh;
-      const key = JSON.stringify([!!unlit, color, powerId]);
+      const { shape, color, unlit, powerId, doubleSided } = node.mesh;
+      const side = doubleSided ? THREE.DoubleSide : THREE.FrontSide;
+      const key = JSON.stringify([!!unlit, color, powerId, side]);
       let material = materials.get(key);
       if (!material) {
-        material = unlit ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshStandardMaterial({ color, roughness: 0.7 });
+        material = unlit ? new THREE.MeshBasicMaterial({ color, side }) : new THREE.MeshStandardMaterial({ color, side, roughness: 0.7 });
         materials.set(key, material);
         if (powerId && material instanceof THREE.MeshStandardMaterial) {
           const powered = powerMaterials.get(powerId) ?? [];

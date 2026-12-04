@@ -90,9 +90,11 @@ function parseMesh(raw: unknown, path: string): NonNullable<SceneNode['mesh']> {
   const mesh = asObject(raw, path);
   const unlit = mesh.unlit;
   if (unlit !== undefined && typeof unlit !== 'boolean') throw new Error(`${path}.unlit must be a boolean.`);
+  const doubleSided = mesh.doubleSided;
+  if (doubleSided !== undefined && typeof doubleSided !== 'boolean') throw new Error(`${path}.doubleSided must be a boolean.`);
   const powerId = optionalString(mesh.powerId, `${path}.powerId`);
   if (unlit && powerId) throw new Error(`${path}.powerId requires a lit material.`);
-  return { color: color(mesh.color, `${path}.color`), unlit, powerId, shape: parseShape(mesh.shape, `${path}.shape`) };
+  return { color: color(mesh.color, `${path}.color`), unlit, powerId, doubleSided, shape: parseShape(mesh.shape, `${path}.shape`) };
 }
 
 function parseShape(raw: unknown, path: string): NonNullable<SceneNode['mesh']>['shape'] {

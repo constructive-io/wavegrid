@@ -28,6 +28,7 @@ export interface SceneNode {
     color: number;
     powerId?: string;
     unlit?: boolean;
+    doubleSided?: boolean;
   };
 }
 
