@@ -315,7 +315,8 @@ export function updateBenIPad(
   if (!canvas || !ctx || !texture) return;
 
   const size = canvas.width; // 210
-  const cell = size / 7;
+  const columns = Math.max(1, Math.ceil(Math.sqrt(beamColors.length)));
+  const cell = size / columns;
 
   // Dark background
   ctx.fillStyle = '#060612';
@@ -324,7 +325,7 @@ export function updateBenIPad(
   // Subtle grid lines
   ctx.strokeStyle = 'rgba(40, 50, 80, 0.3)';
   ctx.lineWidth = 0.5;
-  for (let i = 1; i < 7; i++) {
+  for (let i = 1; i < columns; i++) {
     ctx.beginPath();
     ctx.moveTo(i * cell, 0);
     ctx.lineTo(i * cell, size);
@@ -336,10 +337,10 @@ export function updateBenIPad(
   }
 
   // Draw each beam as a glowing orb
-  for (let i = 0; i < Math.min(49, beamColors.length); i++) {
+  for (let i = 0; i < beamColors.length; i++) {
     const beam = beamColors[i];
-    const r = Math.floor(i / 7);
-    const c = i % 7;
+    const r = Math.floor(i / columns);
+    const c = i % columns;
     const cx = c * cell + cell / 2;
     const cy = r * cell + cell / 2;
     const radius = cell * 0.42;
