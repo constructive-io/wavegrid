@@ -1,4 +1,4 @@
-import type { ParsedSceneFile } from '@wavegrid/scene';
+import type { ParsedSceneContent, ParsedSceneFile } from '@wavegrid/scene';
 import type { Vim3dSceneOptions } from '@wavegrid/vim3d';
 
 import { previewParsedScene } from './SceneFile';
@@ -10,16 +10,17 @@ export interface Vim3dRequest {
   metadata: Vim3dSceneOptions['metadata'];
 }
 
-export type Vim3dResult = { scene: ParsedSceneFile } | { error: string };
+type ConvertedScene = ParsedSceneContent | ParsedSceneFile;
+export type Vim3dResult = { scene: ConvertedScene } | { error: string };
 type Vim3dWorker = Pick<Worker, 'onmessage' | 'onerror' | 'onmessageerror' | 'postMessage' | 'terminate'>;
-type ConvertVim3d = (request: Vim3dRequest) => Promise<ParsedSceneFile>;
+type ConvertVim3d = (request: Vim3dRequest) => Promise<ConvertedScene>;
 
 export function createVim3dWorkerConverter(startWorker: () => Vim3dWorker): ConvertVim3d {
   return async request => {
     const worker = startWorker();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
-      return await new Promise<ParsedSceneFile>((resolve, reject) => {
+      return await new Promise<ConvertedScene>((resolve, reject) => {
         timeout = setTimeout(() => reject(new Error('Vim3D scene processing timed out.')), 5000);
         worker.onmessage = (event: MessageEvent<Vim3dResult>) => {
           if ('error' in event.data) reject(new Error(event.data.error));
@@ -40,14 +41,11 @@ export function createVim3dSceneSource(convert: ConvertVim3d): SceneSource {
   return { extensions: ['.vim3d'], read };
 
   async function read(text: string, filename: string, files?: ReadonlyMap<string, Uint8Array>) {
-    const encoder = new TextEncoder();
-    function bytePath(name: string): string {
-      return Array.from(encoder.encode(name), byte => String.fromCharCode(byte)).join('');
-    }
-    const entry = bytePath(filename);
-    const selected = new Map(Array.from(files ?? [], ([name, bytes]) => [bytePath(name), bytes]));
     const sidecarName = filename + '.scene.json';
     const sidecar = files?.get(sidecarName);
+    if (!sidecar && /^[ \t]*#[ \t]*wavegrid: requires-companion[ \t]*\r?$/m.test(text)) {
+      throw new Error(`${filename}: missing companion ${sidecarName} — select it together with the scene.`);
+    }
     let metadata: Vim3dSceneOptions['metadata'];
     if (sidecar) {
       try {
@@ -62,7 +60,15 @@ export function createVim3dSceneSource(convert: ConvertVim3d): SceneSource {
         throw new Error(`${sidecarName}: ${(error as Error).message}`);
       }
     }
+    const encoder = new TextEncoder();
+    function bytePath(name: string): string {
+      return Array.from(encoder.encode(name), byte => String.fromCharCode(byte)).join('');
+    }
+    const entry = bytePath(filename);
+    const selected = new Map(Array.from(files ?? [], ([name, bytes]) => [bytePath(name), bytes]));
     if (!selected.has(entry)) selected.set(entry, encoder.encode(text));
-    return previewParsedScene(await convert({ entry, files: selected, metadata }));
+    const preview = previewParsedScene(await convert({ entry, files: selected, metadata }));
+    if (!sidecar) preview.notice = `Companion ${sidecarName} not selected. Showing geometry only (0 fixtures).`;
+    return preview;
   }
 }

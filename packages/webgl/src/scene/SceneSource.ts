@@ -11,6 +11,7 @@ export interface PreviewScene {
   frameCount?: number;
   camera?: SceneView[];
   environment?: SceneEnvironment;
+  notice?: string;
 }
 
 export interface SceneSource {
@@ -43,6 +44,10 @@ export async function readSelectedScene(sources: readonly SceneSource[], selecte
   const entries = names.filter(name => name.toLowerCase().endsWith('.vim3d'));
   const roots = entries.filter(name => files.has(name + '.scene.json'));
   const name = names.length === 1 ? names[0] : entries.length === 1 ? entries[0] : roots.length === 1 ? roots[0] : undefined;
+  if (!name && entries.length && !roots.length) {
+    const companions = entries.map(entry => entry + '.scene.json').join(', ');
+    throw new Error(`Cannot identify the Vim3D entry without its companion. Select the matching file: ${companions}.`);
+  }
   if (!name) throw new Error('Select one scene, or select a Vim3D entry with its .scene.json companion to identify it.');
   return readScene(sources, name, new TextDecoder().decode(files.get(name)), files);
 }
