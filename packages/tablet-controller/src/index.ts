@@ -27,7 +27,8 @@ export type TabletAction =
   | { type: 'paint'; index: number }
   | { type: 'paint-target'; ref: string };
 
-export type PaintMessage = ReturnType<typeof cannonMessage> | ReturnType<typeof targetMessage>;
+export type PaintMessage =
+  (ReturnType<typeof cannonMessage> | ReturnType<typeof targetMessage>) & { hardOff?: true };
 
 export function createTabletState(): TabletState {
   return { color: { ...DEFAULT_PAINT }, enabled: true, page: 0 };
@@ -48,10 +49,8 @@ export function applyTabletAction(
   case 'paint':
   case 'paint-target': {
     const color = state.enabled ? state.color : { ...state.color, b: 0 };
-    return {
-      state,
-      message: action.type === 'paint' ? cannonMessage(action.index, color) : targetMessage(action.ref, color)
-    };
+    const message = action.type === 'paint' ? cannonMessage(action.index, color) : targetMessage(action.ref, color);
+    return { state, message: state.enabled ? message : { ...message, hardOff: true } };
   }
   }
 }

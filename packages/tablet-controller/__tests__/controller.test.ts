@@ -10,12 +10,12 @@ it('picks a hue and paints using the regular cannon message without changing loc
   });
 });
 
-it('paints named targets using the same color and makes off strokes zero brightness', () => {
+it('makes Off an explicit hard stroke for both cannons and named targets', () => {
   const { state } = applyTabletAction(createTabletState(), { type: 'select-target', ref: 'Front wash' });
   const off = applyTabletAction(state, { type: 'toggle' });
   expect(off.message).toBeUndefined();
   expect(applyTabletAction(off.state, { type: 'paint-target', ref: 'Front wash' }).message)
-    .toEqual({ type: 'target', ref: 'Front wash', h: 220, s: 90, b: 0 });
+    .toEqual({ type: 'target', ref: 'Front wash', h: 220, s: 90, b: 0, hardOff: true });
   expect(applyTabletAction(off.state, { type: 'paint', index: 0 }).message)
-    .toEqual({ type: 'cannon', index: 0, h: 220, s: 90, b: 0 });
+    .toEqual({ type: 'cannon', index: 0, h: 220, s: 90, b: 0, hardOff: true });
 });
