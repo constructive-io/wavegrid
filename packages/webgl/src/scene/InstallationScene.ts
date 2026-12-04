@@ -342,6 +342,7 @@ export class InstallationScene {
       this.debugGroup = null;
       return;
     }
+    if (this.rig.bounds.isEmpty()) return;
 
     this.debugGroup = new THREE.Group();
     this.debugGroup.name = 'DebugOverlay';

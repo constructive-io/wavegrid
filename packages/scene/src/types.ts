@@ -77,12 +77,15 @@ export type SceneFileV1 = {
   | { siteLayout?: never; fixturePositions: Vector3[] }
 );
 
-export interface ParsedSceneFile {
+export interface ParsedSceneContent {
   name: string;
-  layout: Layout;
-  siteLayout?: SiteLayout;
-  fixturePositions?: Vector3[];
   nodes: SceneNode[];
   camera?: SceneView[];
   environment: SceneEnvironment;
+}
+
+export interface ParsedSceneFile extends ParsedSceneContent {
+  layout: Layout;
+  siteLayout?: SiteLayout;
+  fixturePositions?: Vector3[];
 }
