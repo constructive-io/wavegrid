@@ -128,6 +128,7 @@ const vim3dSceneSource = createVim3dSceneSource(createVim3dWorkerConverter(
 const sceneSources: SceneSource[] = [wavegridSceneSource, sceneFileSource, vim3dSceneSource];
 projectFile.accept = sceneSources.flatMap(source => source.extensions).join(',');
 const projectError = document.getElementById('project-error')!;
+const projectNotice = document.getElementById('project-notice')!;
 const resetProject = document.querySelector<HTMLButtonElement>('#reset-project')!;
 const exampleButton = document.querySelector<HTMLButtonElement>('#example-scene')!;
 let beamHeight = DEFAULT_PROJECT.config.beamHeightFt;
@@ -138,6 +139,7 @@ function renderProjectDetails(project: PreviewScene) {
   const frameCount = project.frameCount ?? 0;
   projectName.textContent = project.name;
   previewDetails.textContent = `${project.config.numCannons} fixtures${frameCount ? ` · ${frameCount} frames` : ''}`;
+  projectNotice.textContent = project.notice ?? '';
   resetProject.hidden = project === DEFAULT_PROJECT;
   updateConnectionStatus();
   renderPresets();

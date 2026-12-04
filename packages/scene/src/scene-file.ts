@@ -1,14 +1,13 @@
 import { getPresetNames, type Layout, type LayoutSpec, resolveLayout } from '@wavegrid/layout/client';
 
 import { asNumber, asObject, parseSiteLayout, placeFixturesOnFrames } from './site-layout';
-import type { ParsedSceneFile, SceneNode, SceneView, Vector3 } from './types';
+import type { ParsedSceneContent, ParsedSceneFile, SceneNode, SceneView, Vector3 } from './types';
 
 export function parseSceneFile(raw: unknown): ParsedSceneFile {
   const file = asObject(raw, 'scene');
   if (file.wavegrid !== 'scene' || file.version !== 1) {
     throw new Error('Expected a Wavegrid scene file (version 1).');
   }
-  const name = nonEmptyString(file.name, 'name');
   const layout = parseLayout(file.layout);
   if (file.siteLayout !== undefined && file.fixturePositions !== undefined) {
     throw new Error('Specify siteLayout or fixturePositions, not both.');
@@ -18,16 +17,21 @@ export function parseSceneFile(raw: unknown): ParsedSceneFile {
   if (positions && positions.length !== layout.count) {
     throw new Error(`fixturePositions must have one entry per fixture (expected ${layout.count}).`);
   }
+  return {
+    ...parseSceneContent(file), layout, siteLayout: site,
+    fixturePositions: positions ?? placeFixturesOnFrames(layout, site?.frames ?? [])
+  };
+}
+
+export function parseSceneContent(raw: unknown): ParsedSceneContent {
+  const file = asObject(raw, 'scene');
+  const name = nonEmptyString(file.name, 'name');
   const nodes = file.nodes === undefined ? [] : list(file.nodes, 'nodes', parseNode);
   const camera = file.camera === undefined ? undefined : list(file.camera, 'camera', parseView);
   if (camera?.length === 0) throw new Error('camera must have at least one view.');
   const environment = file.environment === undefined ? undefined : asObject(file.environment, 'environment');
   const groundColor = environment?.groundColor === undefined ? undefined : color(environment.groundColor, 'environment.groundColor');
-  return {
-    name, layout, siteLayout: site,
-    fixturePositions: positions ?? placeFixturesOnFrames(layout, site?.frames ?? []),
-    nodes, camera, environment: { groundColor }
-  };
+  return { name, nodes, camera, environment: { groundColor } };
 }
 
 function parseLayout(raw: unknown): Layout {

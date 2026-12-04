@@ -22,6 +22,13 @@ function display() {
   return { arc, addColorStop, canvas, screen };
 }
 
+it('clears the tablet without drawing fixture dots when the preview has no fixtures', () => {
+  const { arc, canvas, screen } = display();
+  updateBenIPad(screen, []);
+  expect(screen.userData.ctx.fillRect).toHaveBeenCalledWith(0, 0, canvas.width, canvas.width);
+  expect(arc).not.toHaveBeenCalled();
+});
+
 it('draws beam colors past the first 49 fixtures', () => {
   const { arc, addColorStop, canvas, screen } = display();
   const beams = Array.from({ length: 50 }, (_, i) => ({

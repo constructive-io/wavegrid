@@ -11,6 +11,7 @@ export interface PreviewScene {
   frameCount?: number;
   camera?: SceneView[];
   environment?: SceneEnvironment;
+  notice?: string;
 }
 
 export interface SceneSource {

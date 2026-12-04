@@ -32,6 +32,7 @@ export function resolveCameraPreset(presets: CameraPreset[], ref: CameraRef): Ca
 }
 
 export function getSiteCameraPresets(bounds: THREE.Box3, aspect: number, fov: number): CameraPreset[] {
+  if (bounds.isEmpty()) bounds = new THREE.Box3(new THREE.Vector3(), new THREE.Vector3());
   const center = bounds.getCenter(new THREE.Vector3());
   const verticalSlope = Math.tan(THREE.MathUtils.degToRad(fov / 2)) * 0.9;
   const horizontalSlope = verticalSlope * aspect;

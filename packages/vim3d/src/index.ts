@@ -1,5 +1,5 @@
 import { check, expand, type ExpandedLine, findCommand, type ParseOptions, type Problem } from '@vim3d/parser';
-import { type ParsedSceneFile, parseSceneFile, type SceneFileV1, type SceneNode, type SceneView, type Vector3 } from '@wavegrid/scene';
+import { type ParsedSceneContent, type ParsedSceneFile, parseSceneContent, parseSceneFile, type SceneFileV1, type SceneNode, type SceneView, type Vector3 } from '@wavegrid/scene';
 
 type Basis = [Vector3, Vector3, Vector3];
 type Mesh = NonNullable<SceneNode['mesh']>;
@@ -103,9 +103,11 @@ function enforceNodeBudget(path: string, roots: SceneNode[], limit: number): voi
   }
 }
 
+export function parseVim3dScene(path: string, options: Vim3dSceneOptions & { metadata: NonNullable<Vim3dSceneOptions['metadata']> }): ParsedSceneFile;
+export function parseVim3dScene(path: string, options: Vim3dSceneOptions): ParsedSceneContent | ParsedSceneFile;
 export function parseVim3dScene(path: string, {
   readFile, metadata, maxInstantiatedNodes = DEFAULT_MAX_INSTANTIATED_NODES
-}: Vim3dSceneOptions): ParsedSceneFile {
+}: Vim3dSceneOptions): ParsedSceneContent | ParsedSceneFile {
   if (!Number.isSafeInteger(maxInstantiatedNodes) || maxInstantiatedNodes < 1) {
     throw new Error('maxInstantiatedNodes must be a positive safe integer.');
   }
@@ -266,16 +268,11 @@ export function parseVim3dScene(path: string, {
     }
   }
 
-  const base = {
-    wavegrid: 'scene' as const, version: 1 as const,
-    name: metadata?.name ?? decode(path).split('/').pop()!.replace(/\.vim3d$/i, ''),
-    layout: metadata ? metadata.layout : { preset: 'grid-7x7' },
-    environment: metadata?.environment
-  };
-  const { layout } = parseSceneFile(base);
-  const fixtureMarkers = metadata ? layout.fixtures.map(({ label }) => names.get(label)) : [];
+  const base = { wavegrid: 'scene', version: 1, name: metadata?.name, layout: metadata?.layout, environment: metadata?.environment };
+  const layout = metadata && parseSceneFile(base).layout;
+  const fixtureMarkers = layout ? layout.fixtures.map(({ label }) => names.get(label)) : [];
   let fixturePositions: Vector3[] | undefined;
-  if (fixtureMarkers.some(Boolean)) {
+  if (layout && fixtureMarkers.some(Boolean)) {
     fixturePositions = fixtureMarkers.map((entity, i) => {
       if (entity?.kind !== 'geometry' || entity.material || entity.parents.size || entity.node.children!.length) {
         throw new Error(`Fixture "${layout.fixtures[i].label}" needs a top-level empty geometry marker.`);
@@ -290,5 +287,8 @@ export function parseVim3dScene(path: string, {
   const views = [active, ...cameras.filter(camera => camera !== active)]
     .filter(camera => camera !== initial || camera.authored)
     .map(camera => camera.view);
-  return parseSceneFile({ ...base, fixturePositions, nodes, camera: views.length ? views : undefined });
+  const content = { nodes, camera: views.length ? views : undefined };
+  return metadata
+    ? parseSceneFile({ ...base, ...content, fixturePositions })
+    : parseSceneContent({ ...content, name: decode(path).split('/').pop()!.replace(/\.vim3d$/i, '') });
 }

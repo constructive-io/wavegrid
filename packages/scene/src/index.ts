@@ -1,4 +1,4 @@
-export { parseSceneFile } from './scene-file';
+export { parseSceneContent, parseSceneFile } from './scene-file';
 export {
   fixturesByFrame,
   FRAME_DECK_HEIGHT,

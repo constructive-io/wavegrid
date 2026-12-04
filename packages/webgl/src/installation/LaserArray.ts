@@ -24,7 +24,7 @@ export class LaserArray {
     this.fixtures = getBeamFixtures(config);
     this.group.name = 'LaserArray';
     this.baseBeamHeight = this.beamHeight = config.beamHeightFt * FT;
-    this.buildBeams();
+    if (this.fixtures.length) this.buildBeams();
   }
 
   private buildBeams(): void {
