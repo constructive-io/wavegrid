@@ -1,8 +1,11 @@
 import * as THREE from 'three';
 
+import civicCenter from '../../../examples/civic-center.scene.json';
+import { createDefaultBeams } from '../src/installation/BeamState';
 import { updateBenIPad } from '../src/scene/BenFigure';
+import { resolveSceneFile } from '../src/scene/SceneFile';
 
-it('draws beam colors past the first 49 fixtures', () => {
+function display() {
   const arc = jest.fn();
   const addColorStop = jest.fn();
   const canvas = { width: 210 } as HTMLCanvasElement;
@@ -16,13 +19,28 @@ it('draws beam colors past the first 49 fixtures', () => {
       createRadialGradient: () => ({ addColorStop }), arc, fill: jest.fn()
     }
   };
-  const beams = Array.from({ length: 50 }, (_, i) => ({
-    color: [1, 0, 0] as [number, number, number], enabled: i === 49, intensity: 1
-  }));
+  return { arc, addColorStop, canvas, screen };
+}
 
+it('draws beam colors past the first 49 fixtures', () => {
+  const { arc, addColorStop, canvas, screen } = display();
+  const beams = Array.from({ length: 50 }, (_, i) => ({
+    row: 0, col: i, color: [1, 0, 0] as [number, number, number], enabled: i === 49, intensity: 1
+  }));
   updateBenIPad(screen, beams);
 
   const cell = canvas.width / 8;
   expect(arc.mock.calls[49].slice(0, 2)).toEqual([cell * 1.5, cell * 6.5]);
   expect(addColorStop).toHaveBeenCalledWith(0, 'rgba(255, 0, 0, 0.3)');
+});
+
+it('wraps Civic Center after its five frame columns and respects fixture coordinates', () => {
+  const { arc, screen } = display();
+  const project = resolveSceneFile(civicCenter);
+  const beams = createDefaultBeams(project.config).map(beam => ({ ...beam, enabled: false }));
+  const { cols, rows } = project.layout!;
+  const firstOnSecondRow = beams[5];
+  expect(firstOnSecondRow).toMatchObject({ label: 'F1-2', row: 1, col: 0 });
+  updateBenIPad(screen, [firstOnSecondRow, ...beams.slice(0, 5), ...beams.slice(6)], { columns: cols, rows });
+  expect(arc.mock.calls[0].slice(0, 2)).toEqual([35, 52.5]);
 });

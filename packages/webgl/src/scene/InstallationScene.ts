@@ -270,7 +270,11 @@ export class InstallationScene {
       this.fog.density = state.haze * 0.008;
     }
     // Update Ben's iPad screen to mirror the beam colors
-    updateBenIPad(this.ben.ipadScreen, state.beams);
+    const { layout } = this.project;
+    const grid = layout?.topology === 'grid' && layout.cols > 0 && layout.rows > 0
+      ? { columns: layout.cols, rows: layout.rows }
+      : undefined;
+    updateBenIPad(this.ben.ipadScreen, state.beams, grid);
   }
 
   /**

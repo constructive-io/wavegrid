@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import type { InstallationConfig } from '../installation/BeamState';
+import type { BeamState, InstallationConfig } from '../installation/BeamState';
 
 const FT = 0.3048;
 
@@ -304,7 +304,8 @@ function drawIdleGrid(ctx: CanvasRenderingContext2D, size: number): void {
  */
 export function updateBenIPad(
   ipadScreen: THREE.Mesh,
-  beamColors: Array<{ color: [number, number, number]; intensity: number; enabled: boolean }>
+  beams: readonly Pick<BeamState, 'row' | 'col' | 'color' | 'intensity' | 'enabled'>[],
+  grid?: { columns: number; rows: number }
 ): void {
   const canvas = ipadScreen.userData.canvas as HTMLCanvasElement;
   const ctx = ipadScreen.userData.ctx as CanvasRenderingContext2D;
@@ -312,8 +313,11 @@ export function updateBenIPad(
   if (!canvas || !ctx || !texture) return;
 
   const size = canvas.width; // 210
-  const columns = Math.max(1, Math.ceil(Math.sqrt(beamColors.length)));
-  const cell = size / columns;
+  const columns = grid?.columns ?? Math.max(1, Math.ceil(Math.sqrt(beams.length)));
+  const rows = grid?.rows ?? columns;
+  const cell = size / Math.max(rows, columns);
+  const x = (size - columns * cell) / 2;
+  const y = (size - rows * cell) / 2;
 
   // Dark background
   ctx.fillStyle = '#060612';
@@ -324,22 +328,23 @@ export function updateBenIPad(
   ctx.lineWidth = 0.5;
   for (let i = 1; i < columns; i++) {
     ctx.beginPath();
-    ctx.moveTo(i * cell, 0);
-    ctx.lineTo(i * cell, size);
+    ctx.moveTo(x + i * cell, y);
+    ctx.lineTo(x + i * cell, y + rows * cell);
     ctx.stroke();
+  }
+  for (let i = 1; i < rows; i++) {
     ctx.beginPath();
-    ctx.moveTo(0, i * cell);
-    ctx.lineTo(size, i * cell);
+    ctx.moveTo(x, y + i * cell);
+    ctx.lineTo(x + columns * cell, y + i * cell);
     ctx.stroke();
   }
 
   // Draw each beam as a glowing orb
-  for (let i = 0; i < beamColors.length; i++) {
-    const beam = beamColors[i];
-    const r = Math.floor(i / columns);
-    const c = i % columns;
-    const cx = c * cell + cell / 2;
-    const cy = r * cell + cell / 2;
+  for (const [i, beam] of beams.entries()) {
+    const r = grid ? beam.row : Math.floor(i / columns);
+    const c = grid ? beam.col : i % columns;
+    const cx = x + (c + 0.5) * cell;
+    const cy = y + (r + 0.5) * cell;
     const radius = cell * 0.42;
 
     const red = Math.round(beam.color[0] * 255);
