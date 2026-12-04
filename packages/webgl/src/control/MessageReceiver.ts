@@ -1,3 +1,5 @@
+import type { PaintMessage } from '@wavegrid/tablet-controller';
+
 import { StateController } from './StateController';
 
 const SESSION_REVOKED = 4001;
@@ -27,6 +29,10 @@ export class MessageReceiver {
 
   get connected(): boolean {
     return this._connected;
+  }
+
+  sendPaint(message: PaintMessage): void {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(message));
   }
 
   connect(): void {

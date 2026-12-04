@@ -1,3 +1,4 @@
+import { readTargetCatalog } from '@wavegrid/fixture-bindings';
 import type { Layout } from '@wavegrid/layout/client';
 
 import { type BeamState, createDefaultBeams, createDefaultState, hsbToRgb, type InstallationConfig, type InstallationState, type TimeOfDay } from '../installation/BeamState';
@@ -18,6 +19,7 @@ export class StateController {
   state: InstallationState;
   liveFixtureCount: number | null = null;
   activeDevices?: ReadonlySet<string>;
+  targetRefs: readonly string[] = [];
   private listeners: StateChangeCallback[] = [];
   private config: InstallationConfig;
   private serverLayout?: unknown;
@@ -31,6 +33,10 @@ export class StateController {
 
   get liveLayoutStatus(): 'waiting' | 'matched' | 'mismatch' {
     return this.layoutStatus;
+  }
+
+  get hasLiveFixtureState(): boolean {
+    return this.liveLayoutStatus === 'matched' && this.liveFixtureCount === this.state.beams.length;
   }
 
   private compareLayouts(): 'waiting' | 'matched' | 'mismatch' {
@@ -66,7 +72,7 @@ export class StateController {
     this.liveFixtureCount = null;
     this.serverLayout = undefined;
     this.layoutStatus = this.compareLayouts();
-    if (!this.activeDevices) return;
+    this.targetRefs = [];
     this.activeDevices = undefined;
     this.notify();
   }
@@ -87,6 +93,12 @@ export class StateController {
    * The Simulator broadcasts `{ type: 'state', grid: [{h,s,b}, ...] }`.
    */
   handleMessage(msg: Record<string, unknown>): void {
+    const refs = readTargetCatalog(msg);
+    if (refs) {
+      this.targetRefs = refs;
+      this.notify();
+      return;
+    }
     if (msg.type === 'layout') {
       this.serverLayout = msg.layout ?? null;
       this.layoutStatus = this.compareLayouts();
@@ -104,8 +116,12 @@ export class StateController {
     }
     if (msg.type === 'state' && Array.isArray(msg.grid)) {
       const grid = msg.grid as Array<{ h: number; s: number; b: number }>;
+      const wasLive = this.hasLiveFixtureState;
       this.liveFixtureCount = grid.length;
-      if (grid.length !== this.state.beams.length || this.liveLayoutStatus !== 'matched') return;
+      if (!this.hasLiveFixtureState) {
+        if (wasLive) this.notify();
+        return;
+      }
       for (let i = 0; i < grid.length; i++) {
         const { h, s, b } = grid[i];
         const beam = this.state.beams[i];

@@ -1,3 +1,4 @@
+import { applyTabletAction, createTabletState } from '@wavegrid/tablet-controller';
 import * as THREE from 'three';
 
 import example from '../../../examples/civic-center.scene.json';
@@ -8,14 +9,42 @@ import { DEFAULT_PROJECT, wavegridSceneSource } from './installation/ProjectLayo
 import { InstallationScene } from './scene/InstallationScene';
 import { resolveSceneFile, sceneFileSource } from './scene/SceneFile';
 import { type PreviewScene, readScene, type SceneSource } from './scene/SceneSource';
+import { tabletActionAtUv, tabletScreen } from './scene/TabletScreen';
 
 // ── State ──
 const controller = new StateController(DEFAULT_PROJECT.config, DEFAULT_PROJECT.layout);
 const container = document.getElementById('viewer')!;
-const scene = new InstallationScene({ container }, DEFAULT_PROJECT);
+const interactiveTablet = new URLSearchParams(window.location.search).get('interactiveTablet') === '1';
+let tablet = createTabletState();
+let receiver: MessageReceiver | undefined;
+let liveToken: string | undefined;
+
+function activeTablet() {
+  if (interactiveTablet && liveToken && receiver?.connected && controller.hasLiveFixtureState) {
+    return tabletScreen(tablet, controller.state.beams, controller.targetRefs);
+  }
+}
+
+const scene = new InstallationScene({
+  container,
+  onTabletTap: interactiveTablet ? (u, v) => {
+    const screen = activeTablet();
+    const action = screen && tabletActionAtUv(screen, u, v);
+    if (!action) return false;
+    const result = applyTabletAction(tablet, action);
+    tablet = result.state;
+    if (result.message) receiver?.sendPaint(result.message);
+    else renderState();
+    return true;
+  } : undefined
+}, DEFAULT_PROJECT);
 
 // ── State → render ──
-controller.onChange(state => scene.updateState(state, controller.activeDevices));
+function renderState() {
+  scene.updateState(controller.state, controller.activeDevices, activeTablet());
+}
+controller.onChange(renderState);
+renderState();
 
 // ── Render loop ──
 scene.start();
@@ -28,8 +57,6 @@ const loginForm = document.querySelector<HTMLFormElement>('#live-login')!;
 const connectButton = loginForm.querySelector<HTMLButtonElement>('[type="submit"]')!;
 const disconnectButton = document.querySelector<HTMLButtonElement>('#live-disconnect')!;
 const loginError = document.getElementById('live-error')!;
-let receiver: MessageReceiver | undefined;
-let liveToken: string | undefined;
 
 function updateConnectionStatus() {
   const count = controller.liveFixtureCount;
@@ -140,6 +167,7 @@ function renderProjectDetails(project: PreviewScene) {
 }
 
 function showProject(project: PreviewScene) {
+  tablet = { ...tablet, page: 0 };
   scene.setProject(project);
   scene.laserArray.setBeamHeight(beamHeight);
   scene.laserArray.setBeamWidth(beamWidth);
@@ -212,7 +240,7 @@ bindSlider('beam-height', v => {
 bindSlider('beam-width', v => {
   beamWidth = v;
   scene.laserArray.setBeamWidth(v);
-  scene.updateState(controller.state, controller.activeDevices);
+  renderState();
 });
 
 // Debug toggle

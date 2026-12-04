@@ -1,0 +1,18 @@
+{
+  "name": "@wavegrid/tablet-controller",
+  "version": "0.1.0",
+  "description": "Headless Wavegrid Paint controls and socket messages",
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "publishConfig": { "access": "public", "directory": "dist" },
+  "scripts": {
+    "clean": "makage clean",
+    "build": "makage build",
+    "prepack": "npm run build",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --fix",
+    "test": "jest"
+  },
+  "dependencies": { "@wavegrid/fixture-bindings": "workspace:*" },
+  "devDependencies": { "makage": "^0.3.0" }
+}

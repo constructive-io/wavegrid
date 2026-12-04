@@ -25,6 +25,7 @@
     "@wavegrid/pool": "workspace:*",
     "@wavegrid/settings": "workspace:*",
     "@wavegrid/shelly-ui": "workspace:*",
+    "@wavegrid/tablet-controller": "workspace:*",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
