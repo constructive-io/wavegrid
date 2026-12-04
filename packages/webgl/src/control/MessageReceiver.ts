@@ -51,7 +51,7 @@ export class MessageReceiver {
 
     this.ws.onclose = (event) => {
       this._connected = false;
-      this.controller.liveFixtureCount = null;
+      this.controller.clearLiveConnection();
       this.ws = null;
       if (event.code === SESSION_REVOKED) this.onSessionEnded?.();
       else this.scheduleReconnect();
@@ -69,11 +69,12 @@ export class MessageReceiver {
     }
     if (this.ws) {
       this.ws.onclose = null;
+      this.ws.onmessage = null;
       this.ws.close();
       this.ws = null;
     }
     this._connected = false;
-    this.controller.liveFixtureCount = null;
+    this.controller.clearLiveConnection();
   }
 
   private scheduleReconnect(): void {

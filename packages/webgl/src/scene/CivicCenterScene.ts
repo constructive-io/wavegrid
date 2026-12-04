@@ -23,6 +23,7 @@ export interface SceneOptions {
 
 interface Rig {
   support: THREE.Group;
+  setDevicePower?: ReturnType<typeof createSceneModels>['setDevicePower'];
   lasers: LaserArray;
   fixtures: BeamFixture[];
   bounds: THREE.Box3;
@@ -175,12 +176,13 @@ export class CivicCenterScene {
 
   private createRig({ config, nodes }: PreviewScene): Rig {
     const fixtures = getBeamFixtures(config);
-    const support = config.fixtures ? createSceneModels(nodes) : createTrussGrid(config);
+    const models = config.fixtures ? createSceneModels(nodes) : undefined;
+    const support = models?.group ?? createTrussGrid(config);
     const lasers = new LaserArray(config);
     this.scene.add(support, lasers.group);
     const bounds = new THREE.Box3().setFromObject(support);
     for (const { x, y, z } of fixtures) bounds.expandByPoint(new THREE.Vector3(x, y, z));
-    return { support, lasers, fixtures, bounds };
+    return { support, setDevicePower: models?.setDevicePower, lasers, fixtures, bounds };
   }
 
   setProject(project: PreviewScene): void {
@@ -215,8 +217,9 @@ export class CivicCenterScene {
   /**
    * Update beam visuals from installation state.
    */
-  updateState(state: InstallationState): void {
+  updateState(state: InstallationState, activeDevices?: ReadonlySet<string>): void {
     this.laserArray.update(state.beams, state.globalBrightness);
+    this.rig.setDevicePower?.(activeDevices);
     if (this.fog.density !== state.haze * 0.008) {
       this.fog.density = state.haze * 0.008;
     }

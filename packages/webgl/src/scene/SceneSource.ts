@@ -14,6 +14,7 @@ export interface SceneNode {
       | { kind: 'cone'; radius: number; height: number; segments: number }
       | { kind: 'ring'; innerRadius: number; outerRadius: number };
     color: number;
+    powerId?: string;
     unlit?: boolean;
   };
 }

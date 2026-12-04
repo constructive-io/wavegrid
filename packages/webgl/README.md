@@ -62,6 +62,8 @@ The `grid` array contains one HSB value per fixture, in logical order, converted
 
 Site positions use the plan's local east/north metres and true bearings. The viewer aligns the plan's frame-row bearing, if supplied, to the scene's +Z axis. Individual mount heights and offsets and prop heights are illustrative, not surveyed.
 
+`siteLayout.bubbleMachines` can list props such as `{ "id": "f1-a", "frameId": "F1", "rightM": -1.45, "depthM": 0 }`. Offsets are in metres from the frame center in its local axes. An optional `plugId` overrides the machine ID for Shelly status matching. When the server sends a `shelly_status` snapshot, a machine's indicator glows only if its plug reports both `online: true` and `on: true`; otherwise the prop stays neutral. The viewer does not control the plugs.
+
 The file picker registers `SceneSource` adapters by extension. The Wavegrid adapter resolves layout and site data into a renderer-neutral `PreviewScene` (fixture positions and a tree of primitive nodes). A future Vim3D adapter can translate the upstream evaluator's results into the scene model without parsing Vim3D in Wavegrid or teaching the Three.js renderer about Wavegrid project files.
 
 ## Architecture

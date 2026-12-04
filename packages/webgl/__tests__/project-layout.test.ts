@@ -1,3 +1,4 @@
+import { Mesh, MeshStandardMaterial } from 'three';
 import { liveSocketUrl } from '../src/control/MessageReceiver';
 import { StateController } from '../src/control/StateController';
 import { getBeamFixtures } from '../src/installation/BeamState';
@@ -51,7 +52,7 @@ describe('3D project preview', () => {
     expect(fixtures[5].label).toBe('F1-2');
     expect(fixtures[29].x).toBeCloseTo(-1.5);
     expect(fixtures[29].z).toBeCloseTo(18);
-    const models = createSceneModels(nodes);
+    const { group: models } = createSceneModels(nodes);
     expect(models.children.map(child => child.name)).toEqual([
       'F5', 'F1', 'F2', 'F3', 'F4', 'Generator fence', 'Generator', 'Cable ramp trunk',
       'Cable ramp drop 1', 'Optional tent', 'Install-only barricade', 'Holiday tree', 'Photo zone label position'
@@ -90,6 +91,42 @@ describe('3D project preview', () => {
   it('rejects malformed site dimensions rather than replacing the loaded preview', () => {
     const siteLayout = { ...document.siteLayout, tent: footprint(-28, 0, -6, 9) };
     expect(() => resolvePreviewProject({ ...document, siteLayout })).toThrow('siteLayout.tent.width.m must be positive');
+  });
+
+  it('places bubble machines relative to their frame and lights only active, online plug IDs', () => {
+    const bubbleMachines = [
+      { id: 'f1-a', frameId: 'F1', rightM: -1.5, depthM: 0.5, plugId: 'left-plug' },
+      { id: 'f1-b', frameId: 'F1', rightM: 1.5, depthM: 0 }
+    ];
+    const { config, nodes } = resolvePreviewProject({ ...document, siteLayout: { ...document.siteLayout, bubbleMachines } });
+    const models = createSceneModels(nodes);
+    const left = models.group.getObjectByName('Bubble machine f1-a')!;
+    const right = models.group.getObjectByName('Bubble machine f1-b')!;
+    expect(left.position.x).toBeCloseTo(0.5);
+    expect(left.position.z).toBeCloseTo(-16.5);
+    expect(right.position.z).toBeCloseTo(-19.5);
+    const leftIndicator = (left.children[3] as Mesh).material as MeshStandardMaterial;
+    const rightIndicator = (right.children[3] as Mesh).material as MeshStandardMaterial;
+    const controller = new StateController(config);
+    controller.onChange(() => models.setDevicePower(controller.activeDevices));
+    expect(leftIndicator.emissive.getHex()).toBe(0);
+    controller.handleMessage({ type: 'shelly_status', plugs: [
+      { id: 'left-plug', online: true, on: true },
+      { id: 'f1-b', online: false, on: true }
+    ] });
+    expect(leftIndicator.emissive.getHex()).not.toBe(0);
+    expect(rightIndicator.emissive.getHex()).toBe(0);
+    controller.handleMessage({ type: 'shelly_status', plugs: [{ id: 'f1-b', online: true, on: true }] });
+    expect(leftIndicator.emissive.getHex()).toBe(0);
+    expect(rightIndicator.emissive.getHex()).not.toBe(0);
+    controller.clearLiveConnection();
+    expect(rightIndicator.emissive.getHex()).toBe(0);
+  });
+
+  it('rejects bubble machines assigned to a frame that does not exist', () => {
+    const bubbleMachines = [{ id: 'unknown', frameId: 'F6', rightM: 1.5, depthM: 0 }];
+    expect(() => resolvePreviewProject({ ...document, siteLayout: { ...document.siteLayout, bubbleMachines } }))
+      .toThrow('siteLayout.bubbleMachines[0].frameId must name a site frame');
   });
 
   it('connects live state over the viewer origin with an encoded session token', () => {

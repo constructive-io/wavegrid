@@ -13,7 +13,7 @@ const container = document.getElementById('viewer')!;
 const scene = new CivicCenterScene({ container });
 
 // ── State → render ──
-controller.onChange(state => scene.updateState(state));
+controller.onChange(state => scene.updateState(state, controller.activeDevices));
 
 // ── Render loop ──
 scene.start();
@@ -191,7 +191,7 @@ bindSlider('beam-height', v => {
 bindSlider('beam-width', v => {
   beamWidth = v;
   scene.laserArray.setBeamWidth(v);
-  scene.updateState(controller.state);
+  scene.updateState(controller.state, controller.activeDevices);
 });
 
 // Debug toggle

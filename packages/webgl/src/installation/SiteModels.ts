@@ -18,7 +18,7 @@ export function createSiteNodes(site: SiteLayout | undefined, fixtures: BeamFixt
     return node;
   }
 
-  function footprint(name: string, { x, z, yaw }: SiteFootprint): Group {
+  function footprint(name: string, { x, z, yaw }: Pick<SiteFootprint, 'x' | 'z' | 'yaw'>): Group {
     const root: Group = { name, position: [x, 0, z], rotation: [0, yaw, 0], children: [] };
     group.children.push(root);
     return root;
@@ -58,6 +58,21 @@ export function createSiteNodes(site: SiteLayout | undefined, fixtures: BeamFixt
   }
   if (!site?.frames.length) {
     for (const { x, y, z } of fixtures) box(group, deck, 0.3, y, 0.3, x, y / 2, z);
+  }
+
+  for (const machine of site?.bubbleMachines ?? []) {
+    const root = footprint(`Bubble machine ${machine.id}`, machine);
+    box(root, 0x4a91aa, 0.46, 0.34, 0.38, 0, 0.21, 0);
+    box(root, rubber, 0.36, 0.25, 0.012, 0, 0.21, 0.193);
+    box(root, rubber, 0.22, 0.09, 0.11, 0, 0.42, -0.03);
+    root.children.push({
+      position: [0, 0.21, 0.202],
+      mesh: {
+        color: metal,
+        powerId: machine.plugId,
+        shape: { kind: 'ring', innerRadius: 0.083, outerRadius: 0.106 }
+      }
+    });
   }
 
   if (site?.generator) {

@@ -13,8 +13,15 @@ export interface SiteFrame extends SiteFootprint {
   id: string;
 }
 
+export interface SiteBubbleMachine extends SitePoint {
+  id: string;
+  plugId: string;
+  yaw: number;
+}
+
 export interface SiteLayout {
   frames: SiteFrame[];
+  bubbleMachines: SiteBubbleMachine[];
   generator?: { center: SitePoint; fence: SiteFootprint };
   cableRamp: SitePoint[][];
   tent?: SiteFootprint;
@@ -93,7 +100,26 @@ export function parseSiteLayout(raw: unknown): SiteLayout {
     });
   }
 
-  const result: SiteLayout = { frames, cableRamp: [] };
+  const result: SiteLayout = { frames, bubbleMachines: [], cableRamp: [] };
+  if (site.bubbleMachines !== undefined) {
+    if (!Array.isArray(site.bubbleMachines)) throw new Error('siteLayout.bubbleMachines must be a list');
+    const machineIds = new Set<string>();
+    site.bubbleMachines.forEach((value, i) => {
+      const path = `siteLayout.bubbleMachines[${i}]`;
+      const machine = asObject(value, path);
+      if (typeof machine.id !== 'string' || !machine.id.trim() || machineIds.has(machine.id)) {
+        throw new Error(`${path}.id must be a unique machine ID`);
+      }
+      const plugId = machine.plugId ?? machine.id;
+      if (typeof plugId !== 'string' || !plugId.trim()) throw new Error(`${path}.plugId must be a non-empty string`);
+      const frame = frames.find(frame => frame.id === machine.frameId);
+      if (!frame) throw new Error(`${path}.frameId must name a site frame`);
+      const right = asNumber(machine.rightM, `${path}.rightM`);
+      const depth = asNumber(machine.depthM, `${path}.depthM`);
+      machineIds.add(machine.id);
+      result.bubbleMachines.push({ id: machine.id, plugId, yaw: frame.yaw, ...offsetPoint(frame, right, depth) });
+    });
+  }
   if (site.generator !== undefined) {
     const generator = asObject(site.generator, 'siteLayout.generator');
     result.generator = {

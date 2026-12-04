@@ -10,6 +10,7 @@ export type StateChangeCallback = (state: InstallationState) => void;
 export class StateController {
   state: InstallationState;
   liveFixtureCount: number | null = null;
+  activeDevices?: ReadonlySet<string>;
   private listeners: StateChangeCallback[] = [];
   private config: InstallationConfig;
 
@@ -29,6 +30,13 @@ export class StateController {
     this.notify();
   }
 
+  clearLiveConnection(): void {
+    this.liveFixtureCount = null;
+    if (!this.activeDevices) return;
+    this.activeDevices = undefined;
+    this.notify();
+  }
+
   onChange(cb: StateChangeCallback): () => void {
     this.listeners.push(cb);
     return () => {
@@ -45,6 +53,15 @@ export class StateController {
    * The Simulator broadcasts `{ type: 'state', grid: [{h,s,b}, ...] }`.
    */
   handleMessage(msg: Record<string, unknown>): void {
+    if (msg.type === 'shelly_status' && Array.isArray(msg.plugs)) {
+      const active = new Set<string>();
+      for (const plug of msg.plugs) {
+        if (typeof plug?.id === 'string' && plug.online === true && plug.on === true) active.add(plug.id);
+      }
+      this.activeDevices = active;
+      this.notify();
+      return;
+    }
     if (msg.type === 'state' && Array.isArray(msg.grid)) {
       const grid = msg.grid as Array<{ h: number; s: number; b: number }>;
       this.liveFixtureCount = grid.length;
