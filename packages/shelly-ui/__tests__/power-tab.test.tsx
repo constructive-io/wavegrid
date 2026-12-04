@@ -2,17 +2,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { parseShellyStatus, PowerTab, powerTab, type ShellyStatusMessage } from '../src';
 
-const payload = {
+const payload: ShellyStatusMessage = {
   type: 'shelly_status',
   running: null,
   plugs: [
     { id: 'a', label: 'First plug', group: 'Frame  1', online: true, busy: false, on: true },
     { id: 'b', label: 'Second plug', online: false, busy: false, on: null }
   ]
-} satisfies ShellyStatusMessage;
+};
 
 it('renders online/offline controls, bursts and waves, and collapsed timing preferences', () => {
-  const status = parseShellyStatus(payload);
+  const status = parseShellyStatus({ ...payload });
   const html = renderToStaticMarkup(powerTab.render({ shelly: status, connected: true, send: jest.fn() }));
   expect(html).toContain('>Burst</button>');
   expect(html).toContain('>Wave</button>');
