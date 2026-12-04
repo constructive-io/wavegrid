@@ -130,6 +130,8 @@ test('the brain extension host isolates station painting from other fixtures and
     expect(returningReceiver.frames.slice(0, overlayIndex)).toContainEqual({
       type: 'command', action: 'setBrightness', value: 20
     });
+    full.send({ type: 'master_brightness', value: 1 });
+    await waitFor(() => receiver.frames.some(frame => frame.action === 'setBrightness' && frame.value === 100));
 
     clientA.send({ type: 'clear' });
     await waitFor(() => clientA.state()?.grid[1]?.b === 0);

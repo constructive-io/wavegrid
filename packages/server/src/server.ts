@@ -21,7 +21,7 @@ import { animations } from './animations';
 import { loadBrainExtensions, resolveShellyConfig } from './brain-extensions';
 import { computeCoverage } from './coverage';
 import type { BlendMode, CannonState, Orientation, Rotation } from './grid';
-import { compositeLayer, createGrid, DEFAULT_ALPHA, defaultOrientation, mapGridToUi, remapGridForUi, resetGrid, setAllTargets, setCannonTarget, shiftGrid, tickGrid } from './grid';
+import { compositeLayer, createGrid, DEFAULT_ALPHA, defaultOrientation, mapGridToUi, remapGridForUi, resetGrid, setCannonTarget, shiftGrid, tickGrid } from './grid';
 import { createHttpApp, lanVisitors, resolveUiDir } from './http-app';
 import { fanout, fanoutLossy, type LivenessState,selectRevokedSockets, sweepLiveness, WS_CLOSE_SESSION_REVOKED, WS_REASON_SESSION_REVOKED } from './hub';
 import { verifyJwt } from './jwt';
@@ -438,6 +438,10 @@ function disconnectRevokedSessions(): void {
   }
 }
 
+function scalePreview(frame: CannonState[]): CannonState[] {
+  return frame.map(c => ({ ...c, b: c.b * (masterBrightness / 100) }));
+}
+
 // Broadcast the current grid snapshot to all UI clients.
 // Used for calibration, orientation changes, and paint/clear — so the
 // browser UI preview stays up-to-date.  Receivers ignore these messages
@@ -450,7 +454,7 @@ function broadcastState() {
         let base = grid.map(c => ({ h: c.h, s: c.s, b: c.b }));
         if (audioLayer) base = compositeLayer(base, audioLayer, audioBlend);
         if (videoLayer) base = compositeLayer(base, videoLayer, videoBlend);
-        return base;
+        return scalePreview(base);
       })(),
       GRID_COLUMNS, GRID_ROWS, orientation
     );
@@ -812,7 +816,7 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   if (payload && bindings.size) sendToClient(ws, JSON.stringify(targetCatalog(bindings)));
   // Send initial state + orientation
   const initGrid = maskInhibitedOutput(remapGridForUi(
-    grid.map(c => ({ h: c.h, s: c.s, b: c.b })),
+    scalePreview(grid.map(c => ({ h: c.h, s: c.s, b: c.b }))),
     GRID_COLUMNS, GRID_ROWS, orientation
   ));
   const initialState = extensions.stateFor(ws, extensions.fullState(initGrid), initGrid);
@@ -1028,7 +1032,6 @@ function handleMessage(msg: any, ws?: WebSocket) {
     break;
   case 'master_brightness':
     masterBrightness = msg.value * 100;
-    setAllTargets(grid, undefined, undefined, masterBrightness, currentAttack);
     broadcastCommand({ action: 'setBrightness', value: masterBrightness });
     scheduleSave();
     break;
