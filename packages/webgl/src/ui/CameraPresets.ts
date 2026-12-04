@@ -48,7 +48,7 @@ export function getTabletPreset(screen: THREE.Mesh, aspect: number, fov: number)
   const slope = Math.tan(THREE.MathUtils.degToRad(fov / 2));
   const distance = Math.max(0.16, Math.max(size.x / aspect, size.y) * 0.65 / slope);
   const target = screen.getWorldPosition(new THREE.Vector3());
-  const backwards = new THREE.Vector3(0, 0, -1).applyQuaternion(screen.getWorldQuaternion(new THREE.Quaternion()));
+  const backwards = new THREE.Vector3(0, 0, 1).applyQuaternion(screen.getWorldQuaternion(new THREE.Quaternion()));
   return { ref: 'tablet', name: 'Ben’s iPad', target, position: target.clone().addScaledVector(backwards, distance) };
 }
 

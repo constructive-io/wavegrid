@@ -231,15 +231,13 @@ export function createBenFigure(config: InstallationConfig): {
   texture.minFilter = THREE.LinearFilter;
   texture.magFilter = THREE.LinearFilter;
 
-  const screenMat = new THREE.MeshBasicMaterial({
-    map: texture,
-    side: THREE.DoubleSide
-  });
+  const screenMat = new THREE.MeshBasicMaterial({ map: texture });
   const ipadScreen = new THREE.Mesh(screenGeo, screenMat);
   // Front screen (facing outward, negative Z)
   const screenOffset = ipadDepth / 2 + 0.002;
   ipadScreen.position.set(benX, ipadY, ipadZ - screenOffset);
   ipadScreen.rotation.x = -0.3;
+  ipadScreen.rotateY(Math.PI);
   ipadScreen.userData.canvas = canvas;
   ipadScreen.userData.ctx = ctx;
   ipadScreen.userData.texture = texture;
@@ -249,7 +247,6 @@ export function createBenFigure(config: InstallationConfig): {
   const backScreen = new THREE.Mesh(screenGeo, screenMat);
   backScreen.position.set(benX, ipadY, ipadZ + screenOffset);
   backScreen.rotation.x = -0.3;
-  backScreen.rotation.y = Math.PI; // flip to face the other way
   group.add(backScreen);
 
   // iPad screen glow
