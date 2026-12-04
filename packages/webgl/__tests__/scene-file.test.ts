@@ -80,17 +80,4 @@ describe('Wavegrid scene files', () => {
     expect(limits?.[1]).toBeCloseTo(171);
     expect(getPresetPolarLimit(getCameraPresets(60)[0])).toBe(Math.PI);
   });
-
-  it.each<[object, string]>([
-    [{ version: 2 }, 'version 1'],
-    [{ layout: { preset: 'constructor' } }, 'known preset'],
-    [{ fixturePositions: [[0, 0, 0]] }, 'one entry per fixture'],
-    [{ fixturePositions: [[0, 0, 0], [1, 0, Infinity]] }, 'fixturePositions[1][2] must be a finite number'],
-    [{ siteLayout: {} }, 'not both'],
-    [{ camera: [{ name: 'Invalid', position: [1, 2, 3], target: [1, 2, 3] }] }, 'target must differ from position'],
-    [{ environment: { groundColor: 0x1000000 } }, '24-bit RGB'],
-    [{ nodes: [{ mesh: { color: 0, shape: { kind: 'ring', innerRadius: 2, outerRadius: 1 } } }] }, 'outerRadius must be greater']
-  ])('rejects invalid scene fields (%j)', (change, error) => {
-    expect(() => resolveSceneFile({ ...file, ...change })).toThrow(error);
-  });
 });

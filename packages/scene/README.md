@@ -1,6 +1,8 @@
-# Wavegrid scene files
+# @wavegrid/scene
 
 A `.scene.json` file describes a browser preview, not a running installation. It contains no routing, login, or device configuration. The [Civic Center example](../../examples/civic-center.scene.json) uses only the geometry and logical layout from the Five Frames project. Mount and bubble-machine placements are preview estimates, not survey data.
+
+`SceneFileV1` describes the JSON shape for authors. Call `parseSceneFile(input)` on a decoded JSON value to validate it and return a `ParsedSceneFile` with a resolved logical layout, normalized site data, fixture positions when explicit or frame-mounted, and scene nodes and views. The package is renderer-independent: consumers choose how to draw props, frame the scene, or place fixtures when no world positions are supplied.
 
 ```json
 {
@@ -29,4 +31,4 @@ Wavegrid world vectors are `[x, y, z]` in metres, Y up; node rotations are local
 
 ## Future Vim3D source
 
-Register a `.vim3d` `SceneSource` beside `SceneFile` and `ProjectLayout`. Use the upstream TypeScript parser to read and expand the file, then evaluate or translate the supported static geometry, materials, and cameras into `PreviewScene`. Parsing command tokens alone is not a scene evaluation. Both formats use right-handed Y-up coordinates, but Vim3D units are unspecified and its cube is corner-origin, not centered. Supply live fixture metadata explicitly rather than guessing it from object names. An initial adapter should report unsupported commands and asset references; timelines, channels, arbitrary meshes and lighting are outside the initial mapping.
+Register a `.vim3d` `SceneSource` in the [WebGL viewer](../webgl/README.md) beside its scene-file and project adapters. Use the upstream TypeScript parser to read and expand the file, then evaluate or translate the supported static geometry, materials, and cameras into the shared scene types for the viewer's `PreviewScene`. Parsing command tokens alone is not a scene evaluation. Both formats use right-handed Y-up coordinates, but Vim3D units are unspecified and its cube is corner-origin, not centered. Supply live fixture metadata explicitly rather than guessing it from object names. An initial adapter should report unsupported commands and asset references; timelines, channels, arbitrary meshes and lighting are outside the initial mapping.
