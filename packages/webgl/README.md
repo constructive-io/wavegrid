@@ -13,11 +13,11 @@ The viewer previews project geometry on its own. For live beam animation, the co
 
 ```sh
 # From repo root
-pnpm --filter @wavegrid/layout... build # once, if workspace packages aren't built
+pnpm --filter @wavegrid/scene... build # once, if workspace packages aren't built
 pnpm dev:webgl
 ```
 
-Open `http://localhost:3004`. The viewer starts with the 7×7 truss. Select **Example: Civic Center — Five Frames** to load the bundled [scene file](../../examples/civic-center.scene.json), or use **Open scene or Wavegrid project** to select a local `.scene.json` or `.wavegrid` file. Files stay in the browser. Use [the scene file reference](SCENE_FILES.md) to author your own.
+Open `http://localhost:3004`. The viewer starts with the 7×7 truss. Select **Example: Civic Center — Five Frames** to load the bundled [scene file](../../examples/civic-center.scene.json), or use **Open scene or Wavegrid project** to select a local `.scene.json` or `.wavegrid` file. Files stay in the browser. Use [the scene file reference](../scene/README.md) to author your own.
 
 For live simulation, open and run a project with the **same logical fixture layout** in Wavegrid. The scene file is preview-only; the Civic Center example matches the [Five Frames project](https://github.com/illuminate-sf/wavegrid-projects/blob/main/2026-12-civic-center/civic-center.wavegrid). For a preview without a hardware receiver, use the built CLI:
 
@@ -78,7 +78,7 @@ Site positions use the plan's local east/north metres and true bearings. The vie
 
 ```
 src/
-  installation/   ProjectLayout, SiteLayout, SiteModels, BeamState, LaserArray, TrussGrid
+  installation/   ProjectLayout, SiteModels, BeamState, LaserArray, TrussGrid
   scene/          SceneSource, SceneFile, SceneModels, InstallationScene
   control/        StateController, MessageReceiver (WebSocket)
   ui/             CameraPresets

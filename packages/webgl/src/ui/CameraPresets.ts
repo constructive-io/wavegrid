@@ -1,7 +1,6 @@
 import type { CameraRef } from '@wavegrid/multiview';
+import type { SceneView } from '@wavegrid/scene';
 import * as THREE from 'three';
-
-import type { SceneView } from '../scene/SceneSource';
 
 const FT = 0.3048;
 

@@ -505,6 +505,17 @@ importers:
         version: 0.3.1
     publishDirectory: dist
 
+  packages/scene:
+    dependencies:
+      '@wavegrid/layout':
+        specifier: workspace:*
+        version: link:../layout/dist
+    devDependencies:
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
   packages/server:
     dependencies:
       '@wavegrid/aircraft-lockout':
@@ -680,6 +691,9 @@ importers:
       '@wavegrid/multiview':
         specifier: workspace:*
         version: link:../multiview/dist
+      '@wavegrid/scene':
+        specifier: workspace:*
+        version: link:../scene/dist
       postprocessing:
         specifier: ^6.36.7
         version: 6.39.1(three@0.170.0)

@@ -1,6 +1,5 @@
+import type { SceneNode } from '@wavegrid/scene';
 import * as THREE from 'three';
-
-import type { SceneNode } from './SceneSource';
 
 export function createSceneModels(nodes: SceneNode[]) {
   const materials = new Map<string, THREE.Material>();
