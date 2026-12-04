@@ -11,6 +11,8 @@ import { DEFAULT_VIEW_LAYOUTS, type ViewLayouts } from '../ui/ViewLayouts';
 import { createBenFigure, updateBenIPad } from './BenFigure';
 import { createSceneModels } from './SceneModels';
 import type { PreviewScene } from './SceneSource';
+import { drawTabletScreen, type TabletScreen } from './TabletScreen';
+import { TabletTap } from './TabletTap';
 
 const DEFAULT_GROUND_COLOR = 0x7d858b;
 const TABLET_LAYER = 1;
@@ -18,6 +20,7 @@ const TABLET_LAYER = 1;
 export interface SceneOptions {
   container: HTMLElement;
   views?: ViewLayouts;
+  pickTabletAction?: (u: number, v: number) => (() => void) | undefined;
 }
 
 interface Rig {
@@ -53,6 +56,8 @@ export class InstallationScene {
   private debugGroup: THREE.Group | null = null;
   private ben: ReturnType<typeof createBenFigure>;
   private project: PreviewScene;
+  private readonly tabletRaycaster = new THREE.Raycaster();
+  private readonly tabletTap = new TabletTap();
 
   constructor(private readonly options: SceneOptions, project: PreviewScene) {
     this.project = project;
@@ -108,6 +113,14 @@ export class InstallationScene {
 
     this.ben = createBenFigure(project.config);
     this.scene.add(this.ben.group);
+    if (options.pickTabletAction) {
+      options.container.classList.add('tablet-touch');
+      options.container.addEventListener('pointerdown', this.startTabletTap, true);
+      options.container.addEventListener('pointermove', this.moveTabletTap, true);
+      options.container.addEventListener('pointerup', this.tapTablet, true);
+      options.container.addEventListener('pointercancel', this.cancelTabletTap, true);
+      options.container.addEventListener('pointerleave', this.cancelTabletTap);
+    }
 
     this.ground = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
@@ -155,6 +168,33 @@ export class InstallationScene {
     const camera = hit.pane.primary ? this.camera : this.secondaryCameras.get(hit.pane.id);
     if (camera) return { ...hit, camera };
   }
+
+  private readonly startTabletTap = (event: PointerEvent) => this.tabletTap.down(event, this.pickTabletAction);
+  private readonly moveTabletTap = (event: PointerEvent) => this.tabletTap.move(event);
+  private readonly cancelTabletTap = (event: PointerEvent) => this.tabletTap.cancel(event);
+
+  private readonly tapTablet = (event: PointerEvent) => this.tabletTap.up(event);
+
+  private readonly pickTabletAction = ({ clientX, clientY }: Pick<PointerEvent, 'clientX' | 'clientY'>) => {
+    const view = this.pickView(clientX, clientY);
+    if (!view) return;
+    const { camera, x, y } = view;
+    const raycaster = this.tabletRaycaster;
+    camera.updateMatrixWorld();
+    this.scene.updateMatrixWorld();
+    raycaster.layers.mask = camera.layers.mask;
+    raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+    const { ipadScreen, ipadBackScreen } = this.ben;
+    const hit = raycaster.intersectObjects([ipadScreen, ipadBackScreen])[0];
+    if (!hit?.uv) return;
+    const hidden = raycaster.intersectObject(this.scene, true).some(other => {
+      if (other.distance >= hit.distance || !(other.object instanceof THREE.Mesh)) return false;
+      const materials = other.object.material;
+      const material = Array.isArray(materials) ? materials[other.face?.materialIndex ?? 0] : materials;
+      return other.object.visible && material?.visible && !material.transparent && material.depthWrite;
+    });
+    if (!hidden) return this.options.pickTabletAction?.(hit.uv.x, hit.uv.y);
+  };
 
   private getPresets(aspect: number): CameraPreset[] {
     const { camera, config } = this.project;
@@ -264,13 +304,16 @@ export class InstallationScene {
   /**
    * Update beam visuals from installation state.
    */
-  updateState(state: InstallationState, activeDevices?: ReadonlySet<string>): void {
+  updateState(state: InstallationState, activeDevices?: ReadonlySet<string>, tablet?: TabletScreen): void {
     this.laserArray.update(state.beams, state.globalBrightness);
     this.rig.setDevicePower?.(activeDevices);
     if (this.fog.density !== state.haze * 0.008) {
       this.fog.density = state.haze * 0.008;
     }
-    // Update Ben's iPad screen to mirror the beam colors
+    if (tablet) {
+      drawTabletScreen(this.ben.ipadScreen, tablet);
+      return;
+    }
     const { layout } = this.project;
     const grid = layout?.topology === 'grid' && layout.cols > 0 && layout.rows > 0
       ? { columns: layout.cols, rows: layout.rows }
@@ -408,6 +451,14 @@ export class InstallationScene {
 
   dispose(): void {
     this.resizeObserver.disconnect();
+    if (this.options.pickTabletAction) {
+      this.options.container.removeEventListener('pointerdown', this.startTabletTap, true);
+      this.options.container.removeEventListener('pointermove', this.moveTabletTap, true);
+      this.options.container.removeEventListener('pointerup', this.tapTablet, true);
+      this.options.container.removeEventListener('pointercancel', this.cancelTabletTap, true);
+      this.options.container.removeEventListener('pointerleave', this.cancelTabletTap);
+      this.options.container.classList.remove('tablet-touch');
+    }
     this.stop();
     this.controls.dispose();
     this.orbitSurface.remove();

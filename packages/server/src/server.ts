@@ -455,7 +455,7 @@ function broadcastState() {
       GRID_COLUMNS, GRID_ROWS, orientation
     );
   const composite = maskInhibitedOutput(calibrationMode ? output : extensions.compositeOutput(output));
-  const fullState = extensions.fullState(composite);
+  const fullState = { ...extensions.fullState(composite), calibrationMode };
   const payload = JSON.stringify(fullState);
   // Lossy: this goes out 60 times a second and each frame replaces the last, so
   // a client that cannot keep up must skip frames rather than build a backlog
@@ -811,11 +811,11 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   sendToClient(ws, JSON.stringify({ type: 'layout', layout, runMode: RUN_MODE }));
   if (payload && bindings.size) sendToClient(ws, JSON.stringify(targetCatalog(bindings)));
   // Send initial state + orientation
-  const initGrid = maskInhibitedOutput(remapGridForUi(
+  const initGrid = maskInhibitedOutput(calibrationMode ? getCalibrationOutput() : remapGridForUi(
     scalePreview(grid.map(c => ({ h: c.h, s: c.s, b: c.b }))),
     GRID_COLUMNS, GRID_ROWS, orientation
   ));
-  const initialState = extensions.stateFor(ws, extensions.fullState(initGrid), initGrid);
+  const initialState = extensions.stateFor(ws, { ...extensions.fullState(initGrid), calibrationMode }, initGrid);
   if (initialState) sendToClient(ws, JSON.stringify(initialState));
   sendToClient(ws, JSON.stringify({ type: 'orientation', ...orientation }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setOrientation', rotation: orientation.rotation, flipH: orientation.flipH, flipV: orientation.flipV }));
@@ -929,17 +929,24 @@ function showIndex(index: number): number {
   return mapGridToUi(index, GRID_COLUMNS, GRID_ROWS, orientation, NUM_CANNONS);
 }
 
-function paintFixtures(cells: readonly ({ idx: number } & Partial<CannonState>)[]) {
+function paintFixtures(cells: readonly ({ idx: number } & Partial<CannonState>)[], hardOff = false) {
   currentAnimation = null;
   cancelPlaylistIfActive();
   patternEngine.stop();
   deactivatePool();
   const paint = cells.map(({ idx, ...color }) => ({ idx: showIndex(idx), ...color }));
-  for (const { idx, h, s, b } of paint) setCannonTarget(grid, idx, h, s, b, currentAttack);
+  const attack = hardOff ? 1 : currentAttack;
+  for (const { idx, h, s, b } of paint) setCannonTarget(grid, idx, h, s, b, attack);
+  const setReceiverAttack = (value: number) => {
+    fanout([...wss.clients].filter(ws => extensions.audience(ws) === 'receiver'),
+      JSON.stringify({ type: 'command', action: 'setAttack', value }), dropClient);
+  };
+  if (attack !== currentAttack) setReceiverAttack(attack);
   broadcastCommand({
     action: 'paint',
     cells: paint.map(({ idx, h, s, b }) => ({ idx, h: h ?? 0, s: s ?? 0, b: b ?? 0 }))
   });
+  if (attack !== currentAttack) setReceiverAttack(currentAttack);
   scheduleSave();
 }
 
@@ -996,16 +1003,19 @@ function handleMessage(msg: any, ws?: WebSocket) {
     pool.release();
     break;
   case 'cannon': {
+    if (calibrationMode && msg.tablet === true) break;
     // A plain paint stroke takes the grid, as on the receiver (which drops its pattern on 'paint').
     if (Number.isInteger(msg.index) && msg.index >= 0 && msg.index < NUM_CANNONS) {
-      paintFixtures([{ idx: msg.index, h: msg.h ?? undefined, s: msg.s ?? undefined, b: msg.b ?? undefined }]);
+      paintFixtures([{ idx: msg.index, h: msg.h ?? undefined, s: msg.s ?? undefined, b: msg.b ?? undefined }],
+        msg.hardOff === true && msg.b === 0);
     }
     break;
   }
   case 'target': {
     if (calibrationMode || (ws && extensions.audience(ws) !== 'operator')) break;
     const target = resolveTarget(msg, bindings);
-    if (target) paintFixtures(target.indices.map(idx => ({ idx, ...target.color })));
+    if (target) paintFixtures(target.indices.map(idx => ({ idx, ...target.color })),
+      msg.hardOff === true && target.color.b === 0);
     break;
   }
   case 'projector': {

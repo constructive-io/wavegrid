@@ -78,6 +78,25 @@ describe('Paint look replay after a brain restart', () => {
   const operator = (port: number) => connect(port, `token=${signJwt('operator')}`);
   const receiver = (port: number) => connect(port, `key=${receiverKey}`);
 
+  it('marks identification frames and rejects tablet paint while identifying', async () => {
+    const port = await start();
+    const ui = operator(port);
+    const live = receiver(port);
+    await until(ui.packets, looksState);
+    await until(live.packets, looksState);
+    ui.send({ type: 'physical_preview', physicalIndex: 0 });
+    await until(ui.packets, packet => packet.type === 'state' && packet.calibrationMode === true);
+    const joining = operator(port);
+    expect(await until(joining.packets, packet => packet.type === 'state'))
+      .toMatchObject({ calibrationMode: true });
+    const stroke = { type: 'cannon', index: 0, h: 120, s: 100, b: 80 };
+    ui.send({ ...stroke, tablet: true });
+    ui.send({ type: 'calibration_mode', enabled: false });
+    ui.send({ ...stroke, b: 60, tablet: true });
+    const paint = await until(live.packets, packet => packet.action === 'paint');
+    expect(paint).toMatchObject({ cells: [{ idx: 0, h: 120, s: 100, b: 60 }] });
+  });
+
   it.each([0.5, 0])('replays only the original static paint at master brightness %s', async value => {
     const port = await start();
     const ui = operator(port);
@@ -99,6 +118,35 @@ describe('Paint look replay after a brain restart', () => {
     });
     expect((joining.packets[paint].cells as { idx: number; b: number }[]).filter(cell => cell.b > 0))
       .toEqual([{ idx: 0, ...stroke }]);
+  });
+
+  it('applies hard Off at full Attack without changing the Attack of subsequent strokes', async () => {
+    const port = await start();
+    const ui = operator(port);
+    const live = receiver(port);
+    await until(ui.packets, looksState);
+    await until(live.packets, looksState);
+    const stroke = { type: 'cannon', index: 0, h: 120, s: 100, b: 100 };
+    ui.send({ type: 'attack', value: 1 });
+    ui.send(stroke);
+    ui.send({ type: 'attack', value: 0.05 });
+    await until(live.packets, packet => packet.action === 'setAttack' && packet.value === 0.05);
+    live.packets.length = 0;
+    ui.send({ ...stroke, b: 0, hardOff: true });
+    ui.send({ ...stroke, index: 1 });
+    await until(live.packets, packet => packet.action === 'paint' &&
+      (packet.cells as { idx: number }[])[0].idx === 1);
+    expect(live.packets.filter(packet => packet.action === 'setAttack' || packet.action === 'paint')).toEqual([
+      { type: 'command', action: 'setAttack', value: 1 },
+      { type: 'command', action: 'paint', cells: [{ idx: 0, h: 120, s: 100, b: 0 }] },
+      { type: 'command', action: 'setAttack', value: 0.05 },
+      { type: 'command', action: 'paint', cells: [{ idx: 1, h: 120, s: 100, b: 100 }] }
+    ]);
+    const joining = receiver(port);
+    const replay = await until(joining.packets, packet => packet.action === 'paint');
+    expect(replay.cells).toEqual(expect.arrayContaining([
+      expect.objectContaining({ idx: 0, b: 0 }), expect.objectContaining({ idx: 1, b: 5 })
+    ]));
   });
 
   it('hands the active Paint look and its latest params to a newly connected receiver', async () => {

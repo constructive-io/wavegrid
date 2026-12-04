@@ -14,6 +14,7 @@ const FT = 0.3048;
 export function createBenFigure(config: InstallationConfig): {
   group: THREE.Group;
   ipadScreen: THREE.Mesh;
+  ipadBackScreen: THREE.Mesh;
   position: THREE.Vector3;
 } {
   const group = new THREE.Group();
@@ -257,6 +258,7 @@ export function createBenFigure(config: InstallationConfig): {
   return {
     group,
     ipadScreen,
+    ipadBackScreen: backScreen,
     position: new THREE.Vector3(benX, 0, benZ)
   };
 }

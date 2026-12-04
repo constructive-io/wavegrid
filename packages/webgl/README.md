@@ -26,7 +26,7 @@ node packages/cli/dist/bin.js projects open /path/to/civic-center.wavegrid
 node packages/cli/dist/bin.js server --project 2026-12-civic-center
 ```
 
-Start an animation in the controller UI, then open **Connect live animation** in the viewer and sign in with your Wavegrid credentials. Vite proxies sign-in and the read-only viewer connection to `http://127.0.0.1:3000` by default; set `WAVEGRID_VIEWER_SERVER` when starting Vite to target another Wavegrid server. If you serve the build outside Vite, proxy `/wavegrid-api/login` and `/wavegrid-api/logout` to the corresponding `/api/` routes and forward WebSocket upgrades from `/wavegrid-state` to the server root, including the query string. Use HTTPS for remote servers. The panel reports when live fixture state is available or the server fixture count does not match the preview.
+Start an animation in the controller UI, then open **Connect live animation** in the viewer and sign in with your Wavegrid credentials. Vite proxies sign-in and the viewer connection to `http://127.0.0.1:3000` by default; set `WAVEGRID_VIEWER_SERVER` when starting Vite to target another Wavegrid server. If you serve the build outside Vite, proxy `/wavegrid-api/login` and `/wavegrid-api/logout` to the corresponding `/api/` routes and forward WebSocket upgrades from `/wavegrid-state` to the server root, including the query string. Use HTTPS for remote servers. The panel reports when live fixture state is available or the server fixture count does not match the preview.
 
 ## Scene
 
@@ -53,12 +53,24 @@ Start an animation in the controller UI, then open **Connect live animation** in
 | **Hover** | Shows beam ID, row/col, RGB, intensity using the camera under the pointer |
 
 The primary view has orbit controls, camera presets, and bloom. The tablet
-close-up mirrors fixture colors and is read-only. The default panes sit side by
+close-up mirrors fixture colors by default. The default panes sit side by
 side in landscape and stack in portrait. To customize them when embedding the
 viewer, pass `views` to `InstallationScene`: each pane has an ID, a camera preset
 reference, and a normalized rectangle measured from the top left. See
 `src/ui/ViewLayouts.ts` for an example.
 | **Orbit** | Click and drag to orbit the scene |
+
+### Interactive in-scene tablet
+
+Open the viewer with `?interactiveTablet=1`, sign in, and load the layout that matches the brain.
+The tablet shows live cannon colors in fixture order. Touch the hue strip to choose a color,
+then touch a numbered cell to paint that cannon. **Paint: Off** makes subsequent strokes dark;
+it does not switch off the rig. If the grid spans multiple pages, tap its page indicator to advance.
+When the brain advertises named targets, tap the target name to cycle and **Apply** to paint the selected target.
+These are ordinary Paint commands: they can take over the running show and reach live hardware.
+Without opt-in, authentication, matching live fixture state, or when the brain is identifying or
+calibrating fixtures, the tablet only mirrors colors. Interactive mode requires a brain that
+reports calibration status.
 
 ## WebSocket Protocol
 
