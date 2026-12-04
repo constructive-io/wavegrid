@@ -17,6 +17,7 @@ export interface GridConfig {
   numCannons: number;
   gridColumns: number;
   plugins: UIPlugin[];
+  shellyEnabled?: boolean;
 }
 
 /**

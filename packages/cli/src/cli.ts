@@ -32,6 +32,7 @@ import {
 import { runSecretsInit, runSecretsList, runSecretsSet } from './commands/secrets';
 import { runServer } from './commands/server';
 import { runSettingsEnvironment, runSettingsInitialize } from './commands/settings';
+import { runShelly } from './commands/shelly';
 import { runStart } from './commands/start';
 import { runStations } from './commands/stations';
 import { runUsersAdd, runUsersList, runUsersRemove } from './commands/users';
@@ -84,6 +85,11 @@ ${c.bold('Signals')} — hand-driven OSC for debugging Pangolin
   signals probe [--zones 0-11]  Light one zone/fixture at a time, to find the mapping
   signals listen [--port 8000]  Print every OSC message arriving on a port
 
+${c.bold('Shelly')} — local smart plug control
+  shelly status|on|off <id>     Read or set a configured plug directly from this machine
+  shelly password <id>         Store WAVEGRID_SHELLY_PASSWORD for this project and plug
+  shelly simulate [--gen 1|2|3] [--port 0]  Start a loopback fake (optional WAVEGRID_SHELLY_PASSWORD)
+
 ${c.bold('Receiver options')}
   --server <ws-url>   Brain to connect to (e.g. ws://192.168.1.42:3333)
   --shard <a-b>       Cannon range this receiver drives (e.g. 0-24)
@@ -103,6 +109,7 @@ const COMMANDS: SubCommand[] = [
   { value: 'plugins', description: 'Create a project plugin' },
   { value: 'projects', description: 'Manage projects: list, create, use, config, secrets, users, env' },
   { value: 'stations', description: 'Manage project station fixture groups' },
+  { value: 'shelly', description: 'Control or simulate smart plugs' },
   { value: 'settings', description: 'Global store: environment, initialize, clear all' },
   { value: 'start', description: 'Run the active project — server + UI + receiver (one laptop)' },
   { value: 'server', description: 'Run the brain only — server + UI + API + WebSocket (no receiver)' },
@@ -225,6 +232,7 @@ function coerce(value: string): string | number | boolean {
 const KNOWN_COMMANDS = [
   'plugins',
   'stations',
+  'shelly',
   'init',
   'open',
   'start',
@@ -572,6 +580,9 @@ export async function run(argvInput: string[] = process.argv.slice(2)): Promise<
       break;
     case 'stations':
       runStations(positionals.slice(1), flags);
+      break;
+    case 'shelly':
+      await runShelly(positionals.slice(1), flags);
       break;
     case 'devices':
       await dispatchDevices(positionals.slice(1), flags, prompter, nonInteractive);

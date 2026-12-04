@@ -19,6 +19,8 @@ import { liveAircraftPolicyId } from '@wavegrid/aircraft-lockout';
 import { DEFAULT_BEYOND_PORT, loadWavegridConfig, type ResolvedConfig } from '@wavegrid/layout';
 import { AIRCRAFT_PUBLIC_KEY_FILE, loadPermitVerifier } from '@wavegrid/lockout-permits';
 import { BeyondOscOutput, createRoutedOutput, FB4OscOutput } from '@wavegrid/osc';
+import { openStore } from '@wavegrid/settings';
+import { createShellyReceiverHandler, directShellyExecutor, parseShellyConfig } from '@wavegrid/shelly';
 import * as fs from 'fs';
 import * as os from 'os';
 import { resolve } from 'path';
@@ -76,7 +78,7 @@ function logToFile(level: string, msg: string) {
  * otherwise loads it from cwd/env. Returns a handle with a stop() for
  * clean in-process shutdown.
  */
-export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig()): ReceiverHandle {
+export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig(), opts: { project?: string } = {}): ReceiverHandle {
   const RAW_SIMULATOR_URL = process.env.SIMULATOR_URL || 'ws://localhost:3000';
   const RECEIVER_KEY = process.env.WG_RECEIVER_KEY || '';
   const SIMULATOR_URL = upstreamUrl(RAW_SIMULATOR_URL, RECEIVER_KEY);
@@ -219,6 +221,20 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig()): 
   // a stable id + friendly name rather than just hostname/pid.
   const DEVICE_ID = process.env.WG_DEVICE_ID || undefined;
   const DEVICE_NAME = process.env.WG_DEVICE_NAME || os.hostname();
+  let handleShelly: ReturnType<typeof createShellyReceiverHandler> | undefined;
+  try {
+    const shelly = parseShellyConfig(resolved.config.shelly);
+    if (shelly.via === 'receiver' && DEVICE_ID === shelly.receiverId && shelly.plugs.some(plug => plug.enabled)) {
+      const store = openStore();
+      const project = opts.project ?? process.env.WAVEGRID_PROJECT ?? store.getActiveProject();
+      handleShelly = createShellyReceiverHandler(directShellyExecutor(shelly.plugs, {
+        readPassword: id => project ? store.getShellyPassword(project, id) : undefined
+      }), message => input.send(message));
+      input.on('shelly_execute', handleShelly);
+    }
+  } catch {
+    console.warn('  ⚠ Shelly control disabled on this receiver: invalid configuration or unavailable settings store');
+  }
 
   const sendHello = () => {
     input.send({
@@ -252,7 +268,10 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig()): 
   logToFile('INFO', `Receiver started — ${SIMULATOR_URL}, ${NUM_CANNONS} cannons (${GRID_COLUMNS} cols)`);
   console.log(`  → Log file: ${LOG_FILE}`);
 
-  const stop = () => receiver.stop();
+  const stop = () => {
+    if (handleShelly) input.off('shelly_execute', handleShelly);
+    return receiver.stop();
+  };
   return { receiver, stop, outputs: outputLabels };
 
   function loadPhysicalLightMap(numCannons: number): number[] | null {

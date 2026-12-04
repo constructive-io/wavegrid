@@ -1,6 +1,7 @@
 import { matchesShowWhen, type ShowWhen } from '@wavegrid/animations';
 import type { Layout } from '@wavegrid/layout/client';
 import type { PoolSettings } from '@wavegrid/pool';
+import type { ShellyStatusMessage } from '@wavegrid/shelly';
 import type { ReactNode } from 'react';
 
 import { AudioTab } from '@/components/audio-tab';
@@ -16,6 +17,7 @@ import { PatternsTab } from '@/components/patterns-tab';
 import { PlaylistTab } from '@/components/playlist-tab';
 import { PluginTab } from '@/components/plugin-tab';
 import { PoolTab } from '@/components/pool-tab';
+import { PowerTab } from '@/components/power-tab';
 import { SequencesTab } from '@/components/sequences-tab';
 import { ShiftDial } from '@/components/shift-dial';
 import { VideoTab } from '@/components/video-tab';
@@ -45,6 +47,8 @@ export interface ToolContentProps {
   animSpeed: number;
   onAnimSpeed: (v: number) => void;
   send: (msg: Record<string, unknown>) => void;
+  shelly?: ShellyStatusMessage;
+  connected?: boolean;
   flags: ReturnType<typeof useFlagAnimation>;
   brightness: ReturnType<typeof useBrightnessAnimation>;
   audio: ReturnType<typeof useAudio>;
@@ -256,8 +260,13 @@ export const allTabs: TabDef[] = [
   }
 ];
 
-export function registryFor(plugins: UIPlugin[]): TabDef[] {
-  return [...allTabs, ...plugins.flatMap(plugin => plugin.tabs.map(tab => ({
+const powerTab: TabDef = {
+  id: 'power', label: 'Power', showWhen: 'always',
+  render: ({ connected, shelly, send }) => <PowerTab connected={!!connected} status={shelly} send={send} />
+};
+
+export function registryFor(plugins: UIPlugin[], shellyEnabled = false): TabDef[] {
+  return [...allTabs, ...(shellyEnabled ? [powerTab] : []), ...plugins.flatMap(plugin => plugin.tabs.map(tab => ({
     id: tab.id, label: tab.label, showWhen: tab.showWhen, audioMode: tab.audio?.mode,
     render: ({ send, pattern, onPatternSelect, layout, looks, registerPluginPaint, hue, sat, bright, setHue, setSat, setBright }: ToolContentProps) => (
       <PluginTab key={tab.id} pluginId={plugin.id} tab={tab} presetsFile={plugin.presetsFile} send={send} pattern={pattern}

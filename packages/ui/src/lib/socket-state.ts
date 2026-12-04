@@ -1,4 +1,5 @@
 import type { PoolSnapshot } from '@wavegrid/pool';
+import type { ShellyPlugStatus, ShellyStatusMessage } from '@wavegrid/shelly';
 import { isStationMode, type StationMode, type StationProjection } from '@wavegrid/stations';
 
 /** The server-run pool, as broadcast for viewers to draw. */
@@ -117,6 +118,7 @@ export interface SocketSnapshot {
   stationMode?: StationMode;
   stationOpen?: boolean;
   aircraftLockout?: AircraftStatus;
+  shelly?: ShellyStatusMessage;
   orientation: Orientation;
   playlistState: PlaylistState | null;
   settings: Settings | null;
@@ -171,6 +173,16 @@ export function applySocketMessage(
   switch (message.type) {
   case 'aircraft_lockout':
     return { ...snapshot, aircraftLockout: aircraftStatus(message), lastMessageAt: now };
+  case 'shelly_status': {
+    if (!Array.isArray(message.plugs)) return snapshot;
+    const plugs = message.plugs.filter((plug): plug is ShellyPlugStatus =>
+      !!plug && typeof plug.id === 'string' && typeof plug.label === 'string' &&
+      typeof plug.online === 'boolean' && typeof plug.busy === 'boolean' &&
+      (plug.on === null || typeof plug.on === 'boolean') &&
+      (plug.group === undefined || typeof plug.group === 'string'));
+    const running = message.running === 'burst' || message.running === 'wave' || message.running === 'stopping' ? message.running : null;
+    return { ...snapshot, shelly: { type: 'shelly_status', plugs, running }, lastMessageAt: now };
+  }
   case 'station_layout':
     return { ...snapshot, stationLayout: message.layout as StationProjection, lastMessageAt: now };
   case 'state':
