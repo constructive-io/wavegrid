@@ -55,13 +55,22 @@ export class ShellySequenceController {
     this.running = command.action;
     this.publish();
     try {
-      await Promise.all(steps.map(async (plugs, index) => {
-        if (command.action === 'wave' && index) await delay(index * command.stepSeconds * 1000, undefined, { signal });
-        await Promise.all(plugs.map(async plug => {
+      let nextStep: Promise<void> | undefined;
+      await Promise.all(steps.flatMap((plugs, index) => {
+        const ready = nextStep;
+        const activations = plugs.map(async plug => {
+          if (ready) await ready;
           await this.manager.run(plug.id, { action: 'set', on: true, toggleAfter: command.pulseSeconds }, true, signal);
+        });
+        if (command.action === 'wave' && index < steps.length - 1) {
+          const { stepSeconds } = command;
+          nextStep = Promise.all(activations).then(() => delay(stepSeconds * 1000, undefined, { signal }));
+        }
+        return plugs.map(async (plug, index) => {
+          await activations[index];
           await delay(command.pulseSeconds * 1000, undefined, { signal });
           await this.manager.run(plug.id, { action: 'set', on: false }, true, signal);
-        }));
+        });
       }));
     } catch (error) {
       if (!signal.aborted) throw error;

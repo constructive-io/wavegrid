@@ -1,4 +1,5 @@
 import type { ShellyPlugConfig } from '@wavegrid/layout';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { ShellyPlugManager, type ShellyOperation } from '../src';
 import { parseShellySequence, ShellySequenceController } from '../src/sequence';
@@ -25,6 +26,24 @@ test.each([['forward', ['a', 'c', 'b']], ['reverse', ['b', 'a', 'c']]])(
     expect(sequence.running).toBeNull();
   }
 );
+
+it('does not let a later wave group overtake a group waiting for a poll', async () => {
+  const { execute, manager, sequence } = fixture();
+  let finishPoll!: () => void;
+  execute.mockImplementationOnce(() => new Promise(resolve => {
+    finishPoll = () => resolve({ on: false, generation: 2 });
+  }));
+  const poll = manager.run('a', { action: 'refresh' });
+  const wave = sequence.start(parseShellySequence({ action: 'wave', pulseSeconds: 0.25, stepSeconds: 0.25 }));
+  try {
+    await delay(350);
+    expect(execute.mock.calls.filter(([, op]) => op.on).map(([id]) => id)).toEqual(['c']);
+  } finally {
+    finishPoll();
+    await Promise.all([poll, wave]);
+  }
+  expect(execute.mock.calls.filter(([, op]) => op.on).map(([id]) => id)).toEqual(['c', 'a', 'b']);
+});
 
 it('cancels queued pulses and forces off all plugs, even during a wave', async () => {
   const { execute, sequence } = fixture();
