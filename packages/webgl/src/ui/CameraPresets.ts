@@ -1,3 +1,4 @@
+import type { CameraRef } from '@wavegrid/multiview';
 import * as THREE from 'three';
 
 import type { SceneView } from '../scene/SceneSource';
@@ -23,8 +24,12 @@ export function getSceneCameraPresets(views: SceneView[]): CameraPreset[] {
   }));
 }
 
-export function resolveCameraPreset(presets: CameraPreset[], ref: string): CameraPreset {
-  return presets.find(p => p.ref === ref) ?? presets.find(p => p.ref === 'overview') ?? presets[0];
+export function findCameraPreset(presets: CameraPreset[], ref: CameraRef): CameraPreset | undefined {
+  return typeof ref === 'number' ? presets[ref] : presets.find(p => p.ref === ref);
+}
+
+export function resolveCameraPreset(presets: CameraPreset[], ref: CameraRef): CameraPreset {
+  return findCameraPreset(presets, ref) ?? presets.find(p => p.ref === 'overview') ?? presets[0];
 }
 
 export function getSiteCameraPresets(bounds: THREE.Box3, aspect: number, fov: number): CameraPreset[] {

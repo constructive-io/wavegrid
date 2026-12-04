@@ -30,6 +30,20 @@ describe('Wavegrid scene files', () => {
     expect(resolveCameraPreset(presets, 'unknown').ref).toBe('Front');
   });
 
+  it('warns about duplicate labels but retains first-match and index camera refs', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const other = { ...file.camera[0], position: [5, 4, 3] };
+      const preview = resolveSceneFile({ ...file, camera: [...file.camera, other] });
+      const presets = getSceneCameraPresets(preview.camera!);
+      expect(resolveCameraPreset(presets, 'Front').position.toArray()).toEqual(file.camera[0].position);
+      expect(resolveCameraPreset(presets, 1).position.toArray()).toEqual(other.position);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('duplicate camera names'));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('preserves logical fixture order while resolving world mounts, props and views', () => {
     const preview = resolveSceneFile(file);
     expect(preview.config.fixtures).toMatchObject([
@@ -96,7 +110,6 @@ describe('Wavegrid scene files', () => {
     [{ fixturePositions: [[0, 0, 0], [1, 0, Infinity]] }, 'fixturePositions[1][2] must be a finite number'],
     [{ siteLayout: {} }, 'not both'],
     [{ camera: [{ name: 'Invalid', position: [1, 2, 3], target: [1, 2, 3] }] }, 'target must differ from position'],
-    [{ camera: [...file.camera, ...file.camera] }, 'camera names must be unique'],
     [{ environment: { groundColor: 0x1000000 } }, '24-bit RGB'],
     [{ nodes: [{ mesh: { color: 0, shape: { kind: 'ring', innerRadius: 2, outerRadius: 1 } } }] }, 'outerRadius must be greater']
   ])('rejects invalid scene fields (%j)', (change, error) => {

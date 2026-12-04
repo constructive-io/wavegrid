@@ -28,7 +28,7 @@ export function resolveSceneFile(raw: unknown): PreviewScene {
   const camera = file.camera === undefined ? undefined : list(file.camera, 'camera', parseView);
   if (camera?.length === 0) throw new Error('camera must have at least one view.');
   if (camera && new Set(camera.map(view => view.name)).size !== camera.length) {
-    throw new Error('camera names must be unique.');
+    console.warn('Scene has duplicate camera names. Name refs select the first match; use a zero-based camera index to select another.');
   }
   const environment = file.environment === undefined ? undefined : asObject(file.environment, 'environment');
   const groundColor = environment?.groundColor === undefined ? undefined : color(environment.groundColor, 'environment.groundColor');

@@ -31,3 +31,8 @@ test('renders in layout order with bottom-left viewport and scissor and restores
     ['scissor test', false], ['viewport', 0, 0, 200, 100], ['scissor', 0, 0, 200, 100]
   ]);
 });
+
+test('accepts zero-based camera index refs', () => {
+  expect(pixelPanes([{ ...layout[0], cameraRef: 0 }], 200, 100)[0].cameraRef).toBe(0);
+  expect(() => pixelPanes([{ ...layout[0], cameraRef: -1 }], 200, 100)).toThrow('Invalid view pane: main');
+});

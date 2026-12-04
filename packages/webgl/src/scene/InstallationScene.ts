@@ -1,4 +1,4 @@
-import { pickPane, type PixelPane, pixelPanes, renderPanes } from '@wavegrid/multiview';
+import { type CameraRef, pickPane, type PixelPane, pixelPanes, renderPanes } from '@wavegrid/multiview';
 import { BloomEffect, EffectComposer, EffectPass, RenderPass } from 'postprocessing';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { type BeamFixture, getBeamFixtures, type InstallationState, type TimeOfDay } from '../installation/BeamState';
 import { LaserArray } from '../installation/LaserArray';
 import { createTrussGrid } from '../installation/TrussGrid';
-import { type CameraPreset, getCameraPresets, getPresetPolarLimit, getSceneCameraPresets, getSiteCameraPresets, getTabletPreset, resolveCameraPreset } from '../ui/CameraPresets';
+import { type CameraPreset, findCameraPreset, getCameraPresets, getPresetPolarLimit, getSceneCameraPresets, getSiteCameraPresets, getTabletPreset, resolveCameraPreset } from '../ui/CameraPresets';
 import { DEFAULT_VIEW_LAYOUTS, type ViewLayouts } from '../ui/ViewLayouts';
 import { createBenFigure, updateBenIPad } from './BenFigure';
 import { createSceneModels } from './SceneModels';
@@ -37,7 +37,7 @@ export class InstallationScene {
   presets: CameraPreset[] = [];
 
   private rig: Rig;
-  private activePreset: string | null | undefined;
+  private activePreset: CameraRef | null | undefined;
   private split = true;
   private panes: PixelPane[] = [];
   private secondaryCameras = new Map<string, THREE.PerspectiveCamera>();
@@ -196,7 +196,8 @@ export class InstallationScene {
       this.camera.updateProjectionMatrix();
       this.presets = this.getPresets(this.camera.aspect);
       if (this.activePreset !== null) {
-        const preset = this.presets.find(p => p.ref === this.activePreset) ?? this.panePreset(primary, this.presets);
+        const preset = this.activePreset === undefined ? this.panePreset(primary, this.presets)
+          : resolveCameraPreset(this.presets, this.activePreset);
         this.aimPrimary(preset);
       }
       // Composer sizes its buffers from the renderer, so restore the full canvas below.
@@ -316,8 +317,8 @@ export class InstallationScene {
   /**
    * Move to a camera preset.
    */
-  goToPreset(ref: string): void {
-    const preset = this.presets.find(preset => preset.ref === ref);
+  goToPreset(ref: CameraRef): void {
+    const preset = findCameraPreset(this.presets, ref);
     if (!preset) return;
     this.activePreset = ref;
     this.aimPrimary(preset);

@@ -5,9 +5,11 @@ export interface Rect {
   height: number;
 }
 
+export type CameraRef = string | number;
+
 export interface ViewPane {
   id: string;
-  cameraRef: string;
+  cameraRef: CameraRef;
   rect: Rect;
 }
 
@@ -20,7 +22,9 @@ export function pixelPanes(layout: readonly ViewPane[], width: number, height: n
   const panes: PixelPane[] = [];
   for (const [i, pane] of layout.entries()) {
     const { x, y, width: w, height: h } = pane.rect;
-    if (!pane.id || ids.has(pane.id) || !pane.cameraRef ||
+    const validRef = typeof pane.cameraRef === 'string' ? !!pane.cameraRef
+      : Number.isSafeInteger(pane.cameraRef) && pane.cameraRef >= 0;
+    if (!pane.id || ids.has(pane.id) || !validRef ||
         ![x, y, w, h].every(Number.isFinite) || x < 0 || y < 0 || w <= 0 || h <= 0 || x + w > 1 || y + h > 1) {
       throw new Error(`Invalid view pane: ${pane.id}`);
     }

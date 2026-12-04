@@ -101,11 +101,11 @@ disconnectButton.onclick = () => {
 // Camera presets
 const presetContainer = document.getElementById('presets')!;
 function renderPresets() {
-  presetContainer.replaceChildren(...scene.presets.map(p => {
+  presetContainer.replaceChildren(...scene.presets.map((p, index) => {
     const btn = document.createElement('button');
     btn.className = 'btn';
     btn.textContent = p.name;
-    btn.onclick = () => scene.goToPreset(p.ref);
+    btn.onclick = () => scene.goToPreset(index);
     if (p.name.startsWith('Ben')) btn.classList.add('ben-preset');
     return btn;
   }));
