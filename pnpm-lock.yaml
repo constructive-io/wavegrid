@@ -656,6 +656,17 @@ importers:
         version: 0.3.1
     publishDirectory: dist
 
+  packages/tablet-controller:
+    dependencies:
+      '@wavegrid/fixture-bindings':
+        specifier: workspace:*
+        version: link:../fixture-bindings/dist
+    devDependencies:
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
   packages/ui:
     dependencies:
       '@wavegrid/animations':
@@ -679,6 +690,9 @@ importers:
       '@wavegrid/stations':
         specifier: workspace:*
         version: link:../stations/dist
+      '@wavegrid/tablet-controller':
+        specifier: workspace:*
+        version: link:../tablet-controller/dist
       react:
         specifier: ^19.1.0
         version: 19.2.7
@@ -724,6 +738,9 @@ importers:
 
   packages/webgl:
     dependencies:
+      '@wavegrid/fixture-bindings':
+        specifier: workspace:*
+        version: link:../fixture-bindings/dist
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist
@@ -733,6 +750,9 @@ importers:
       '@wavegrid/scene':
         specifier: workspace:*
         version: link:../scene/dist
+      '@wavegrid/tablet-controller':
+        specifier: workspace:*
+        version: link:../tablet-controller/dist
       '@wavegrid/vim3d':
         specifier: workspace:*
         version: link:../vim3d/dist

@@ -1,4 +1,5 @@
-import { type TargetColor, targetMessage } from '@wavegrid/fixture-bindings';
+import type { TargetColor } from '@wavegrid/fixture-bindings';
+import { targetMessage } from '@wavegrid/tablet-controller';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {

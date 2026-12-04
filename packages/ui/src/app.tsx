@@ -1,5 +1,6 @@
 import { presets } from '@wavegrid/layout/client';
 import { DEFAULT_POOL_SETTINGS, type PoolColor, type PoolSettings } from '@wavegrid/pool';
+import { cannonMessage, DEFAULT_PAINT, updatePaintColor } from '@wavegrid/tablet-controller';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AircraftLockoutControl, useAircraftSound } from '@/components/aircraft-lockout';
@@ -309,9 +310,10 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
     if (typeof window === 'undefined') return 'right';
     return localStorage.getItem('wavegrid-panel-layout') === 'bottom' ? 'bottom' : 'right';
   });
-  const [hue, setHue] = useState(220);
-  const [sat, setSat] = useState(90);
-  const [bright, setBright] = useState(100);
+  const [{ h: hue, s: sat, b: bright }, setPaintColor] = useState(DEFAULT_PAINT);
+  const setHue = useCallback((h: number) => setPaintColor(color => updatePaintColor(color, { h })), []);
+  const setSat = useCallback((s: number) => setPaintColor(color => updatePaintColor(color, { s })), []);
+  const setBright = useCallback((b: number) => setPaintColor(color => updatePaintColor(color, { b })), []);
   const [brushSize, setBrushSize] = useState(1);
   const [softEdge, setSoftEdge] = useState(false);
   const [trailFade, setTrailFade] = useState(false);
@@ -450,13 +452,11 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
         const progress = Math.min(1, elapsed / entry.duration);
         const nextBright = Math.round(entry.startBright * (1 - progress) ** 2);
 
-        send({
-          type: 'cannon',
-          index: fadeIndex,
+        send(cannonMessage(fadeIndex, {
           h: entry.h,
           s: entry.s,
           b: nextBright
-        });
+        }));
 
         if (progress >= 1 || nextBright <= 0) {
           trailFadeEntriesRef.current.delete(fadeIndex);
@@ -496,7 +496,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
         pluginPaint.current?.({ index, h, s, b });
         return;
       }
-      send({ type: 'cannon', index, h, s, b });
+      send(cannonMessage(index, { h, s, b }));
       if (trailFade && b > 0) {
         scheduleTrailFade(index, h, s, b);
       }
@@ -653,7 +653,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
         const proj = ((r - startRow) * (endRow - startRow) + (c - startCol) * (endCol - startCol)) / (dist * dist);
         const t = Math.max(0, Math.min(1, proj));
         const gc = gradient.colorAt(t);
-        send({ type: 'cannon', index: i, h: gc.h, s: gc.s, b: gc.b });
+        send(cannonMessage(i, gc));
       }
     },
     [send, gradient]
