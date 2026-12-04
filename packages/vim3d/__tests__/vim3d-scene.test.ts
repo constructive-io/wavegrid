@@ -86,6 +86,25 @@ object child Shared Left
 `)).toThrow('demo.vim3d:10: Object parenting would form a cycle.');
 });
 
+test('bounds instantiated nodes, counting each path through shared children', () => {
+  const text = `vim3d 2
+add cube
+name Shape
+add geo
+name Pair
+object child Pair Shape
+object child Pair Shape
+add geo
+name Root
+object child Root Pair
+object child Root Pair
+`;
+  const readFile = () => new TextEncoder().encode(text);
+  expect(() => parseVim3dScene('shared.vim3d', { readFile, maxInstantiatedNodes: 10 }))
+    .toThrow('shared.vim3d: Vim3D scene exceeds the limit of 10 instantiated nodes.');
+  expect(parseVim3dScene('shared.vim3d', { readFile, maxInstantiatedNodes: 11 }).nodes).toHaveLength(1);
+});
+
 test.each(['load asset.obj', 'add light', 'at 2 add cube', 'view bgcolor 0 0 0'])(
   'rejects unsupported command: %s',
   command => expect(() => convert(`vim3d 2\n${command}\n`)).toThrow('demo.vim3d:2: Unsupported Vim3D construct')

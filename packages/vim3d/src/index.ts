@@ -16,6 +16,7 @@ interface Camera {
   authored: boolean;
 }
 type Entity = Camera | Geometry;
+const DEFAULT_MAX_INSTANTIATED_NODES = 2048;
 
 function decode(word: string): string {
   return new TextDecoder().decode(Uint8Array.from(word, byte => byte.charCodeAt(0)));
@@ -82,9 +83,32 @@ function ring(args: string[]): Geometry {
 
 export interface Vim3dSceneOptions extends ParseOptions {
   metadata?: Pick<SceneFileV1, 'name' | 'layout' | 'environment'>;
+  maxInstantiatedNodes?: number;
 }
 
-export function parseVim3dScene(path: string, { readFile, metadata }: Vim3dSceneOptions): ParsedSceneFile {
+function enforceNodeBudget(path: string, roots: SceneNode[], limit: number): void {
+  let count = roots.length;
+  const checkCount = () => {
+    if (count > limit) {
+      throw new Error(`${decode(path)}: Vim3D scene exceeds the limit of ${limit} instantiated nodes.`);
+    }
+  };
+  checkCount();
+  const pending = [...roots];
+  while (pending.length) {
+    const { children = [] } = pending.pop()!;
+    count += children.length;
+    checkCount();
+    for (const child of children) pending.push(child);
+  }
+}
+
+export function parseVim3dScene(path: string, {
+  readFile, metadata, maxInstantiatedNodes = DEFAULT_MAX_INSTANTIATED_NODES
+}: Vim3dSceneOptions): ParsedSceneFile {
+  if (!Number.isSafeInteger(maxInstantiatedNodes) || maxInstantiatedNodes < 1) {
+    throw new Error('maxInstantiatedNodes must be a positive safe integer.');
+  }
   const options = { readFile };
   const problems = check(path, options);
   if (problems.length) throw new Error(problems.map(diagnostic).join('\n'));
@@ -262,6 +286,7 @@ export function parseVim3dScene(path: string, { readFile, metadata }: Vim3dScene
   const nodes = geometry
     .filter(object => !object.parents.size && !fixtureMarkers.includes(object))
     .map(object => object.node);
+  enforceNodeBudget(path, nodes, maxInstantiatedNodes);
   const views = [active, ...cameras.filter(camera => camera !== active)]
     .filter(camera => camera !== initial || camera.authored)
     .map(camera => camera.view);
