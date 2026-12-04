@@ -225,7 +225,7 @@ container.addEventListener('mousemove', (e) => {
     const [r, g, b] = beam.color.map(channel => Math.floor(channel * 255));
     const label = beam.label ? ` ${beam.label}` : '';
     const gridPosition = beam.row >= 0 && beam.col >= 0 ? ` [${beam.row},${beam.col}]` : '';
-    infoEl.textContent = `Beam #${beam.id}${label}${gridPosition} rgb(${r},${g},${b}) intensity:${beam.intensity.toFixed(2)}`;
+    infoEl.textContent = `${beam.kind === 'projector' ? 'Projector' : 'Beam'} #${beam.id}${label}${gridPosition} rgb(${r},${g},${b}) intensity:${beam.intensity.toFixed(2)}`;
     infoEl.style.display = 'block';
   } else {
     infoEl.style.display = 'none';

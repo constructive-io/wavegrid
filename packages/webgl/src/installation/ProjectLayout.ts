@@ -49,7 +49,7 @@ function placeInPlaza(layout: Layout): BeamFixture[] {
   const span = layout.fixtures.reduce((max, f) => Math.max(max, Math.abs(f.x), Math.abs(f.y)), 0);
   const scale = DEFAULT_CONFIG.footprintFt * FT / (2 * (span || 1));
   return layout.fixtures.map(f => ({
-    x: f.x * scale, y: FRAME_DECK_HEIGHT, z: f.y * scale, label: f.label, row: f.row, col: f.col
+    x: f.x * scale, y: FRAME_DECK_HEIGHT, z: f.y * scale, label: f.label, kind: f.kind, row: f.row, col: f.col
   }));
 }
 
@@ -70,7 +70,7 @@ function placeOnFrames(layout: Layout, site: SiteLayout): BeamFixture[] {
     for (const f of mounted) {
       positions[f.index] = {
         ...offsetPoint(frame, xOffset(f.x), -depthOffset(f.y)),
-        y: FRAME_DECK_HEIGHT, label: f.label, row: f.row, col: f.col
+        y: FRAME_DECK_HEIGHT, label: f.label, kind: f.kind, row: f.row, col: f.col
       };
     }
   }

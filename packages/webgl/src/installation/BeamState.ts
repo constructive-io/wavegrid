@@ -1,8 +1,11 @@
+import type { FixtureKind } from '@wavegrid/layout/client';
+
 export interface BeamState {
   id: number;
   row: number;
   col: number;
   label?: string;
+  kind?: FixtureKind;
   enabled: boolean;
   color: [number, number, number]; // RGB 0–1
   intensity: number; // 0–1+
@@ -34,6 +37,7 @@ export interface BeamFixture {
   row: number;
   col: number;
   label?: string;
+  kind?: FixtureKind;
 }
 
 export const FT = 0.3048;
@@ -64,11 +68,12 @@ export function hsbToRgb(h: number, s: number, b: number): [number, number, numb
 }
 
 export function createDefaultBeams(config: InstallationConfig = DEFAULT_CONFIG): BeamState[] {
-  return getBeamFixtures(config).map(({ row, col, label }, i) => ({
+  return getBeamFixtures(config).map(({ row, col, label, kind }, i) => ({
     id: i,
     row,
     col,
     ...(label === undefined ? {} : { label }),
+    ...(kind === undefined ? {} : { kind }),
     enabled: true,
     color: [1, 1, 1] as [number, number, number],
     intensity: 0.8,

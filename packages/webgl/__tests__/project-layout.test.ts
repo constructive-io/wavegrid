@@ -68,6 +68,22 @@ describe('3D project preview', () => {
     expect(getBeamFixtures(DEFAULT_PROJECT.config)).toHaveLength(49);
   });
 
+  it('renders interleaved projectors as color markers without cannon beams', () => {
+    const { config } = resolvePreviewProject({
+      ...document, siteLayout: undefined, config: { layout: { kind: 'interleaved', cols: 2, rows: 2 } }
+    });
+    const controller = new StateController(config);
+    const array = new LaserArray(config);
+    const meshesFor = (id: number) => array.group.children.filter(mesh => mesh.userData.beamId === id) as Mesh[];
+    expect(controller.state.beams[2].kind).toBe('projector');
+    expect(meshesFor(0).map(mesh => mesh.geometry.type)).toContain('CylinderGeometry');
+    expect(meshesFor(2).map(mesh => mesh.geometry.type)).toEqual(['BoxGeometry', 'BoxGeometry']);
+    controller.setBeam(2, { color: [0, 1, 0] });
+    array.update(controller.state.beams, 1);
+    expect((meshesFor(2)[0].material as import('three').MeshBasicMaterial).color.toArray()).toEqual([0, 1, 0]);
+    array.dispose();
+  });
+
   it('applies live state by fixture index and keeps beam dimensions and mount origins', () => {
     const { config } = resolvePreviewProject(document);
     const controller = new StateController(DEFAULT_PROJECT.config);

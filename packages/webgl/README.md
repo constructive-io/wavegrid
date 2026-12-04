@@ -32,6 +32,7 @@ Start an animation in the controller UI, then open **Connect live animation** in
 
 - **Default 7×7 aluminum truss** with 49 beams and the illustrated San Francisco Civic Center Plaza backdrop
 - **Volumetric laser beams** with additive blending, bloom postprocessing, per-beam color/intensity
+- **Projector placeholders** show live color at the fixture, not a vertical cannon beam. The live grid does not provide scanned cue geometry.
 - **Project fixtures** resolved from `config.layout`; projects with a measured `siteLayout` use its frame footprints, generator and fence, cable ramp, tent, barricade, tree and photo marker
 - **Human silhouettes** for scale reference
 - **Day / Dusk / Night** modes with appropriate lighting, fog, and building window emissives
