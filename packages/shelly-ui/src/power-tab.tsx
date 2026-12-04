@@ -3,7 +3,7 @@ import { SHELLY_TIMING } from '@wavegrid/shelly/timing';
 import { useState } from 'react';
 
 const button = 'min-h-12 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-semibold disabled:opacity-45';
-const input = 'min-h-11 rounded-lg border border-white/15 bg-black/30 px-2 text-white';
+const input = 'min-h-11 w-full min-w-0 rounded-lg border border-white/15 bg-black/30 px-2 text-white';
 
 export interface PowerTabProps {
   status?: ShellyStatusMessage;
@@ -58,23 +58,23 @@ export function PowerTab({ status, connected, send }: PowerTabProps) {
           </li>
         ))}
       </ul>
-      <details className="rounded-xl border border-white/10 px-3">
+      <details className="@container rounded-xl border border-white/10 px-3">
         <summary className="cursor-pointer py-3 font-medium">Advanced</summary>
-        <div className="grid gap-3 pb-3 sm:grid-cols-2">
-          <label className="grid gap-1 text-sm">Pulse (seconds)
+        <div className="grid min-w-0 grid-cols-1 gap-3 pb-3 @sm:grid-cols-2">
+          <label className="grid min-w-0 gap-1 text-sm">Pulse (seconds)
             <input className={input} type="number" min={SHELLY_TIMING.minSeconds} max={SHELLY_TIMING.maxPulseSeconds}
               step="any" value={pulse} onChange={event => setPulse(event.target.value)} />
           </label>
-          <label className="grid gap-1 text-sm">Step delay (seconds)
+          <label className="grid min-w-0 gap-1 text-sm">Step delay (seconds)
             <input className={input} type="number" min={SHELLY_TIMING.minSeconds} max={SHELLY_TIMING.maxStepSeconds}
               step="any" value={step} onChange={event => setStep(event.target.value)} />
           </label>
-          <label className="grid gap-1 text-sm">Wave direction
+          <label className="grid min-w-0 gap-1 text-sm">Wave direction
             <select className={input} value={direction} onChange={event => setDirection(event.target.value)}>
               <option value="forward">Forward</option><option value="reverse">Reverse</option>
             </select>
           </label>
-          {(groups.length > 0 || missingGroup) && <label className="grid gap-1 text-sm">Target
+          {(groups.length > 0 || missingGroup) && <label className="grid min-w-0 gap-1 text-sm">Target
             <select className={input} value={group} onChange={event => setGroup(event.target.value)}>
               <option value="">All plugs</option>
               {missingGroup && <option value={group} disabled>{group} (unavailable)</option>}
