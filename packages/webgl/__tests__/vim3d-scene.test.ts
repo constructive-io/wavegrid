@@ -1,0 +1,33 @@
+import { previewOpenError, readSelectedScene } from '../src/scene/SceneSource';
+import { vim3dSceneSource } from '../src/scene/Vim3dScene';
+
+function file(name: string, content: string): File {
+  return { name, arrayBuffer: async () => new TextEncoder().encode(content).buffer } as File;
+}
+
+test('opens a selected Vim3D scene and its selected include through the viewer source', async () => {
+  const scene = await readSelectedScene([vim3dSceneSource], [
+    file('root.vim3d', 'vim3d 2\ninclude piece.vim3d\n'),
+    file('piece.vim3d', 'vim3d 2\nadd cube\nname "Café"\n'),
+    file('root.vim3d.scene.json', JSON.stringify({
+      wavegrid: 'scene', version: 1, name: 'Example', layout: { preset: 'ring-6' }
+    }))
+  ]);
+  expect(scene.name).toBe('Example');
+  expect(scene.layout?.count).toBe(6);
+  expect(scene.nodes[scene.nodes.length - 1]?.name).toBe('Café');
+});
+
+test('surfaces parser check diagnostics in the viewer error text', async () => {
+  const result = readSelectedScene([vim3dSceneSource], [
+    file('broken.vim3d', 'vim3d 2\ninclude piece.json\n'),
+    file('piece.json', 'vim3d 2\nposition 1 no 3\n')
+  ]).catch(previewOpenError);
+  await expect(result).resolves.toBe("Could not open preview: piece.json:2: position: 'no' is not a number");
+});
+
+test('does not read unselected includes', async () => {
+  await expect(readSelectedScene([vim3dSceneSource], [
+    file('root.vim3d', 'vim3d 2\ninclude missing.vim3d\n')
+  ])).rejects.toThrow("root.vim3d:2: include: no file 'missing.vim3d'");
+});

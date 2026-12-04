@@ -13,6 +13,7 @@
   "dependencies": {
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/scene": "workspace:*",
+    "@wavegrid/vim3d": "workspace:*",
     "postprocessing": "^6.36.7",
     "three": "^0.170.0"
   },

@@ -1,0 +1,67 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import original from '../../../examples/civic-center.scene.json';
+import metadata from '../../../examples/civic-center.vim3d.scene.json';
+import { parseSceneFile, type SceneFileV1 } from '@wavegrid/scene';
+
+import { parseVim3dScene } from '../src';
+
+function convert(text: string) {
+  return parseVim3dScene('demo.vim3d', { readFile: () => new TextEncoder().encode(text) });
+}
+
+test('converts a corner-origin box, hierarchy, colors and camera selection', () => {
+  const scene = convert(`vim3d 2
+add geo
+name root
+add cube
+name box
+object child root box
+scale 2 1 0.5
+rotate 90 0 1 0
+position 2 3 4
+translate 1 0 0
+diffuse 1 0.5 0 1
+s Cam0
+position 1 2 3
+add cam
+name Overview
+position 4 5 6
+camera lookat 0 0 0
+add cam
+view cam Overview
+`);
+  const box = scene.nodes[0].children?.[0];
+  expect(box).toMatchObject({ name: 'box', position: [3, 3, 4], scale: [2, 1, 0.5] });
+  expect(box?.rotation?.[1]).toBeCloseTo(Math.PI / 2);
+  expect(box?.children?.[0]).toMatchObject({
+    position: [5, 5, 5], mesh: { color: 0xff8000, shape: { kind: 'box', size: [10, 10, 10] } }
+  });
+  expect(scene.camera).toEqual([
+    { name: 'Overview', position: [4, 5, 6], target: [0, 0, 0] },
+    { name: 'Cam0', position: [1, 2, 3], target: [0, 1, 0] },
+    { name: 'Cam2', position: [-16, 10, -16], target: [0, 1, 0] }
+  ]);
+});
+
+test.each(['load asset.obj', 'add light', 'at 2 add cube', 'view bgcolor 0 0 0'])(
+  'rejects unsupported command: %s',
+  command => expect(() => convert(`vim3d 2\n${command}\n`)).toThrow('demo.vim3d:2: Unsupported Vim3D construct')
+);
+
+test('Civic Center keeps its fixture order, world positions and ten static bubble machine outlets', () => {
+  const root = 'civic-center.vim3d';
+  const bytes = readFileSync(join(__dirname, '../../../examples', root));
+  const scene = parseVim3dScene(root, {
+    readFile: path => path === root ? bytes : null,
+    metadata: metadata as Pick<SceneFileV1, 'name' | 'layout' | 'environment'>
+  });
+  const expected = parseSceneFile(original);
+  expect(scene.layout).toEqual(expected.layout);
+  expect(scene.fixturePositions).toHaveLength(30);
+  scene.fixturePositions?.forEach((position, i) => position.forEach((coordinate, axis) => {
+    expect(coordinate).toBeCloseTo(expected.fixturePositions![i][axis], 6);
+  }));
+  expect(scene.nodes.filter(node => node.name?.endsWith(' outlet'))).toHaveLength(10);
+});

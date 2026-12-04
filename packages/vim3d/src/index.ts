@@ -1,0 +1,264 @@
+import { check, expand, type ExpandedLine, findCommand, type ParseOptions, type Problem } from '@vim3d/parser';
+import { type ParsedSceneFile, parseSceneFile, type SceneFileV1, type SceneNode, type SceneView, type Vector3 } from '@wavegrid/scene';
+
+type Basis = [Vector3, Vector3, Vector3];
+type Mesh = NonNullable<SceneNode['mesh']>;
+interface Geometry {
+  kind: 'geometry';
+  node: SceneNode;
+  basis: Basis;
+  parent?: Geometry;
+  material?: SceneNode;
+}
+interface Camera {
+  kind: 'camera';
+  view: SceneView;
+  authored: boolean;
+}
+type Entity = Camera | Geometry;
+
+function decode(word: string): string {
+  return new TextDecoder().decode(Uint8Array.from(word, byte => byte.charCodeAt(0)));
+}
+
+function diagnostic({ file, line, message }: Problem): string {
+  return `${decode(file)}:${line}: ${decode(message)}`;
+}
+
+function newCamera(name: string): Camera {
+  return { kind: 'camera', view: { name, position: [-16, 10, -16], target: [0, 1, 0] }, authored: false };
+}
+
+function newGeometry(shape?: Mesh['shape'], position?: Vector3): Geometry {
+  const material = shape ? { position, mesh: { shape, color: 0xcccccc } } : undefined;
+  return {
+    kind: 'geometry', basis: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], material,
+    node: { position: [0, 0, 0], scale: [1, 1, 1], children: material ? [material] : [] }
+  };
+}
+
+function add(a: Vector3, b: Vector3): Vector3 {
+  return [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+}
+
+function rotate(basis: Basis, degrees: number, axis: Vector3): Basis {
+  const length = Math.hypot(...axis);
+  if (!length) throw new Error('rotate needs a nonzero axis.');
+  const [x, y, z] = axis.map(n => n / length);
+  const angle = degrees * (Math.PI / 180);
+  const c = Math.cos(angle), s = Math.sin(angle), t = 1 - c;
+  function turn([a, b, d]: Vector3): Vector3 {
+    const dot = x * a + y * b + z * d;
+    return [
+      c * a + s * (y * d - z * b) + t * dot * x,
+      c * b + s * (z * a - x * d) + t * dot * y,
+      c * d + s * (x * b - y * a) + t * dot * z
+    ];
+  }
+  return [turn(basis[0]), turn(basis[1]), turn(basis[2])];
+}
+
+function euler([x, y, z]: Basis): Vector3 {
+  const pitch = Math.asin(Math.max(-1, Math.min(1, z[0])));
+  return Math.abs(z[0]) < 1 - 1e-12
+    ? [Math.atan2(-z[1], z[2]), pitch, Math.atan2(-y[0], x[0])]
+    : [Math.atan2(y[2], y[1]), pitch, 0];
+}
+
+function ring(args: string[]): Geometry {
+  if (args.length > 4) throw new Error('Unsupported ring arguments.');
+  const [x = 10, second = 32, third, thickness] = args.map(Number);
+  const elliptical = third !== undefined;
+  const y = elliptical ? second : x;
+  const segments = elliptical ? third : second;
+  const halfWidth = thickness === undefined ? 0.5 : thickness * 2;
+  if (!Number.isFinite(x) || !Number.isFinite(halfWidth) || halfWidth <= 0 || x <= halfWidth) {
+    throw new Error('Ring radii must be finite, positive and increasing.');
+  }
+  if (x !== y) throw new Error('Elliptical rings are not supported.');
+  if (!Number.isInteger(segments) || segments < 3 || segments > 256) throw new Error('Ring segments must be 3–256.');
+  return newGeometry({ kind: 'ring', innerRadius: x - halfWidth, outerRadius: x + halfWidth });
+}
+
+export interface Vim3dSceneOptions extends ParseOptions {
+  metadata?: Pick<SceneFileV1, 'name' | 'layout' | 'environment'>;
+}
+
+export function parseVim3dScene(path: string, { readFile, metadata }: Vim3dSceneOptions): ParsedSceneFile {
+  const options = { readFile };
+  const problems = check(path, options);
+  if (problems.length) throw new Error(problems.map(diagnostic).join('\n'));
+  const { lines, problems: expansionProblems } = expand(path, options);
+  if (expansionProblems.length) throw new Error(expansionProblems.map(diagnostic).join('\n'));
+
+  const initial = newCamera('Cam0');
+  let active = initial;
+  let current: Entity | undefined;
+  const cameras = [initial];
+  const geometry: Geometry[] = [];
+  const names = new Map<string, Entity>([['Cam0', initial]]);
+  let cameraSequence = 1;
+
+  function requireCurrent<T extends Entity['kind']>(kind: T): Extract<Entity, { kind: T }> {
+    if (current?.kind !== kind) throw new Error(`Select a ${kind} first.`);
+    return current as Extract<Entity, { kind: T }>;
+  }
+
+  function find(name: string): Entity {
+    const entity = names.get(name);
+    if (!entity) throw new Error(`Unknown object "${name}".`);
+    return entity;
+  }
+
+  function execute({ words }: ExpandedLine): void {
+    const [command, ...args] = words.map(decode);
+    const unsupported = () => new Error(`Unsupported Vim3D construct: ${command}${args.length ? ' ' + args[0] : ''}.`);
+    function numbers(): number[] {
+      const result = args.map(Number);
+      if (!result.every(Number.isFinite)) throw new Error('Expected finite decimal numbers.');
+      return result;
+    }
+    function vector(): Vector3 {
+      const [x, y, z] = numbers();
+      return [x, y, z];
+    }
+    switch (findCommand(command)?.name) {
+    case 'strict':
+      return;
+    case 'add':
+      if (args[0] === 'cam' || args[0] === 'camera') {
+        while (names.has(`Cam${cameraSequence}`)) cameraSequence++;
+        current = newCamera(`Cam${cameraSequence++}`);
+        active = current;
+        names.set(current.view.name, current);
+        cameras.push(current);
+        return;
+      }
+      if (args[0] === 'cube') current = newGeometry({ kind: 'box', size: [10, 10, 10] }, [5, 5, 5]);
+      else if (args[0] === 'geo') current = newGeometry();
+      else if (args[0] === 'ring') current = ring(args.slice(1));
+      else throw unsupported();
+      geometry.push(current);
+      return;
+    case 's':
+      current = find(args[0]);
+      return;
+    case 'name': {
+      if (!current) throw new Error('Select an object first.');
+      const [name] = args;
+      if (names.has(name) && names.get(name) !== current) throw new Error(`Duplicate object name "${name}".`);
+      if (current.kind === 'camera') {
+        names.delete(current.view.name);
+        current.view.name = name;
+        current.authored = true;
+      } else {
+        if (current.node.name !== undefined) names.delete(current.node.name);
+        current.node.name = name;
+      }
+      names.set(name, current);
+      return;
+    }
+    case 'position':
+    case 'm': {
+      if (!current) throw new Error('Select an object first.');
+      const offset = vector();
+      const absolute = command === 'position';
+      if (current.kind === 'camera') {
+        current.authored = true;
+        current.view.position = absolute ? offset : add(current.view.position, offset);
+        if (!absolute) current.view.target = add(current.view.target, offset);
+      } else {
+        current.node.position = absolute ? offset : add(current.node.position!, offset);
+      }
+      return;
+    }
+    case 'scale': {
+      const node = requireCurrent('geometry').node;
+      const [x, y, z] = vector();
+      if (!x || !y || !z) throw new Error('Scale must be nonzero on every axis.');
+      const [a, b, c] = node.scale!;
+      node.scale = [a * x, b * y, c * z];
+      return;
+    }
+    case 'rotate': {
+      const object = requireCurrent('geometry');
+      const [angle, x, y, z] = numbers();
+      object.basis = rotate(object.basis, angle, [x, y, z]);
+      object.node.rotation = euler(object.basis);
+      return;
+    }
+    case 'diffuse': {
+      const material = requireCurrent('geometry').material?.mesh;
+      if (!material) throw new Error('Diffuse requires a mesh.');
+      const [r, g, b, alpha] = numbers();
+      if (alpha !== 1 || [r, g, b].some(n => n < 0 || n > 1)) {
+        throw new Error('Only opaque diffuse colors with channels in [0, 1] are supported.');
+      }
+      material.color = (Math.round(255 * r) << 16) | (Math.round(255 * g) << 8) | Math.round(255 * b);
+      return;
+    }
+    case 'camera': {
+      if (args[0] !== 'lookat') throw unsupported();
+      const camera = requireCurrent('camera');
+      camera.authored = true;
+      camera.view.target = [Number(args[1]), Number(args[2]), Number(args[3])];
+      return;
+    }
+    case 'view': {
+      if (args[0] !== 'cam' && args[0] !== 'camera') throw unsupported();
+      const camera = find(args[1]);
+      if (camera.kind !== 'camera') throw new Error(`"${args[1]}" is not a camera.`);
+      active = camera;
+      camera.authored = true;
+      return;
+    }
+    case 'object': {
+      if (args[0] !== 'child' || args.length !== 3) throw unsupported();
+      const parent = find(args[1]), child = find(args[2]);
+      if (parent.kind !== 'geometry' || child.kind !== 'geometry') throw unsupported();
+      if (child.parent) throw new Error('Object already has a parent.');
+      for (let ancestor: Geometry | undefined = parent; ancestor; ancestor = ancestor.parent) {
+        if (ancestor === child) throw new Error('Object parenting would form a cycle.');
+      }
+      child.parent = parent;
+      parent.node.children!.push(child.node);
+      return;
+    }
+    default:
+      throw unsupported();
+    }
+  }
+
+  for (const line of lines) {
+    try {
+      execute(line);
+    } catch (error) {
+      throw new Error(`${decode(line.file)}:${line.line}: ${(error as Error).message}`);
+    }
+  }
+
+  const base = {
+    wavegrid: 'scene' as const, version: 1 as const,
+    name: metadata?.name ?? decode(path).split('/').pop()!.replace(/\.vim3d$/i, ''),
+    layout: metadata ? metadata.layout : { preset: 'grid-7x7' },
+    environment: metadata?.environment
+  };
+  const { layout } = parseSceneFile(base);
+  const fixtureMarkers = metadata ? layout.fixtures.map(({ label }) => names.get(label)) : [];
+  let fixturePositions: Vector3[] | undefined;
+  if (fixtureMarkers.some(Boolean)) {
+    fixturePositions = fixtureMarkers.map((entity, i) => {
+      if (entity?.kind !== 'geometry' || entity.material || entity.parent || entity.node.children!.length) {
+        throw new Error(`Fixture "${layout.fixtures[i].label}" needs a top-level empty geometry marker.`);
+      }
+      return entity.node.position!;
+    });
+  }
+  const nodes = geometry
+    .filter(object => !object.parent && !fixtureMarkers.includes(object))
+    .map(object => object.node);
+  const views = [active, ...cameras.filter(camera => camera !== active)]
+    .filter(camera => camera !== initial || camera.authored)
+    .map(camera => camera.view);
+  return parseSceneFile({ ...base, fixturePositions, nodes, camera: views.length ? views : undefined });
+}
