@@ -1,3 +1,4 @@
+import { pickPane, type PixelPane, pixelPanes, renderPanes } from '@wavegrid/multiview';
 import { BloomEffect, EffectComposer, EffectPass,RenderPass } from 'postprocessing';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -5,7 +6,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { type BeamFixture, DEFAULT_CONFIG, getBeamFixtures, type InstallationState, type TimeOfDay } from '../installation/BeamState';
 import { LaserArray } from '../installation/LaserArray';
 import { createTrussGrid } from '../installation/TrussGrid';
-import { type CameraPreset,getCameraPresets, getSiteCameraPresets } from '../ui/CameraPresets';
+import { type CameraPreset, getCameraPresets, getSiteCameraPresets, getTabletPreset } from '../ui/CameraPresets';
+import { DEFAULT_VIEW_LAYOUTS, type ViewLayouts } from '../ui/ViewLayouts';
 import { createBenFigure, updateBenIPad } from './BenFigure';
 import { createCityHall, updateCityHallLighting } from './CityHall';
 import { createCivicBuildings } from './CivicBuildings';
@@ -16,15 +18,18 @@ import { createHumanSilhouettes } from './Silhouettes';
 import { createTrees } from './Trees';
 
 const FT = 0.3048;
+const TABLET_LAYER = 1;
 
 export interface SceneOptions {
   container: HTMLElement;
+  views?: ViewLayouts;
 }
 
 interface Rig {
   support: THREE.Group;
   setDevicePower?: ReturnType<typeof createSceneModels>['setDevicePower'];
   lasers: LaserArray;
+  footprintFt: number;
   fixtures: BeamFixture[];
   bounds: THREE.Box3;
 }
@@ -38,10 +43,16 @@ export class CivicCenterScene {
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
   readonly composer: EffectComposer;
-  presets: CameraPreset[];
+  presets: CameraPreset[] = [];
 
   private rig: Rig;
-  private activePreset?: number;
+  private activePreset: string | null | undefined;
+  private split = true;
+  private panes: PixelPane[] = [];
+  private secondaryCameras = new Map<string, THREE.PerspectiveCamera>();
+  private readonly orbitSurface: HTMLDivElement;
+  private viewWidth = 0;
+  private viewHeight = 0;
   private readonly resizeObserver: ResizeObserver;
   private civicBackdrop = new THREE.Group();
   private siteGround: THREE.Mesh;
@@ -55,7 +66,7 @@ export class CivicCenterScene {
   private debugGroup: THREE.Group | null = null;
   private ben: ReturnType<typeof createBenFigure>;
 
-  constructor(options: SceneOptions) {
+  constructor(private readonly options: SceneOptions) {
     // Renderer
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -83,11 +94,14 @@ export class CivicCenterScene {
     // Camera position set after presets are built (see below)
 
     // Controls
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.orbitSurface = document.createElement('div');
+    this.orbitSurface.className = 'orbit-surface';
+    options.container.appendChild(this.orbitSurface);
+    this.controls = new OrbitControls(this.camera, this.orbitSurface);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
     this.controls.maxPolarAngle = Math.PI * 0.95;
-    this.controls.addEventListener('start', () => { this.activePreset = undefined; });
+    this.controls.addEventListener('start', () => { this.activePreset = null; });
 
     // Lighting
     this.ambientLight = new THREE.AmbientLight(0x334466, 0.3);
@@ -131,8 +145,8 @@ export class CivicCenterScene {
 
     // Ben — figure holding iPad with 7×7 grid easter egg
     this.ben = createBenFigure(DEFAULT_CONFIG);
-    this.civicBackdrop.add(this.ben.group);
     this.scene.add(this.civicBackdrop);
+    this.scene.add(this.ben.group);
 
     this.siteGround = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
@@ -142,8 +156,6 @@ export class CivicCenterScene {
     this.siteGround.receiveShadow = true;
     this.siteGround.visible = false;
     this.scene.add(this.siteGround);
-    this.presets = getCameraPresets(DEFAULT_CONFIG.footprintFt, this.ben.position);
-    this.goToPreset(4);
     this.rig = this.createRig({ name: '', config: DEFAULT_CONFIG, nodes: [] });
 
     // Post-processing (bloom for laser glow)
@@ -162,24 +174,77 @@ export class CivicCenterScene {
     this.setTimeOfDay('night');
 
     // Handle resize
-    this.resizeObserver = new ResizeObserver(() => {
-      const w = options.container.clientWidth;
-      const h = options.container.clientHeight;
-      if (!w || !h) return;
-      this.camera.aspect = w / h;
-      this.camera.updateProjectionMatrix();
-      this.renderer.setSize(w, h);
-      this.composer.setSize(w, h);
-      if (this.siteGround.visible) {
-        this.presets = getSiteCameraPresets(this.rig.bounds, this.camera.aspect, this.camera.fov);
-        if (this.activePreset !== undefined) this.goToPreset(this.activePreset);
-      }
-    });
+    this.resizeViews();
+    this.resizeObserver = new ResizeObserver(() => this.resizeViews());
     this.resizeObserver.observe(options.container);
   }
 
   get laserArray(): LaserArray {
     return this.rig.lasers;
+  }
+
+  setSplitView(split: boolean): void {
+    this.split = split;
+    this.resizeViews();
+  }
+
+  pickView(clientX: number, clientY: number) {
+    const bounds = this.renderer.domElement.getBoundingClientRect();
+    const hit = pickPane(this.panes, clientX - bounds.left, clientY - bounds.top);
+    if (!hit) return;
+    const camera = hit.pane.primary ? this.camera : this.secondaryCameras.get(hit.pane.id);
+    if (camera) return { ...hit, camera };
+  }
+
+  private getPresets(aspect: number): CameraPreset[] {
+    const presets = this.siteGround.visible
+      ? getSiteCameraPresets(this.rig.bounds, aspect, this.camera.fov)
+      : getCameraPresets(this.rig.footprintFt, this.ben.position);
+    return [...presets, getTabletPreset(this.ben.ipadScreen, aspect, this.camera.fov)];
+  }
+
+  private resizeViews(): void {
+    const { clientWidth: width, clientHeight: height } = this.options.container;
+    if (!width || !height) return;
+    this.viewWidth = width;
+    this.viewHeight = height;
+    const views = this.options.views ?? DEFAULT_VIEW_LAYOUTS;
+    const layout = width >= height ? views.landscape : views.portrait ?? views.landscape;
+    this.panes = pixelPanes(this.split ? layout : [
+      { id: 'main', cameraRef: layout[0]?.cameraRef ?? 'overview', rect: { x: 0, y: 0, width: 1, height: 1 } }
+    ], width, height);
+    this.secondaryCameras.clear();
+    const primary = this.panes.find(pane => pane.primary);
+    this.orbitSurface.hidden = !primary;
+    if (primary) {
+      const rect = primary.rect;
+      this.orbitSurface.style.inset = `${rect.y}px auto auto ${rect.x}px`;
+      this.orbitSurface.style.width = `${rect.width}px`;
+      this.orbitSurface.style.height = `${rect.height}px`;
+      this.camera.aspect = rect.width / rect.height;
+      this.camera.updateProjectionMatrix();
+      this.presets = this.getPresets(this.camera.aspect);
+      if (this.activePreset !== null) {
+        const ref = this.activePreset ?? primary.cameraRef;
+        this.aimPrimary(this.presets.find(p => p.ref === ref) ?? this.presets.find(p => p.ref === 'overview')!);
+      }
+      // Composer sizes its buffers from the renderer, so restore the full canvas below.
+      this.composer.setSize(rect.width, rect.height, false);
+    }
+
+    for (const pane of this.panes) {
+      if (pane.primary) continue;
+      const aspect = pane.rect.width / pane.rect.height;
+      const presets = this.getPresets(aspect);
+      const preset = presets.find(p => p.ref === pane.cameraRef) ?? presets.find(p => p.ref === 'overview')!;
+      const camera = new THREE.PerspectiveCamera(this.camera.fov, aspect, this.camera.near, this.camera.far);
+      camera.position.copy(preset.position);
+      camera.lookAt(preset.target);
+      if (preset.ref === 'tablet') camera.layers.enable(TABLET_LAYER);
+      this.secondaryCameras.set(pane.id, camera);
+    }
+
+    this.renderer.setSize(width, height);
   }
 
   private createRig({ config, nodes }: PreviewScene): Rig {
@@ -190,7 +255,7 @@ export class CivicCenterScene {
     this.scene.add(support, lasers.group);
     const bounds = new THREE.Box3().setFromObject(support);
     for (const { x, y, z } of fixtures) bounds.expandByPoint(new THREE.Vector3(x, y, z));
-    return { support, setDevicePower: models?.setDevicePower, lasers, fixtures, bounds };
+    return { support, setDevicePower: models?.setDevicePower, lasers, fixtures, bounds, footprintFt: config.footprintFt };
   }
 
   setProject(project: PreviewScene): void {
@@ -200,6 +265,7 @@ export class CivicCenterScene {
     const isGridDefault = !project.config.fixtures;
     this.civicBackdrop.visible = isGridDefault;
     this.siteGround.visible = !isGridDefault;
+    this.ben.group.traverse(object => object.layers.set(isGridDefault ? 0 : TABLET_LAYER));
     if (!isGridDefault && !next.bounds.isEmpty()) {
       const center = next.bounds.getCenter(new THREE.Vector3());
       const { x, z } = next.bounds.getSize(new THREE.Vector3());
@@ -207,10 +273,8 @@ export class CivicCenterScene {
       const diameter = 2 * this.camera.far;
       this.siteGround.scale.set(diameter + x, diameter + z, 1);
     }
-    this.presets = isGridDefault
-      ? getCameraPresets(project.config.footprintFt, this.ben.position)
-      : getSiteCameraPresets(next.bounds, this.camera.aspect, this.camera.fov);
-    this.goToPreset(isGridDefault ? 4 : 0);
+    this.activePreset = undefined;
+    this.resizeViews();
     if (this.debugGroup) {
       this.toggleDebug();
       this.toggleDebug();
@@ -233,9 +297,7 @@ export class CivicCenterScene {
       this.fog.density = state.haze * 0.008;
     }
     // Update Ben's iPad screen to mirror the beam colors
-    if (this.civicBackdrop.visible) {
-      updateBenIPad(this.ben.ipadScreen, state.beams);
-    }
+    updateBenIPad(this.ben.ipadScreen, state.beams);
   }
 
   /**
@@ -291,10 +353,16 @@ export class CivicCenterScene {
   /**
    * Move to a camera preset.
    */
-  goToPreset(index: number): void {
-    const preset = this.presets[index];
+  goToPreset(ref: string): void {
+    const preset = this.presets.find(preset => preset.ref === ref);
     if (!preset) return;
-    this.activePreset = index;
+    this.activePreset = ref;
+    this.aimPrimary(preset);
+  }
+
+  private aimPrimary(preset: CameraPreset): void {
+    if (preset.ref === 'tablet') this.camera.layers.enable(TABLET_LAYER);
+    else this.camera.layers.disable(TABLET_LAYER);
     this.camera.position.copy(preset.position);
     this.controls.target.copy(preset.target);
     this.controls.update();
@@ -346,10 +414,18 @@ export class CivicCenterScene {
    * Start the render loop.
    */
   start(): void {
+    if (this.animFrameId) return;
     const animate = () => {
       this.animFrameId = requestAnimationFrame(animate);
       this.controls.update();
-      this.composer.render();
+      if (!this.viewWidth || !this.viewHeight) return;
+      renderPanes(this.renderer, this.panes, this.viewWidth, this.viewHeight, pane => {
+        if (pane.primary) this.composer.render();
+        else {
+          const camera = this.secondaryCameras.get(pane.id);
+          if (camera) this.renderer.render(this.scene, camera);
+        }
+      });
     };
     animate();
   }
@@ -367,11 +443,14 @@ export class CivicCenterScene {
   dispose(): void {
     this.resizeObserver.disconnect();
     this.stop();
+    this.controls.dispose();
+    this.orbitSurface.remove();
     this.disposeRig();
     this.siteGround.geometry.dispose();
     (this.siteGround.material as THREE.Material).dispose();
-    this.renderer.dispose();
     this.composer.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
   }
 }
 

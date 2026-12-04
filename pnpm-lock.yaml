@@ -422,6 +422,13 @@ importers:
         version: 0.3.1
     publishDirectory: dist
 
+  packages/multiview:
+    devDependencies:
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
   packages/osc:
     dependencies:
       node-osc:
@@ -670,6 +677,9 @@ importers:
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist
+      '@wavegrid/multiview':
+        specifier: workspace:*
+        version: link:../multiview/dist
       postprocessing:
         specifier: ^6.36.7
         version: 6.39.1(three@0.170.0)
