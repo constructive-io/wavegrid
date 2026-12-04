@@ -2,7 +2,13 @@ import { parseShellyConfig, ShellyClient, startFakeShelly } from '@wavegrid/shel
 
 import { type Flags, getStore, resolveProjectName } from '../project';
 
+const usage = 'Usage: wavegrid shelly status|on|off|password <id> [--project <name>] or shelly simulate [--gen 1|2|3] [--port 0]';
+
 export async function runShelly([action, id]: string[], flags: Flags): Promise<void> {
+  if (flags.help || flags.h) {
+    console.log(usage);
+    return;
+  }
   const password = process.env.WAVEGRID_SHELLY_PASSWORD;
   if (action === 'simulate') {
     const generation = Number(flags.gen ?? 2);
@@ -14,8 +20,8 @@ export async function runShelly([action, id]: string[], flags: Flags): Promise<v
     return;
   }
   if (!id || (action !== 'status' && action !== 'on' && action !== 'off' && action !== 'password')) {
-    console.log('Usage: wavegrid shelly status|on|off|password <id> [--project <name>] or shelly simulate [--gen 1|2|3] [--port 0]');
-    if (action && !flags.help && !flags.h) process.exitCode = 1;
+    console.log(usage);
+    if (action) process.exitCode = 1;
     return;
   }
   const store = getStore();

@@ -59,6 +59,17 @@ test('stations remove --help prints usage without removing a station', async () 
   }
 });
 
+test.each([['on', 'x', '--help'], ['simulate', '-h']])('Shelly help skips action: %s', async (...args) => {
+  const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+  try {
+    await run(['shelly', ...args]);
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^Usage: wavegrid shelly/));
+    expect(log).not.toHaveBeenCalledWith(expect.stringMatching(/listening/));
+  } finally {
+    log.mockRestore();
+  }
+});
+
 function scratchDir(preset: string): string {
   const root = mkdtempSync(join(tmpdir(), 'wg-ws-'));
   writeFileSync(join(root, CONFIG_FILENAME), serializeConfig(buildConfig({ shape: 'preset', preset, mode: 'auto' })));
