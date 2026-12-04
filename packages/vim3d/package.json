@@ -1,0 +1,22 @@
+{
+  "name": "@wavegrid/vim3d",
+  "version": "0.1.0",
+  "description": "Renderer-independent Vim3D scene conversion for Wavegrid",
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "publishConfig": { "access": "public", "directory": "dist" },
+  "scripts": {
+    "clean": "makage clean",
+    "build": "makage build",
+    "build:dev": "makage build --dev",
+    "prepack": "npm run build",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --fix",
+    "test": "jest --passWithNoTests"
+  },
+  "dependencies": {
+    "@vim3d/parser": "^0.1.0",
+    "@wavegrid/scene": "workspace:*"
+  },
+  "devDependencies": { "makage": "^0.3.0" }
+}

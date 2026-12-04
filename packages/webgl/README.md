@@ -13,11 +13,11 @@ The viewer previews project geometry on its own. For live beam animation, the co
 
 ```sh
 # From repo root
-pnpm --filter @wavegrid/scene... build # once, if workspace packages aren't built
+pnpm --filter '@wavegrid/webgl^...' build # once, if workspace packages aren't built
 pnpm dev:webgl
 ```
 
-Open `http://localhost:3004`. The viewer starts with the 7×7 truss. Select **Example: Civic Center — Five Frames** to load the bundled [scene file](../../examples/civic-center.scene.json), or use **Open scene or Wavegrid project** to select a local `.scene.json` or `.wavegrid` file. Files stay in the browser. Use [the scene file reference](../scene/README.md) to author your own.
+Open `http://localhost:3004`. The viewer starts with the 7×7 truss. Select **Example: Civic Center — Five Frames** to load the bundled [scene file](../../examples/civic-center.scene.json), or use **Open scene or Wavegrid project** to select a local `.scene.json`, `.wavegrid`, or `.vim3d` file. For Vim3D, select the entry and any includes together; the viewer resolves only the exact filenames selected, not subfolders. When more than one selected file ends in `.vim3d`, include the entry's `<entry>.vim3d.scene.json` companion to identify it. Files stay in the browser. Use [the scene file reference](../scene/README.md) to author your own or try the Vim3D Civic Center example.
 
 For live simulation, open and run a project with the **same logical fixture layout** in Wavegrid. The scene file is preview-only; the Civic Center example matches the [Five Frames project](https://github.com/illuminate-sf/wavegrid-projects/blob/main/2026-12-civic-center/civic-center.wavegrid). For a preview without a hardware receiver, use the built CLI:
 

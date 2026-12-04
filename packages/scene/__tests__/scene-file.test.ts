@@ -39,6 +39,7 @@ describe('Wavegrid scene file format', () => {
     [{ siteLayout: {} }, 'not both'],
     [{ camera: [{ name: 'Invalid', position: [1, 2, 3], target: [1, 2, 3] }] }, 'target must differ from position'],
     [{ environment: { groundColor: 0x1000000 } }, '24-bit RGB'],
+    [{ nodes: [{ mesh: { color: 0, doubleSided: 'yes', shape: { kind: 'box', size: [1, 1, 1] } } }] }, 'doubleSided must be a boolean'],
     [{ nodes: [{ mesh: { color: 0, shape: { kind: 'ring', innerRadius: 2, outerRadius: 1 } } }] }, 'outerRadius must be greater']
   ])('rejects invalid scene fields (%j)', (change, error) => {
     expect(() => parseSceneFile({ ...file, ...change })).toThrow(error);

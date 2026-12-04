@@ -7,7 +7,8 @@ import type { TimeOfDay } from './installation/BeamState';
 import { DEFAULT_PROJECT, wavegridSceneSource } from './installation/ProjectLayout';
 import { InstallationScene } from './scene/InstallationScene';
 import { resolveSceneFile, sceneFileSource } from './scene/SceneFile';
-import { type PreviewScene, readScene, type SceneSource } from './scene/SceneSource';
+import { previewOpenError, type PreviewScene, readSelectedScene, type SceneSource } from './scene/SceneSource';
+import { createVim3dSceneSource, createVim3dWorkerConverter } from './scene/Vim3dScene';
 
 // ── State ──
 const controller = new StateController(DEFAULT_PROJECT.config, DEFAULT_PROJECT.layout);
@@ -121,7 +122,10 @@ splitButton.onclick = () => {
 const projectName = document.getElementById('project-name')!;
 const previewDetails = document.getElementById('preview-details')!;
 const projectFile = document.querySelector<HTMLInputElement>('#project-file')!;
-const sceneSources: SceneSource[] = [wavegridSceneSource, sceneFileSource];
+const vim3dSceneSource = createVim3dSceneSource(createVim3dWorkerConverter(
+  () => new Worker(new URL('./scene/Vim3dWorker.ts', import.meta.url), { type: 'module' })
+));
+const sceneSources: SceneSource[] = [wavegridSceneSource, sceneFileSource, vim3dSceneSource];
 projectFile.accept = sceneSources.flatMap(source => source.extensions).join(',');
 const projectError = document.getElementById('project-error')!;
 const resetProject = document.querySelector<HTMLButtonElement>('#reset-project')!;
@@ -155,15 +159,15 @@ async function openPreview(read: () => PreviewScene | Promise<PreviewScene>) {
     if (request === fileRequest) showProject(project);
   } catch (error) {
     if (request === fileRequest) {
-      projectError.textContent = `Could not open preview: ${(error as Error).message}`;
+      projectError.textContent = previewOpenError(error);
       projectFile.value = '';
     }
   }
 }
 
 projectFile.onchange = () => {
-  const file = projectFile.files?.[0];
-  if (file) void openPreview(async () => readScene(sceneSources, file.name, await file.text()));
+  const files = Array.from(projectFile.files ?? []);
+  if (files.length) void openPreview(() => readSelectedScene(sceneSources, files));
 };
 exampleButton.textContent = `Example: ${example.name}`;
 exampleButton.hidden = false;
