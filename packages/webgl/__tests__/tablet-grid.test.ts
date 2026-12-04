@@ -44,3 +44,16 @@ it('wraps Civic Center after its five frame columns and respects fixture coordin
   updateBenIPad(screen, [firstOnSecondRow, ...beams.slice(0, 5), ...beams.slice(6)], { columns: cols, rows });
   expect(arc.mock.calls[0].slice(0, 2)).toEqual([35, 52.5]);
 });
+
+it('keeps dots distinct when a scene assigns two fixtures to one grid cell', () => {
+  const { arc, screen } = display();
+  const project = resolveSceneFile({
+    wavegrid: 'scene', version: 1, name: 'Shared cell',
+    layout: { kind: 'fixtures', fixtures: [{ x: 0, y: 0, row: 0, col: 0 }, { x: 1, y: 0, row: 0, col: 0 }] }
+  });
+  const beams = createDefaultBeams(project.config).map(beam => ({ ...beam, enabled: false }));
+  const { cols, rows } = project.layout!;
+  expect([cols, rows]).toEqual([1, 1]);
+  updateBenIPad(screen, beams, { columns: cols, rows });
+  expect(arc.mock.calls.map(call => call.slice(0, 2))).toEqual([[52.5, 52.5], [157.5, 52.5]]);
+});

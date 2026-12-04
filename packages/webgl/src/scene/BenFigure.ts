@@ -312,6 +312,10 @@ export function updateBenIPad(
   const texture = ipadScreen.userData.texture as THREE.CanvasTexture;
   if (!canvas || !ctx || !texture) return;
 
+  if (grid) {
+    const { columns } = grid;
+    if (new Set(beams.map(({ row, col }) => row * columns + col)).size !== beams.length) grid = undefined;
+  }
   const size = canvas.width; // 210
   const columns = grid?.columns ?? Math.max(1, Math.ceil(Math.sqrt(beams.length)));
   const rows = grid?.rows ?? columns;
