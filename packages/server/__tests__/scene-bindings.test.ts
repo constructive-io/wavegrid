@@ -1,4 +1,4 @@
-import { bindingLayoutKey } from '@wavegrid/fixture-bindings';
+import { bindingLayoutKey, resolveTarget, targetCatalog } from '@wavegrid/fixture-bindings';
 import { loadWavegridConfig, resolveLayout, type LayoutSpec } from '@wavegrid/layout';
 import { openStore } from '@wavegrid/settings';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
@@ -60,8 +60,10 @@ describe('project scene bindings', () => {
 
   it('rejects an override for a name not in a readable scene', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    const explicit = { ...bindings, targets: [{ ref: 'Not a placement', fixtures: 0 }] };
-    expect(loadFixtureBindings(layout, explicit, scenePath, file).has('Not a placement')).toBe(false);
+    const explicit = { ...bindings, targets: [{ ref: 'Not a placement', fixtures: 0 }, ...bindings.targets] };
+    const resolved = loadFixtureBindings(layout, explicit, scenePath, file);
+    expect(targetCatalog(resolved).refs).toEqual(['F1', 'F1-East', 'Front wash']);
+    expect(resolveTarget({ type: 'target', ref: 'F1', h: 0, s: 100, b: 100 }, resolved)?.indices).toEqual([2]);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('Unknown scene placement "Not a placement"'));
   });
 

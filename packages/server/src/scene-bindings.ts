@@ -62,7 +62,13 @@ export function loadFixtureBindings(
     }
   }
   try {
-    for (const [name, fixtures] of resolveBindings(explicit, layout, names)) bindings.set(name, [...fixtures]);
+    for (const [name, fixtures] of resolveBindings(explicit, layout)) {
+      if (names && !names.has(name)) {
+        console.warn(`Explicit fixture binding ignored: Unknown scene placement "${name}".`);
+        continue;
+      }
+      bindings.set(name, [...fixtures]);
+    }
   } catch (error) {
     console.warn(`Explicit fixture bindings ignored: ${(error as Error).message}`);
   }

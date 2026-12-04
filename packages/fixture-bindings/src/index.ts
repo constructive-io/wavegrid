@@ -35,7 +35,7 @@ export function bindingLayoutKey(layout: BindingLayout): string {
   ]);
 }
 
-export function resolveBindings(value: unknown, layout: BindingLayout, placements?: ReadonlySet<string>): BindingIndex {
+export function resolveBindings(value: unknown, layout: BindingLayout): BindingIndex {
   const bindings = new Map<string, readonly number[]>();
   if (value === undefined) return bindings;
   if (!isRecord(value) || !Array.isArray(value.targets)) {
@@ -46,7 +46,6 @@ export function resolveBindings(value: unknown, layout: BindingLayout, placement
   }
   for (const target of value.targets) {
     if (!isRecord(target) || !isRef(target.ref)) throw new Error('Each binding needs a non-empty name.');
-    if (placements && !placements.has(target.ref)) throw new Error(`Unknown scene placement "${target.ref}".`);
     if (bindings.has(target.ref)) throw new Error(`Duplicate binding "${target.ref}".`);
     const indices: unknown[] = Array.isArray(target.fixtures) ? target.fixtures : [target.fixtures];
     const fixtures = new Set<number>();
