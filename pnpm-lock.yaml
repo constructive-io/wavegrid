@@ -201,6 +201,9 @@ importers:
       '@wavegrid/settings':
         specifier: workspace:*
         version: link:../settings/dist
+      '@wavegrid/shelly-ui':
+        specifier: workspace:*
+        version: link:../shelly-ui/dist
       '@wavegrid/stations':
         specifier: workspace:*
         version: link:../stations/dist
@@ -579,6 +582,29 @@ importers:
         version: 0.3.1
     publishDirectory: dist
 
+  packages/shelly-ui:
+    dependencies:
+      '@wavegrid/shelly':
+        specifier: workspace:*
+        version: link:../shelly/dist
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.8
+        version: 19.2.17
+      '@types/react-dom':
+        specifier: ^19.1.6
+        version: 19.2.3(@types/react@19.2.17)
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+      react:
+        specifier: ^19.1.0
+        version: 19.2.7
+      react-dom:
+        specifier: ^19.1.0
+        version: 19.2.7(react@19.2.7)
+    publishDirectory: dist
+
   packages/stations:
     dependencies:
       '@wavegrid/extensions':
@@ -604,9 +630,9 @@ importers:
       '@wavegrid/settings':
         specifier: workspace:*
         version: link:../settings/dist
-      '@wavegrid/shelly':
+      '@wavegrid/shelly-ui':
         specifier: workspace:*
-        version: link:../shelly/dist
+        version: link:../shelly-ui/dist
       '@wavegrid/stations':
         specifier: workspace:*
         version: link:../stations/dist

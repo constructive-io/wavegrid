@@ -1,7 +1,7 @@
 import { matchesShowWhen, type ShowWhen } from '@wavegrid/animations';
 import type { Layout } from '@wavegrid/layout/client';
 import type { PoolSettings } from '@wavegrid/pool';
-import type { ShellyStatusMessage } from '@wavegrid/shelly';
+import { powerTab, type ShellyStatusMessage } from '@wavegrid/shelly-ui';
 import type { ReactNode } from 'react';
 
 import { AudioTab } from '@/components/audio-tab';
@@ -17,7 +17,6 @@ import { PatternsTab } from '@/components/patterns-tab';
 import { PlaylistTab } from '@/components/playlist-tab';
 import { PluginTab } from '@/components/plugin-tab';
 import { PoolTab } from '@/components/pool-tab';
-import { PowerTab } from '@/components/power-tab';
 import { SequencesTab } from '@/components/sequences-tab';
 import { ShiftDial } from '@/components/shift-dial';
 import { VideoTab } from '@/components/video-tab';
@@ -259,11 +258,6 @@ export const allTabs: TabDef[] = [
     )
   }
 ];
-
-const powerTab: TabDef = {
-  id: 'power', label: 'Power', showWhen: 'always',
-  render: ({ connected, shelly, send }) => <PowerTab connected={!!connected} status={shelly} send={send} />
-};
 
 export function registryFor(plugins: UIPlugin[], shellyEnabled = false): TabDef[] {
   return [...allTabs, ...(shellyEnabled ? [powerTab] : []), ...plugins.flatMap(plugin => plugin.tabs.map(tab => ({

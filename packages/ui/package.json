@@ -23,7 +23,7 @@
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/pool": "workspace:*",
     "@wavegrid/settings": "workspace:*",
-    "@wavegrid/shelly": "workspace:*",
+    "@wavegrid/shelly-ui": "workspace:*",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

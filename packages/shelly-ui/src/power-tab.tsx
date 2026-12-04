@@ -5,11 +5,13 @@ import { useState } from 'react';
 const button = 'min-h-12 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-semibold disabled:opacity-45';
 const input = 'min-h-11 rounded-lg border border-white/15 bg-black/30 px-2 text-white';
 
-export function PowerTab({ status, connected, send }: {
+export interface PowerTabProps {
   status?: ShellyStatusMessage;
   connected: boolean;
   send: (msg: Record<string, unknown>) => void;
-}) {
+}
+
+export function PowerTab({ status, connected, send }: PowerTabProps) {
   const [pulse, setPulse] = useState(String(SHELLY_TIMING.pulseSeconds));
   const [step, setStep] = useState(String(SHELLY_TIMING.stepSeconds));
   const [direction, setDirection] = useState('forward');
@@ -84,3 +86,12 @@ export function PowerTab({ status, connected, send }: {
     </section>
   );
 }
+
+export const powerTab = {
+  id: 'power',
+  label: 'Power',
+  showWhen: 'always' as const,
+  render: ({ connected, shelly, send }: { connected?: boolean; shelly?: ShellyStatusMessage; send: PowerTabProps['send'] }) => (
+    <PowerTab connected={!!connected} status={shelly} send={send} />
+  )
+};

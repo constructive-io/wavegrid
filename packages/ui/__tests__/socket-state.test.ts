@@ -7,6 +7,16 @@ import {
 } from '../src/lib/socket-state';
 
 describe('socket state snapshots', () => {
+  it('drops stale Shelly status on reconnect', () => {
+    const payload = {
+      type: 'shelly_status', running: null,
+      plugs: [{ id: 'a', label: 'First plug', online: true, busy: false, on: true }]
+    };
+    const snapshot = applySocketMessage(createSocketSnapshot(), payload);
+    expect(snapshot.shelly).toEqual(payload);
+    expect(beginConnection(snapshot).shelly).toBeUndefined();
+  });
+
   it('tracks aircraft inhibits independently of the grid and clears stale status on reconnect', () => {
     const initial = applySocketMessage(createSocketSnapshot(100), {
       type: 'aircraft_lockout', reason: 'feed-unavailable', inhibited: true, providers: [{ id: 'adsb-lol', health: 'missing-credentials' }]

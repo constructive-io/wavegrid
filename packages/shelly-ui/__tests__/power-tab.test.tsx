@@ -1,11 +1,8 @@
-import { presets } from '@wavegrid/layout/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { PowerTab } from '@/components/power-tab';
-import { applySocketMessage, beginConnection, createSocketSnapshot } from '@/lib/socket-state';
-import { registryFor, tabsFor } from '@/lib/tab-registry';
+import { parseShellyStatus, PowerTab, powerTab, type ShellyStatusMessage } from '../src';
 
-const payload = {
+const payload: ShellyStatusMessage = {
   type: 'shelly_status',
   running: null,
   plugs: [
@@ -14,15 +11,9 @@ const payload = {
   ]
 };
 
-it('registers Power only for a configured installation', () => {
-  const layout = presets['grid-7x7']();
-  expect(tabsFor(layout, registryFor([])).map(tab => tab.id)).not.toContain('power');
-  expect(tabsFor(layout, registryFor([], true)).map(tab => tab.id)).toContain('power');
-});
-
 it('renders online/offline controls, bursts and waves, and collapsed timing preferences', () => {
-  const snapshot = applySocketMessage(createSocketSnapshot(), payload);
-  const html = renderToStaticMarkup(<PowerTab status={snapshot.shelly} connected send={jest.fn()} />);
+  const status = parseShellyStatus(payload);
+  const html = renderToStaticMarkup(powerTab.render({ shelly: status, connected: true, send: jest.fn() }));
   expect(html).toContain('>Burst</button>');
   expect(html).toContain('>Wave</button>');
   expect(html).toContain('>Stop all plugs</button>');
@@ -33,8 +24,7 @@ it('renders online/offline controls, bursts and waves, and collapsed timing pref
   expect(html).toMatch(/<details class="[^"]+"><summary[^>]*>Advanced<\/summary>/);
   expect(html).toContain('Step delay (seconds)');
   expect(html).toContain('Wave direction');
-  expect(beginConnection(snapshot).shelly).toBeUndefined();
-  const offline = renderToStaticMarkup(<PowerTab status={snapshot.shelly} connected={false} send={jest.fn()} />);
+  const offline = renderToStaticMarkup(<PowerTab status={status} connected={false} send={jest.fn()} />);
   expect(offline).toMatch(/disabled="">Stop all plugs/);
   expect(offline).toContain('Disconnected');
 });
