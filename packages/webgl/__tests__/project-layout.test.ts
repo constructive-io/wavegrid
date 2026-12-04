@@ -1,10 +1,11 @@
-import { Mesh, MeshStandardMaterial } from 'three';
+import { Box3, Mesh, MeshStandardMaterial, PerspectiveCamera, Vector3 } from 'three';
 import { liveSocketUrl } from '../src/control/MessageReceiver';
 import { StateController } from '../src/control/StateController';
 import { getBeamFixtures } from '../src/installation/BeamState';
 import { LaserArray } from '../src/installation/LaserArray';
 import { DEFAULT_PROJECT, resolvePreviewProject } from '../src/installation/ProjectLayout';
 import { createSceneModels } from '../src/scene/SceneModels';
+import { getSiteCameraPresets } from '../src/ui/CameraPresets';
 
 const point = (eastM: number, northM: number) => ({ eastM, northM });
 const footprint = (eastM: number, northM: number, width: number, depth: number) => ({
@@ -41,6 +42,27 @@ const document = {
 };
 
 describe('3D project preview', () => {
+  it.each([1.8, 0.75])('fits the entire site in every preset at viewport aspect %s', aspect => {
+    const { nodes } = resolvePreviewProject(document);
+    const bounds = new Box3().setFromObject(createSceneModels(nodes).group);
+    const camera = new PerspectiveCamera(55, aspect, 0.1, 2000);
+    for (const preset of getSiteCameraPresets(bounds, aspect, camera.fov)) {
+      camera.position.copy(preset.position);
+      camera.lookAt(preset.target);
+      camera.updateMatrixWorld();
+      for (const x of [bounds.min.x, bounds.max.x]) {
+        for (const y of [bounds.min.y, bounds.max.y]) {
+          for (const z of [bounds.min.z, bounds.max.z]) {
+            const point = new Vector3(x, y, z).project(camera);
+            expect(Math.abs(point.x)).toBeLessThan(0.91);
+            expect(Math.abs(point.y)).toBeLessThan(0.91);
+            expect(Math.abs(point.z)).toBeLessThan(1);
+          }
+        }
+      }
+    }
+  });
+
   it('mounts 30 fixtures on measured frames in logical order, independent of frame array order', () => {
     const { config, nodes } = resolvePreviewProject(document);
     const fixtures = getBeamFixtures(config);

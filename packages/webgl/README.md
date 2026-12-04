@@ -41,7 +41,8 @@ Start an animation in the controller UI, then open **Connect live animation** in
 
 | Control | Description |
 |---------|-------------|
-| **Camera presets** | Grid viewpoints, or project overview, aerial and plaza-level views |
+| **Camera presets** | Grid viewpoints, or project overview, aerial and plaza-level views fitted to the visible preview |
+| **Controls panel** | Tap **Controls** to collapse or expand the panel; on narrow screens it sits below the preview |
 | **Time of day** | Day, Dusk, Night |
 | **Brightness** | Global beam brightness (0–2) |
 | **Haze** | Fog/atmospheric density (0–1) |

@@ -41,6 +41,8 @@ export class CivicCenterScene {
   presets: CameraPreset[];
 
   private rig: Rig;
+  private activePreset?: number;
+  private readonly resizeObserver: ResizeObserver;
   private civicBackdrop = new THREE.Group();
   private siteGround: THREE.Mesh;
   private cityHall: THREE.Group;
@@ -85,6 +87,7 @@ export class CivicCenterScene {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
     this.controls.maxPolarAngle = Math.PI * 0.95;
+    this.controls.addEventListener('start', () => { this.activePreset = undefined; });
 
     // Lighting
     this.ambientLight = new THREE.AmbientLight(0x334466, 0.3);
@@ -159,15 +162,20 @@ export class CivicCenterScene {
     this.setTimeOfDay('night');
 
     // Handle resize
-    const onResize = () => {
+    this.resizeObserver = new ResizeObserver(() => {
       const w = options.container.clientWidth;
       const h = options.container.clientHeight;
+      if (!w || !h) return;
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
       this.composer.setSize(w, h);
-    };
-    window.addEventListener('resize', onResize);
+      if (this.siteGround.visible) {
+        this.presets = getSiteCameraPresets(this.rig.bounds, this.camera.aspect, this.camera.fov);
+        if (this.activePreset !== undefined) this.goToPreset(this.activePreset);
+      }
+    });
+    this.resizeObserver.observe(options.container);
   }
 
   get laserArray(): LaserArray {
@@ -192,15 +200,16 @@ export class CivicCenterScene {
     const isGridDefault = !project.config.fixtures;
     this.civicBackdrop.visible = isGridDefault;
     this.siteGround.visible = !isGridDefault;
-    if (!next.bounds.isEmpty()) {
+    if (!isGridDefault && !next.bounds.isEmpty()) {
       const center = next.bounds.getCenter(new THREE.Vector3());
       const { x, z } = next.bounds.getSize(new THREE.Vector3());
       this.siteGround.position.set(center.x, 0, center.z);
-      this.siteGround.scale.set(Math.max(100, x * 4), Math.max(100, z * 4), 1);
+      const diameter = 2 * this.camera.far;
+      this.siteGround.scale.set(diameter + x, diameter + z, 1);
     }
     this.presets = isGridDefault
       ? getCameraPresets(project.config.footprintFt, this.ben.position)
-      : getSiteCameraPresets(next.bounds);
+      : getSiteCameraPresets(next.bounds, this.camera.aspect, this.camera.fov);
     this.goToPreset(isGridDefault ? 4 : 0);
     if (this.debugGroup) {
       this.toggleDebug();
@@ -280,11 +289,12 @@ export class CivicCenterScene {
   }
 
   /**
-   * Animate to a camera preset.
+   * Move to a camera preset.
    */
   goToPreset(index: number): void {
     const preset = this.presets[index];
     if (!preset) return;
+    this.activePreset = index;
     this.camera.position.copy(preset.position);
     this.controls.target.copy(preset.target);
     this.controls.update();
@@ -355,6 +365,7 @@ export class CivicCenterScene {
   }
 
   dispose(): void {
+    this.resizeObserver.disconnect();
     this.stop();
     this.disposeRig();
     this.siteGround.geometry.dispose();
