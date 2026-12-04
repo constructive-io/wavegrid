@@ -24,14 +24,25 @@ export function resolvePreviewProject(raw: unknown): PreviewScene {
   if (config.layout === undefined && !site) return { ...DEFAULT_PROJECT, name: project.name };
 
   const spec = asObject(config.layout ?? { preset: 'grid-7x7' }, 'config.layout') as LayoutSpec;
-  const layout = resolveLayout(spec);
-  const fixtures = site?.frames.length ? placeOnFrames(layout, site) : placeInPlaza(layout);
-  if (!fixtures.length || fixtures.some(f => !Number.isFinite(f.x) || !Number.isFinite(f.z))) {
-    throw new Error('The project needs a layout with finite fixture positions.');
+  return resolveInstallationPreview(project.name, resolveLayout(spec), site);
+}
+
+export function resolveInstallationPreview(
+  name: string,
+  layout: Layout,
+  site?: SiteLayout,
+  positions?: [number, number, number][]
+): PreviewScene {
+  const fixtures = positions ? layout.fixtures.map(f => {
+    const [x, y, z] = positions[f.index];
+    return { x, y, z, label: f.label, kind: f.kind, row: f.row, col: f.col };
+  }) : site?.frames.length ? placeOnFrames(layout, site) : placeInPlaza(layout);
+  if (!fixtures.length || fixtures.some(f => ![f.x, f.y, f.z].every(Number.isFinite))) {
+    throw new Error('The preview needs a layout with finite fixture positions.');
   }
   const footprintM = fixtures.reduce((size, f) => Math.max(size, 2 * Math.abs(f.x), 2 * Math.abs(f.z)), 0);
   return {
-    name: project.name,
+    name,
     layout,
     config: {
       ...DEFAULT_CONFIG,
@@ -40,7 +51,7 @@ export function resolvePreviewProject(raw: unknown): PreviewScene {
       footprintFt: Math.max(DEFAULT_CONFIG.footprintFt, footprintM / FT),
       fixtures
     },
-    nodes: createSiteNodes(site, fixtures),
+    nodes: positions ? [] : createSiteNodes(site, fixtures),
     frameCount: site?.frames.length
   };
 }

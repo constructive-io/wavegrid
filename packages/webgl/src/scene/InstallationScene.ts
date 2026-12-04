@@ -1,21 +1,16 @@
-import { BloomEffect, EffectComposer, EffectPass,RenderPass } from 'postprocessing';
+import { BloomEffect, EffectComposer, EffectPass, RenderPass } from 'postprocessing';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
-import { type BeamFixture, DEFAULT_CONFIG, getBeamFixtures, type InstallationState, type TimeOfDay } from '../installation/BeamState';
+import { type BeamFixture, getBeamFixtures, type InstallationState, type TimeOfDay } from '../installation/BeamState';
 import { LaserArray } from '../installation/LaserArray';
 import { createTrussGrid } from '../installation/TrussGrid';
-import { type CameraPreset,getCameraPresets, getSiteCameraPresets } from '../ui/CameraPresets';
+import { type CameraPreset, getCameraPresets, getPresetPolarLimit, getSiteCameraPresets } from '../ui/CameraPresets';
 import { createBenFigure, updateBenIPad } from './BenFigure';
-import { createCityHall, updateCityHallLighting } from './CityHall';
-import { createCivicBuildings } from './CivicBuildings';
-import { createPlaza, createStreetLamps } from './Plaza';
 import { createSceneModels } from './SceneModels';
 import type { PreviewScene } from './SceneSource';
-import { createHumanSilhouettes } from './Silhouettes';
-import { createTrees } from './Trees';
 
-const FT = 0.3048;
+const DEFAULT_GROUND_COLOR = 0x7d858b;
 
 export interface SceneOptions {
   container: HTMLElement;
@@ -29,33 +24,28 @@ interface Rig {
   bounds: THREE.Box3;
 }
 
-/**
- * Main 3D scene: Civic Center Plaza with the laser installation.
- */
-export class CivicCenterScene {
+export class InstallationScene {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
   readonly composer: EffectComposer;
-  presets: CameraPreset[];
+  presets: CameraPreset[] = [];
 
   private rig: Rig;
   private activePreset?: number;
   private readonly resizeObserver: ResizeObserver;
-  private civicBackdrop = new THREE.Group();
-  private siteGround: THREE.Mesh;
-  private cityHall: THREE.Group;
-  private streetLamps: THREE.Group;
-  private civicBuildings: THREE.Group;
+  private ground: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
   private fog: THREE.FogExp2;
   private ambientLight: THREE.AmbientLight;
   private sunLight: THREE.DirectionalLight;
   private animFrameId = 0;
   private debugGroup: THREE.Group | null = null;
   private ben: ReturnType<typeof createBenFigure>;
+  private project: PreviewScene;
 
-  constructor(options: SceneOptions) {
+  constructor(options: SceneOptions, project: PreviewScene) {
+    this.project = project;
     // Renderer
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -86,7 +76,6 @@ export class CivicCenterScene {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
-    this.controls.maxPolarAngle = Math.PI * 0.95;
     this.controls.addEventListener('start', () => { this.activePreset = undefined; });
 
     // Lighting
@@ -103,48 +92,18 @@ export class CivicCenterScene {
     this.sunLight.shadow.camera.bottom = -100;
     this.scene.add(this.sunLight);
 
-    // Build scene elements
-    // City Hall — positioned behind (negative Z) the installation, ~150 ft back
-    this.cityHall = createCityHall('night');
-    this.cityHall.position.set(0, 0, -150 * FT);
-    this.civicBackdrop.add(this.cityHall);
+    this.ben = createBenFigure(project.config);
+    this.scene.add(this.ben.group);
 
-    // Plaza
-    const plaza = createPlaza();
-    this.civicBackdrop.add(plaza);
-
-    // Trees
-    const trees = createTrees();
-    this.civicBackdrop.add(trees);
-
-    // Street lamps
-    this.streetLamps = createStreetLamps('night');
-    this.civicBackdrop.add(this.streetLamps);
-
-    // Surrounding buildings
-    this.civicBuildings = createCivicBuildings('night');
-    this.civicBackdrop.add(this.civicBuildings);
-
-    // Human silhouettes for scale
-    const humans = createHumanSilhouettes(DEFAULT_CONFIG);
-    this.civicBackdrop.add(humans);
-
-    // Ben — figure holding iPad with 7×7 grid easter egg
-    this.ben = createBenFigure(DEFAULT_CONFIG);
-    this.civicBackdrop.add(this.ben.group);
-    this.scene.add(this.civicBackdrop);
-
-    this.siteGround = new THREE.Mesh(
+    this.ground = new THREE.Mesh(
       new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshStandardMaterial({ color: 0x7d858b, roughness: 0.9 })
+      new THREE.MeshStandardMaterial({ roughness: 0.9 })
     );
-    this.siteGround.rotation.x = -Math.PI / 2;
-    this.siteGround.receiveShadow = true;
-    this.siteGround.visible = false;
-    this.scene.add(this.siteGround);
-    this.presets = getCameraPresets(DEFAULT_CONFIG.footprintFt, this.ben.position);
-    this.goToPreset(4);
-    this.rig = this.createRig({ name: '', config: DEFAULT_CONFIG, nodes: [] });
+    this.ground.rotation.x = -Math.PI / 2;
+    this.ground.receiveShadow = true;
+    this.scene.add(this.ground);
+    this.rig = this.createRig(project);
+    this.updateSceneSettings();
 
     // Post-processing (bloom for laser glow)
     this.composer = new EffectComposer(this.renderer);
@@ -170,7 +129,7 @@ export class CivicCenterScene {
       this.camera.updateProjectionMatrix();
       this.renderer.setSize(w, h);
       this.composer.setSize(w, h);
-      if (this.siteGround.visible) {
+      if (!this.project.camera && this.project.config.fixtures) {
         this.presets = getSiteCameraPresets(this.rig.bounds, this.camera.aspect, this.camera.fov);
         if (this.activePreset !== undefined) this.goToPreset(this.activePreset);
       }
@@ -197,24 +156,29 @@ export class CivicCenterScene {
     const next = this.createRig(project);
     this.disposeRig();
     this.rig = next;
-    const isGridDefault = !project.config.fixtures;
-    this.civicBackdrop.visible = isGridDefault;
-    this.siteGround.visible = !isGridDefault;
-    if (!isGridDefault && !next.bounds.isEmpty()) {
-      const center = next.bounds.getCenter(new THREE.Vector3());
-      const { x, z } = next.bounds.getSize(new THREE.Vector3());
-      this.siteGround.position.set(center.x, 0, center.z);
-      const diameter = 2 * this.camera.far;
-      this.siteGround.scale.set(diameter + x, diameter + z, 1);
-    }
-    this.presets = isGridDefault
-      ? getCameraPresets(project.config.footprintFt, this.ben.position)
-      : getSiteCameraPresets(next.bounds, this.camera.aspect, this.camera.fov);
-    this.goToPreset(isGridDefault ? 4 : 0);
+    this.project = project;
+    this.updateSceneSettings();
     if (this.debugGroup) {
       this.toggleDebug();
       this.toggleDebug();
     }
+  }
+
+  private updateSceneSettings(): void {
+    const { camera, config, environment } = this.project;
+    this.ben.group.visible = !config.fixtures;
+    const center = this.rig.bounds.getCenter(new THREE.Vector3());
+    const { x, z } = this.rig.bounds.getSize(new THREE.Vector3());
+    this.ground.position.set(center.x, 0, center.z);
+    const diameter = 2 * this.camera.far;
+    this.ground.scale.set(diameter + x, diameter + z, 1);
+    this.ground.material.color.setHex(environment?.groundColor ?? DEFAULT_GROUND_COLOR);
+    this.presets = camera ? camera.map(({ name, position, target }) => ({
+      name, position: new THREE.Vector3(...position), target: new THREE.Vector3(...target)
+    })) : config.fixtures
+      ? getSiteCameraPresets(this.rig.bounds, this.camera.aspect, this.camera.fov)
+      : getCameraPresets(config.footprintFt, this.ben.position);
+    this.goToPreset(camera || config.fixtures ? 0 : 4);
   }
 
   private disposeRig(): void {
@@ -233,13 +197,13 @@ export class CivicCenterScene {
       this.fog.density = state.haze * 0.008;
     }
     // Update Ben's iPad screen to mirror the beam colors
-    if (this.civicBackdrop.visible) {
+    if (this.ben.group.visible) {
       updateBenIPad(this.ben.ipadScreen, state.beams);
     }
   }
 
   /**
-   * Switch time of day: adjusts sky, lighting, fog, building windows.
+   * Switch time of day: adjusts sky, lighting and fog.
    */
   setTimeOfDay(tod: TimeOfDay): void {
     switch (tod) {
@@ -272,20 +236,6 @@ export class CivicCenterScene {
       this.renderer.toneMappingExposure = 0.8;
       break;
     }
-
-    // Update building windows
-    updateCityHallLighting(this.cityHall, tod);
-
-    // Rebuild street lamps and civic buildings with new lighting
-    // (simpler than updating materials in place)
-    this.civicBackdrop.remove(this.streetLamps);
-    this.streetLamps = createStreetLamps(tod);
-    this.civicBackdrop.add(this.streetLamps);
-
-    this.civicBackdrop.remove(this.civicBuildings);
-    this.civicBuildings = createCivicBuildings(tod);
-    this.civicBackdrop.add(this.civicBuildings);
-
   }
 
   /**
@@ -295,6 +245,7 @@ export class CivicCenterScene {
     const preset = this.presets[index];
     if (!preset) return;
     this.activePreset = index;
+    this.controls.maxPolarAngle = getPresetPolarLimit(preset);
     this.camera.position.copy(preset.position);
     this.controls.target.copy(preset.target);
     this.controls.update();
@@ -368,8 +319,8 @@ export class CivicCenterScene {
     this.resizeObserver.disconnect();
     this.stop();
     this.disposeRig();
-    this.siteGround.geometry.dispose();
-    (this.siteGround.material as THREE.Material).dispose();
+    this.ground.geometry.dispose();
+    this.ground.material.dispose();
     this.renderer.dispose();
     this.composer.dispose();
   }
