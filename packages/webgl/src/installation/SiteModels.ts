@@ -1,6 +1,6 @@
-import type { SceneNode } from '../scene/SceneSource';
+import { FRAME_DECK_HEIGHT, type SceneNode, type SiteFootprint, type SiteLayout } from '@wavegrid/scene';
+
 import { type BeamFixture } from './BeamState';
-import { FRAME_DECK_HEIGHT, type SiteFootprint, type SiteLayout } from './SiteLayout';
 
 type Group = SceneNode & { children: SceneNode[] };
 
