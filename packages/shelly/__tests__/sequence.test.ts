@@ -10,7 +10,10 @@ const plug = (id: string, group: string, order: number): ShellyPlugConfig => ({
 
 function fixture() {
   const plugs = [plug('b', 'two', 2), plug('a', 'one', 1), plug('c', 'one', 1)];
-  const execute = jest.fn(async (_id: string, op: ShellyOperation) => ({ on: op.on ?? false, generation: 2 as const }));
+  const execute = jest.fn(async (_id: string, op: ShellyOperation, onIssued?: () => void) => {
+    onIssued?.();
+    return { on: op.on ?? false, generation: 2 as const };
+  });
   const manager = new ShellyPlugManager(plugs, { execute });
   const sequence = new ShellySequenceController(plugs, manager, () => {});
   return { execute, manager, sequence };
@@ -43,6 +46,29 @@ it('does not let a later wave group overtake a group waiting for a poll', async 
     await Promise.all([poll, wave]);
   }
   expect(execute.mock.calls.filter(([, op]) => op.on).map(([id]) => id)).toEqual(['c', 'a', 'b']);
+});
+
+it('issues later groups at the step deadline without waiting for an earlier device reply', async () => {
+  const { execute, sequence } = fixture();
+  let reply!: () => void;
+  const slow = new Promise<{ on: boolean; generation: 2 }>(resolve => {
+    reply = () => resolve({ on: true, generation: 2 });
+  });
+  execute.mockImplementation(async (id, op, onIssued) => {
+    onIssued?.();
+    return id === 'a' && op.on ? slow : { on: op.on ?? false, generation: 2 };
+  });
+  const wave = sequence.start(parseShellySequence({ action: 'wave', pulseSeconds: 0.25, stepSeconds: 0.25 }));
+  const issuedOn = () => execute.mock.calls.filter(([, op]) => op.on).map(([id]) => id);
+  try {
+    await delay(100);
+    expect(issuedOn()).toEqual(['a', 'c']);
+    await delay(250);
+    expect(issuedOn()).toEqual(['a', 'c', 'b']);
+  } finally {
+    reply();
+    await wave;
+  }
 });
 
 it('cancels queued pulses and forces off all plugs, even during a wave', async () => {

@@ -15,9 +15,11 @@ export interface ShellyPlugStatus {
 export type ShellyAction = { action: 'refresh' | 'toggle' } | { action: 'set'; on: boolean; toggleAfter?: number };
 
 export type ShellyOperation = { on?: boolean; toggleAfter?: number };
-export type ShellyExecutor = (id: string, operation: ShellyOperation) => Promise<ShellySwitchStatus>;
+/** Notify on dispatch of the write, not when its status response arrives. */
+export type ShellyExecutor = (id: string, operation: ShellyOperation, onIssued?: () => void) => Promise<ShellySwitchStatus>;
 
 type Entry = { status: ShellyPlugStatus; reading?: Promise<void>; writing?: Promise<void> };
+type RunOptions = { waitForWrite?: boolean; signal?: AbortSignal; onIssued?: () => void };
 
 export function parseShellyConfig(value: unknown): ShellyConfig {
   if (value === undefined) return { plugs: [] };
@@ -59,10 +61,10 @@ export function directShellyExecutor(plugs: readonly ShellyPlugConfig[], options
   const clients = new Map(plugs.filter(plug => plug.enabled).map(plug => [plug.id, new ShellyClient({
     ...plug, readPassword: () => options.readPassword?.(plug.id), timeoutMs: options.timeoutMs
   })]));
-  return async (id, operation) => {
+  return async (id, operation, onIssued) => {
     const client = clients.get(id);
     if (!client) throw new Error('Unknown or disabled Shelly plug');
-    return operation.on === undefined ? client.getStatus() : client.set(operation.on, operation.toggleAfter);
+    return operation.on === undefined ? client.getStatus() : client.set(operation.on, operation.toggleAfter, onIssued);
   };
 }
 
@@ -101,7 +103,8 @@ export class ShellyPlugManager {
     clearInterval(this.timer);
   }
 
-  async run(id: string, command: ShellyAction, waitForWrite = false, signal?: AbortSignal): Promise<void> {
+  async run(id: string, command: ShellyAction, options: RunOptions = {}): Promise<void> {
+    const { waitForWrite, signal, onIssued } = options;
     const entry = this.entries.get(id);
     if (this.stopped || signal?.aborted || !entry) return;
     if (command.action === 'refresh') {
@@ -111,14 +114,15 @@ export class ShellyPlugManager {
     if (entry.writing) {
       if (!waitForWrite) return entry.writing;
       await entry.writing;
-      return this.run(id, command, waitForWrite, signal);
+      return this.run(id, command, options);
     }
     entry.writing = this.update(entry, async () => {
       await entry.reading;
       if (this.stopped || signal?.aborted) return;
       const on = command.action === 'set' ? command.on : !(await this.execute(id, {})).on;
       if (this.stopped || signal?.aborted) return;
-      return this.execute(id, { on, toggleAfter: command.action === 'set' ? command.toggleAfter : undefined });
+      const operation = { on, toggleAfter: command.action === 'set' ? command.toggleAfter : undefined };
+      return onIssued ? this.execute(id, operation, onIssued) : this.execute(id, operation);
     }).finally(() => {
       entry.writing = undefined;
       this.publish(entry, { busy: false });

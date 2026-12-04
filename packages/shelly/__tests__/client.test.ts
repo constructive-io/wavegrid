@@ -42,3 +42,17 @@ test('times out an unresponsive device', async () => {
   const client = new ShellyClient({ host: device.host, channel: 0, timeoutMs: 50 });
   await expect(client.getStatus()).rejects.toMatchObject({ name: 'TimeoutError' });
 });
+
+test('reports the accepted Gen2 set state without making a follow-up status request', async () => {
+  device = await startFakeShelly({ generation: 2 });
+  const client = new ShellyClient({ host: device.host, channel: 0 });
+  await client.getDeviceInfo();
+  const fetchDevice = jest.spyOn(globalThis, 'fetch');
+  try {
+    await expect(client.set(true)).resolves.toEqual({ on: true, generation: 2 });
+    expect(fetchDevice).toHaveBeenCalledTimes(1);
+    expect(fetchDevice).toHaveBeenCalledWith(expect.stringContaining('/rpc/Switch.Set?'), expect.anything());
+  } finally {
+    fetchDevice.mockRestore();
+  }
+});

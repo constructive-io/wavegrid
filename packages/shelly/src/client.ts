@@ -41,25 +41,32 @@ export class ShellyClient {
     if (!Number.isSafeInteger(options.channel) || options.channel < 0) throw new Error('Invalid Shelly channel');
   }
 
-  private async request(path: string): Promise<Json> {
+  private async request(path: string, onIssued?: () => void): Promise<Json> {
     const signal = AbortSignal.timeout(this.options.timeoutMs ?? 2500);
     const fetchDevice = (authorization?: string) => fetch(this.origin + path, {
       redirect: 'error', signal, headers: authorization ? { Authorization: authorization } : undefined
     });
-    let response = await fetchDevice();
+    const knownPassword = onIssued && this.options.readPassword?.();
+    const pending = fetchDevice();
+    if (!knownPassword) onIssued?.();
+    let response = await pending;
     if (response.status === 401) {
       const challenge = response.headers.get('www-authenticate') ?? '';
       await response.body?.cancel();
-      const password = this.options.readPassword?.();
+      const password = knownPassword || this.options.readPassword?.();
       if (!password) throw new HttpError(401);
+      let authorization: string;
       if (/^Digest\s/i.test(challenge) && path.startsWith('/rpc/')) {
-        response = await fetchDevice(digestAuthorization(challenge, path, password));
+        authorization = digestAuthorization(challenge, path, password);
       } else if (/^Basic\s/i.test(challenge) && path.startsWith('/relay/')) {
-        response = await fetchDevice(`Basic ${Buffer.from(`admin:${password}`).toString('base64')}`);
+        authorization = `Basic ${Buffer.from(`admin:${password}`).toString('base64')}`;
       } else {
         throw new HttpError(401);
       }
-    }
+      const authorized = fetchDevice(authorization);
+      if (knownPassword) onIssued?.();
+      response = await authorized;
+    } else if (knownPassword) onIssued?.();
     if (!response.ok) {
       await response.body?.cancel();
       throw new HttpError(response.status);
@@ -97,7 +104,7 @@ export class ShellyClient {
     return this.switchStatus(generation, result);
   }
 
-  async set(on: boolean, toggleAfter?: number): Promise<ShellySwitchStatus> {
+  async set(on: boolean, toggleAfter?: number, onIssued?: () => void): Promise<ShellySwitchStatus> {
     if (typeof on !== 'boolean') throw new Error('Expected a boolean switch state');
     if (toggleAfter !== undefined && (!Number.isFinite(toggleAfter) || toggleAfter <= 0)) {
       throw new Error('Expected a positive Shelly toggle timer in seconds');
@@ -106,12 +113,12 @@ export class ShellyClient {
     const id = this.options.channel;
     if (generation === 1) {
       const timer = toggleAfter === undefined ? '' : `&timer=${toggleAfter}`;
-      return this.switchStatus(generation, await this.request(`/relay/${id}?turn=${on ? 'on' : 'off'}${timer}`));
+      return this.switchStatus(generation, await this.request(`/relay/${id}?turn=${on ? 'on' : 'off'}${timer}`, onIssued));
     }
     const timer = toggleAfter === undefined ? '' : `&toggle_after=${toggleAfter}`;
-    const result = await this.request(`/rpc/Switch.Set?id=${id}&on=${on}${timer}`);
+    const result = await this.request(`/rpc/Switch.Set?id=${id}&on=${on}${timer}`, onIssued);
     if (typeof result.was_on !== 'boolean') throw new Error('Invalid Shelly switch response');
-    return this.getStatus();
+    return { on, generation };
   }
 
   private switchStatus(generation: ShellyGeneration, result: Json): ShellySwitchStatus {

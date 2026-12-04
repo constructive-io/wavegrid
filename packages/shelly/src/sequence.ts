@@ -53,24 +53,33 @@ export class ShellySequenceController {
     const { signal } = run;
     this.active = run;
     this.running = command.action;
+    const startedAt = performance.now();
     this.publish();
     try {
-      let nextStep: Promise<void> | undefined;
+      let previousGroupIssued: Promise<void[]> | undefined;
       await Promise.all(steps.flatMap((plugs, index) => {
-        const ready = nextStep;
-        const activations = plugs.map(async plug => {
-          if (ready) await ready;
-          await this.manager.run(plug.id, { action: 'set', on: true, toggleAfter: command.pulseSeconds }, true, signal);
-        });
-        if (command.action === 'wave' && index < steps.length - 1) {
-          const { stepSeconds } = command;
-          nextStep = Promise.all(activations).then(() => delay(stepSeconds * 1000, undefined, { signal }));
-        }
-        return plugs.map(async (plug, index) => {
-          await activations[index];
+        const ready = command.action === 'wave' && index > 0 ? Promise.all([
+          previousGroupIssued,
+          delay(Math.max(0, startedAt + index * command.stepSeconds * 1000 - performance.now()), undefined, { signal })
+        ]) : undefined;
+        const groupIssued: Promise<void>[] = [];
+        const pulses = plugs.map(async plug => {
+          let onIssued!: () => void;
+          const issued = new Promise<void>(resolve => { onIssued = resolve; });
+          groupIssued.push(issued);
+          try {
+            if (ready) await ready;
+            await this.manager.run(plug.id, { action: 'set', on: true, toggleAfter: command.pulseSeconds }, {
+              waitForWrite: true, signal, onIssued: command.action === 'wave' ? onIssued : undefined
+            });
+          } finally {
+            onIssued();
+          }
           await delay(command.pulseSeconds * 1000, undefined, { signal });
-          await this.manager.run(plug.id, { action: 'set', on: false }, true, signal);
+          await this.manager.run(plug.id, { action: 'set', on: false }, { waitForWrite: true, signal });
         });
+        previousGroupIssued = Promise.all(groupIssued);
+        return pulses;
       }));
     } catch (error) {
       if (!signal.aborted) throw error;
@@ -87,7 +96,9 @@ export class ShellySequenceController {
     this.running = 'stopping';
     this.publish();
     try {
-      await Promise.all(this.plugs.map(plug => this.manager.run(plug.id, { action: 'set', on: false }, true, run.signal)));
+      await Promise.all(this.plugs.map(plug => this.manager.run(plug.id, { action: 'set', on: false }, {
+        waitForWrite: true, signal: run.signal
+      })));
     } finally {
       this.finish(run);
     }

@@ -18,7 +18,7 @@ export function receiverShellyExecutor(
   receiverId: string, send: (id: string, packet: Message) => boolean, timeoutMs = 12000
 ) {
   const pending = new Map<string, Pending>();
-  const execute: ShellyExecutor = (id, operation) => new Promise((resolve, reject) => {
+  const execute: ShellyExecutor = (id, operation, onIssued) => new Promise((resolve, reject) => {
     const requestId = randomUUID();
     const timeout = setTimeout(() => finish(), timeoutMs);
     timeout.unref();
@@ -29,7 +29,8 @@ export function receiverShellyExecutor(
       else reject(new Error('Shelly receiver unavailable or device operation failed'));
     }
     pending.set(requestId, finish);
-    if (!send(receiverId, { type: 'shelly_execute', requestId, id, ...operation })) finish();
+    if (send(receiverId, { type: 'shelly_execute', requestId, id, ...operation })) onIssued?.();
+    else finish();
   });
   return {
     execute,
