@@ -101,15 +101,22 @@ disconnectButton.onclick = () => {
 // Camera presets
 const presetContainer = document.getElementById('presets')!;
 function renderPresets() {
-  presetContainer.replaceChildren(...scene.presets.map((p, i) => {
+  presetContainer.replaceChildren(...scene.presets.map((p, index) => {
     const btn = document.createElement('button');
     btn.className = 'btn';
     btn.textContent = p.name;
-    btn.onclick = () => scene.goToPreset(i);
+    btn.onclick = () => scene.goToPreset(index);
     if (p.name.startsWith('Ben')) btn.classList.add('ben-preset');
     return btn;
   }));
 }
+
+const splitButton = document.querySelector<HTMLButtonElement>('#split-view')!;
+splitButton.onclick = () => {
+  const split = splitButton.getAttribute('aria-pressed') !== 'true';
+  scene.setSplitView(split);
+  splitButton.setAttribute('aria-pressed', String(split));
+};
 
 const projectName = document.getElementById('project-name')!;
 const previewDetails = document.getElementById('preview-details')!;
@@ -223,11 +230,13 @@ const raycaster = new THREE.Raycaster();
 const mouse = new THREE.Vector2();
 
 container.addEventListener('mousemove', (e) => {
-  const rect = container.getBoundingClientRect();
-  mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-  mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  const hit = scene.pickView(e.clientX, e.clientY);
+  if (!hit) {
+    infoEl.style.display = 'none';
+    return;
+  }
 
-  raycaster.setFromCamera(mouse, scene.camera);
+  raycaster.setFromCamera(mouse.set(hit.x, hit.y), hit.camera);
   const intersects = raycaster.intersectObjects(scene.laserArray.group.children, false);
 
   const beam = controller.state.beams[intersects[0]?.object.userData.beamId];
@@ -241,3 +250,4 @@ container.addEventListener('mousemove', (e) => {
     infoEl.style.display = 'none';
   }
 });
+container.addEventListener('mouseleave', () => { infoEl.style.display = 'none'; });
