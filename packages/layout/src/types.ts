@@ -225,10 +225,30 @@ export interface SyncConfig {
   secrets: boolean;
 }
 
+export type ShellyGeneration = 1 | 2 | 3;
+
+export interface ShellyPlugConfig {
+  id: string;
+  label: string;
+  host: string;
+  channel: number;
+  generation?: ShellyGeneration | 'auto';
+  enabled: boolean;
+  group?: string;
+  order?: number;
+}
+
+export interface ShellyConfig {
+  plugs: ShellyPlugConfig[];
+  via?: 'direct' | 'receiver';
+  receiverId?: string;
+}
+
 export interface WavegridConfig {
   layout: LayoutSpec;
   stations?: StationConfig;
   aircraftLockout?: AircraftLockoutSettings;
+  shelly?: ShellyConfig;
   /**
    * 'auto' derives the run profile from the cannon count:
    * < `simpleModeMax` → 'simple' (one process, LAN-only, no sharding),

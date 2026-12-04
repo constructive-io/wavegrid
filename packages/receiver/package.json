@@ -43,6 +43,8 @@
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/lockout-permits": "workspace:*",
     "@wavegrid/osc": "workspace:*",
+    "@wavegrid/settings": "workspace:*",
+    "@wavegrid/shelly": "workspace:*",
     "ws": "^8.18.0",
     "@wavegrid/sandbox": "workspace:*"
   },

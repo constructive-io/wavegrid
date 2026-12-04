@@ -20,7 +20,10 @@ export type SecretName = keyof ProjectSecrets;
 export const SECRET_NAMES: SecretName[] = ['jwtSecret', 'receiverKey'];
 export const INTEGRATION_SECRET_NAMES = ['adsbLolApiKey', 'openSkyClientId', 'openSkyClientSecret'] as const;
 export type IntegrationSecretName = typeof INTEGRATION_SECRET_NAMES[number];
-type StoredSecrets = Partial<ProjectSecrets> & { integrations?: Partial<Record<IntegrationSecretName, string>> };
+type StoredSecrets = Partial<ProjectSecrets> & {
+  integrations?: Partial<Record<IntegrationSecretName, string>>;
+  shellyPasswords?: Record<string, string>;
+};
 
 const FILE_MODE = 0o600;
 
@@ -96,6 +99,17 @@ export function setIntegrationSecrets(paths: StorePaths, project: string, patch:
     else if (value !== undefined) integrations[name] = value;
   }
   writeSecrets(paths, project, { ...stored, integrations });
+}
+
+export function getShellyPassword(paths: StorePaths, project: string, plugId: string): string | undefined {
+  const passwords = readStoredSecrets(paths, project).shellyPasswords;
+  return passwords && Object.hasOwn(passwords, plugId) && typeof passwords[plugId] === 'string' ? passwords[plugId] : undefined;
+}
+
+export function setShellyPassword(paths: StorePaths, project: string, plugId: string, password: string): void {
+  if (!password) throw new Error('Shelly password cannot be empty');
+  const stored = readStoredSecrets(paths, project);
+  writeSecrets(paths, project, { ...stored, shellyPasswords: { ...stored.shellyPasswords, [plugId]: password } });
 }
 
 /**

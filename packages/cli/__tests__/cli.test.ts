@@ -21,6 +21,11 @@ describe('parseArgs', () => {
     expect(flags.flag).toBe(false);
   });
 
+  it.each(['2026', '0026', 'false'])('preserves project name %s literally', project => {
+    const { flags } = parseArgs(['shelly', 'status', 'x', '--project', project]);
+    expect(flags.project).toBe(project);
+  });
+
   it('expands short flag clusters', () => {
     const { flags } = parseArgs(['-hv']);
     expect(flags.h).toBe(true);
@@ -56,6 +61,17 @@ test('stations remove --help prints usage without removing a station', async () 
     if (previous === undefined) delete process.env.APPSTASH_BASE_DIR;
     else process.env.APPSTASH_BASE_DIR = previous;
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test.each([['on', 'x', '--help'], ['simulate', '-h']])('Shelly help skips action: %s', async (...args) => {
+  const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+  try {
+    await run(['shelly', ...args]);
+    expect(log).toHaveBeenCalledWith(expect.stringMatching(/^Usage: wavegrid shelly/));
+    expect(log).not.toHaveBeenCalledWith(expect.stringMatching(/listening/));
+  } finally {
+    log.mockRestore();
   }
 });
 

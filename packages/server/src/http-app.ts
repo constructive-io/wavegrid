@@ -19,6 +19,7 @@ import { signJwt, verifyJwt } from './jwt';
 export interface HttpAppOptions {
   /** Directory of the built UI (Vite `dist`). Static serving is skipped if unset/missing. */
   uiDir?: string | null;
+  shellyEnabled?: boolean;
   /**
    * Called after sessions were revoked through the API, so the embedding server
    * can drop the sockets those sessions are still holding open instead of
@@ -313,6 +314,7 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
         layout,
         numCannons: layout.count,
         gridColumns: layout.cols,
+        ...(opts.shellyEnabled ? { shellyEnabled: true } : {}),
         plugins
       });
       return;
