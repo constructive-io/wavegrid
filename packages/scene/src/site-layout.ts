@@ -1,3 +1,7 @@
+import type { Fixture, Layout } from '@wavegrid/layout/client';
+
+import type { Vector3 } from './types';
+
 export interface SitePoint {
   x: number;
   z: number;
@@ -31,14 +35,6 @@ export interface SiteLayout {
 }
 
 export const FRAME_DECK_HEIGHT = 0.75;
-
-export function fixtureFrames(frames: readonly SiteFrame[]): SiteFrame[] {
-  return [...frames].sort((a, b) => b.id.length - a.id.length);
-}
-
-export function findFixtureFrame(label: string, frames: readonly SiteFrame[]): SiteFrame | undefined {
-  return frames.find(({ id }) => label === id || label.startsWith(`${id}-`));
-}
 
 export function asObject(value: unknown, path: string): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -158,4 +154,41 @@ export function offsetPoint({ x, z, yaw }: SiteFootprint, right: number, depth: 
   const sin = Math.sin(yaw);
   const cos = Math.cos(yaw);
   return { x: x + right * cos + depth * sin, z: z - right * sin + depth * cos };
+}
+
+export function fixturesByFrame(layout: Layout, frames: readonly SiteFrame[]): Map<SiteFrame, Fixture[]> {
+  const sorted = [...frames].sort((a, b) => b.id.length - a.id.length);
+  const mounts = new Map(sorted.map(frame => [frame, [] as Fixture[]]));
+  for (const fixture of layout.fixtures) {
+    const frame = sorted.find(({ id }) => fixture.label === id || fixture.label.startsWith(`${id}-`));
+    if (!frame) throw new Error(`Fixture "${fixture.label}" has no matching site frame.`);
+    mounts.get(frame)!.push(fixture);
+  }
+  return mounts;
+}
+
+export function placeFixturesOnFrames(layout: Layout, frames: readonly SiteFrame[]): Vector3[] | undefined {
+  if (!frames.length) return undefined;
+  const positions: Vector3[] = [];
+  for (const [frame, mounted] of fixturesByFrame(layout, frames)) {
+    const xOffset = slotOffset(mounted.map(f => f.x), frame.width);
+    const depthOffset = slotOffset(mounted.map(f => f.y), frame.depth);
+    for (const f of mounted) {
+      const { x, z } = offsetPoint(frame, xOffset(f.x), -depthOffset(f.y));
+      if (!Number.isFinite(x) || !Number.isFinite(z)) {
+        throw new Error('The preview needs a layout with finite fixture positions.');
+      }
+      positions[f.index] = [x, FRAME_DECK_HEIGHT, z];
+    }
+  }
+  return positions;
+}
+
+function slotOffset(values: number[], length: number): (value: number) => number {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const slots = new Set(values).size;
+  if (slots <= 1) return () => 0;
+  const span = length * (slots - 1) / slots;
+  return value => ((value - min) / (max - min) - 0.5) * span;
 }

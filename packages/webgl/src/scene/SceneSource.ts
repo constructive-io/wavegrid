@@ -1,8 +1,7 @@
-import type { Layout, SceneEnvironment, SceneNode, SceneView } from '@wavegrid/layout/client';
+import type { Layout } from '@wavegrid/layout/client';
+import type { SceneEnvironment, SceneNode, SceneView } from '@wavegrid/scene';
 
 import type { InstallationConfig } from '../installation/BeamState';
-
-export type { SceneView } from '@wavegrid/layout/client';
 
 export interface PreviewScene {
   name: string;

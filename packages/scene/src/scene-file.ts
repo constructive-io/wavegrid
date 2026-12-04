@@ -1,45 +1,7 @@
-import { getPresetNames, resolveLayout } from './presets';
-import { asNumber, asObject, findFixtureFrame, fixtureFrames, parseSiteLayout, type SiteLayout } from './site-layout';
-import type { Layout, LayoutSpec } from './types';
+import { getPresetNames, type Layout, type LayoutSpec, resolveLayout } from '@wavegrid/layout/client';
 
-export type Vector3 = [number, number, number];
-
-export interface SceneView {
-  name: string;
-  position: Vector3;
-  target: Vector3;
-}
-
-export interface SceneEnvironment {
-  groundColor?: number;
-}
-
-export interface SceneNode {
-  name?: string;
-  position?: Vector3;
-  rotation?: Vector3;
-  scale?: Vector3;
-  children?: SceneNode[];
-  mesh?: {
-    shape:
-      | { kind: 'box'; size: Vector3 }
-      | { kind: 'cone'; radius: number; height: number; segments: number }
-      | { kind: 'ring'; innerRadius: number; outerRadius: number };
-    color: number;
-    powerId?: string;
-    unlit?: boolean;
-  };
-}
-
-export interface ParsedSceneFile {
-  name: string;
-  layout: Layout;
-  site?: SiteLayout;
-  positions?: Vector3[];
-  nodes: SceneNode[];
-  camera?: SceneView[];
-  environment: SceneEnvironment;
-}
+import { asNumber, asObject, parseSiteLayout, placeFixturesOnFrames } from './site-layout';
+import type { ParsedSceneFile, SceneNode, SceneView, Vector3 } from './types';
 
 export function parseSceneFile(raw: unknown): ParsedSceneFile {
   const file = asObject(raw, 'scene');
@@ -61,15 +23,11 @@ export function parseSceneFile(raw: unknown): ParsedSceneFile {
   if (camera?.length === 0) throw new Error('camera must have at least one view.');
   const environment = file.environment === undefined ? undefined : asObject(file.environment, 'environment');
   const groundColor = environment?.groundColor === undefined ? undefined : color(environment.groundColor, 'environment.groundColor');
-  if (site?.frames.length) {
-    const frames = fixtureFrames(site.frames);
-    for (const fixture of layout.fixtures) {
-      if (!findFixtureFrame(fixture.label, frames)) {
-        throw new Error(`Fixture "${fixture.label}" has no matching site frame.`);
-      }
-    }
-  }
-  return { name, layout, site, positions, nodes, camera, environment: { groundColor } };
+  return {
+    name, layout, siteLayout: site,
+    fixturePositions: positions ?? placeFixturesOnFrames(layout, site?.frames ?? []),
+    nodes, camera, environment: { groundColor }
+  };
 }
 
 function parseLayout(raw: unknown): Layout {
@@ -85,7 +43,7 @@ function parseLayout(raw: unknown): Layout {
     throw new Error('layout.topology must be grid, ring, filledRing or rings.');
   }
   const spec: LayoutSpec = {
-    kind: 'fixtures', topology: topology as LayoutSpec['topology'],
+    kind: 'fixtures', topology,
     id: optionalString(layout.id, 'layout.id'),
     name: optionalString(layout.name, 'layout.name'),
     perimeter: layout.perimeter === undefined ? undefined : list(layout.perimeter, 'layout.perimeter', index),
@@ -99,8 +57,7 @@ function parseLayout(raw: unknown): Layout {
       const col = optionalIndex(fixture.col, `${path}.col`);
       if ((row === undefined) !== (col === undefined)) throw new Error(`${path} must give both row and col or neither.`);
       return {
-        x: asNumber(fixture.x, `${path}.x`), y: asNumber(fixture.y, `${path}.y`), row, col,
-        kind: kind as 'cannon' | 'projector' | undefined,
+        x: asNumber(fixture.x, `${path}.x`), y: asNumber(fixture.y, `${path}.y`), row, col, kind,
         label: optionalString(fixture.label, `${path}.label`),
         ring: optionalIndex(fixture.ring, `${path}.ring`)
       };
@@ -135,7 +92,7 @@ function parseMesh(raw: unknown, path: string): NonNullable<SceneNode['mesh']> {
   if (unlit !== undefined && typeof unlit !== 'boolean') throw new Error(`${path}.unlit must be a boolean.`);
   const powerId = optionalString(mesh.powerId, `${path}.powerId`);
   if (unlit && powerId) throw new Error(`${path}.powerId requires a lit material.`);
-  return { color: color(mesh.color, `${path}.color`), unlit: unlit as boolean | undefined, powerId, shape: parseShape(mesh.shape, `${path}.shape`) };
+  return { color: color(mesh.color, `${path}.color`), unlit, powerId, shape: parseShape(mesh.shape, `${path}.shape`) };
 }
 
 function parseShape(raw: unknown, path: string): NonNullable<SceneNode['mesh']>['shape'] {

@@ -1,4 +1,4 @@
-import { FRAME_DECK_HEIGHT, type SceneNode, type SiteFootprint, type SiteLayout } from '@wavegrid/layout/client';
+import { FRAME_DECK_HEIGHT, type SceneNode, type SiteFootprint, type SiteLayout } from '@wavegrid/scene';
 
 import { type BeamFixture } from './BeamState';
 

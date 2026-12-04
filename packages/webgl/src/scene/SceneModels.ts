@@ -1,4 +1,4 @@
-import type { SceneNode } from '@wavegrid/layout/client';
+import type { SceneNode } from '@wavegrid/scene';
 import * as THREE from 'three';
 
 export function createSceneModels(nodes: SceneNode[]) {

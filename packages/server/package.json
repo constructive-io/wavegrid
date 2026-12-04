@@ -50,7 +50,8 @@
     "@wavegrid/shelly": "workspace:*",
     "@wavegrid/ui": "workspace:*",
     "ws": "^8.18.0",
-    "@wavegrid/sandbox": "workspace:*"
+    "@wavegrid/sandbox": "workspace:*",
+    "@wavegrid/scene": "workspace:*"
   },
   "devDependencies": {
     "@types/ws": "^8.5.13",

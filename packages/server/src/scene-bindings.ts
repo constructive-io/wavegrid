@@ -1,5 +1,6 @@
 import { type BindingIndex, resolveBindings } from '@wavegrid/fixture-bindings';
-import { findFixtureFrame, fixtureFrames, type Layout, type ParsedSceneFile, parseSceneFile, type SceneNode } from '@wavegrid/layout';
+import type { Layout } from '@wavegrid/layout';
+import { fixturesByFrame, type ParsedSceneFile, parseSceneFile, type SceneNode } from '@wavegrid/scene';
 import { readFileSync } from 'fs';
 import { dirname, resolve } from 'path';
 
@@ -40,18 +41,24 @@ export function loadFixtureBindings(
   const bindings = new Map<string, number[]>();
   let names: Set<string> | undefined;
   if (scene) {
-    const frames = fixtureFrames(scene.site?.frames ?? []);
+    const frames = scene.siteLayout?.frames ?? [];
     names = new Set(frames.map(frame => frame.id));
     addNodeNames(scene.nodes, names);
-    const mounted = new Map(scene.layout.fixtures.filter(fixture => fixture.kind === 'cannon')
-      .map(({ label }) => [label, findFixtureFrame(label, frames)]));
+    const mounted = new Map<string, string>();
+    if (frames.length) {
+      for (const [frame, fixtures] of fixturesByFrame(scene.layout, frames)) {
+        for (const fixture of fixtures) {
+          if (fixture.kind === 'cannon') mounted.set(fixture.label, frame.id);
+        }
+      }
+    }
     for (const fixture of layout.fixtures) {
       if (fixture.kind !== 'cannon') continue;
       const frame = mounted.get(fixture.label);
-      if (!frame) continue;
-      const indices = bindings.get(frame.id);
+      if (frame === undefined) continue;
+      const indices = bindings.get(frame);
       if (indices) indices.push(fixture.index);
-      else bindings.set(frame.id, [fixture.index]);
+      else bindings.set(frame, [fixture.index]);
     }
   }
   try {
