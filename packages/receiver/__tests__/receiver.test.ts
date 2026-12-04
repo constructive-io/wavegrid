@@ -1,5 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 
+import { mapGridIndex, resolveLayout } from '@wavegrid/layout';
 import { AIRCRAFT_PERMIT_POLL_MS, type AircraftPermitRequest, createPermitSigner, createPermitVerifier } from '@wavegrid/lockout-permits';
 
 import { CallbackOutput, ConsoleOutput, MultiOutput, WebSocketInput } from '../src/adapters';
@@ -302,6 +303,33 @@ describe('Receiver', () => {
       input.emit('command', { type: 'command', action: 'stationOverlay', cells: [{ idx: 4, h: 0, s: 0, b: 0 }] });
       input.emit('command', { type: 'command', action: 'calibrationPreview', grid: null });
       expect(r.getOutputState().map(c => c.b)).toEqual([0, 0]);
+    } finally {
+      r.stop();
+      jest.useRealTimers();
+    }
+  });
+
+  it.each([
+    { rotation: 0 as const, flipH: false, flipV: true },
+    { rotation: 90 as const, flipH: false, flipV: false },
+    { rotation: 270 as const, flipH: true, flipV: true }
+  ])('puts inverse-addressed paint on the bound cannon under %j', orientation => {
+    jest.useFakeTimers();
+    const layout = resolveLayout({ preset: 'interleaved-12x2' });
+    const input = new WebSocketInput({ url: 'ws://example.com:9999' });
+    jest.spyOn(input, 'connect').mockImplementation(() => {});
+    const r = new Receiver({ layout, input, output: new CallbackOutput(() => {}), alpha: 1 });
+    const color = { h: 120, s: 100, b: 80 };
+    r.start();
+    try {
+      input.emit('connected');
+      input.emit('command', { type: 'command', action: 'setOrientation', ...orientation });
+      const idx = mapGridIndex(0, layout.cols, layout.rows, orientation, true, layout.count);
+      if (orientation.rotation === 0) expect(layout.fixtures[idx].kind).toBe('projector');
+      input.emit('command', { type: 'command', action: 'paint', cells: [{ idx, ...color }] });
+      jest.advanceTimersByTime(40);
+      expect(r.getOutputState()[0]).toEqual(color);
+      expect(r.getOutputState().slice(1).every(cell => cell.b === 0)).toBe(true);
     } finally {
       r.stop();
       jest.useRealTimers();

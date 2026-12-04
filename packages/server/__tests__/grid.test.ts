@@ -140,12 +140,24 @@ describe('orientation transform', () => {
     expect(result).toBe(data); // same reference (early return)
   });
 
+  it.each([[12, 2, 24], [5, 5, 21]])('round-trips every fixture on a %ix%i grid with %i fixtures', (w, h, count) => {
+    for (const rotation of [0, 90, 180, 270] as const) {
+      const orient = { rotation, flipH: true, flipV: false };
+      for (let idx = 0; idx < count; idx++) {
+        const slot = mapGridToUi(idx, w, h, orient, count);
+        expect(slot).toBeGreaterThanOrEqual(0);
+        expect(slot).toBeLessThan(count);
+        expect(mapUiToGrid(slot, w, h, orient, count)).toBe(idx);
+      }
+    }
+  });
+
   it('remapGridForUi correctly remaps for 90° rotation', () => {
     const orient = { rotation: 90 as const, flipH: false, flipV: false };
     const data = Array.from({ length: 49 }, (_, i) => i);
     const result = remapGridForUi(data, cols, rows, orient);
-    // Grid index 0 should appear at UI index mapGridToUi(0, ...)
-    const uiIdx = mapGridToUi(0, cols, rows, orient);
+    // Show index 0 is rendered at the same destination as the receiver.
+    const uiIdx = mapUiToGrid(0, cols, rows, orient);
     expect(result[uiIdx]).toBe(0);
     // Every grid value should be reachable
     expect(result).toHaveLength(49);

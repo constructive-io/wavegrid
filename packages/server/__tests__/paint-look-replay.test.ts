@@ -78,6 +78,29 @@ describe('Paint look replay after a brain restart', () => {
   const operator = (port: number) => connect(port, `token=${signJwt('operator')}`);
   const receiver = (port: number) => connect(port, `key=${receiverKey}`);
 
+  it.each([0.5, 0])('replays only the original static paint at master brightness %s', async value => {
+    const port = await start();
+    const ui = operator(port);
+    const live = receiver(port);
+    await until(ui.packets, looksState);
+    await until(live.packets, looksState);
+    const stroke = { h: 120, s: 100, b: 80 };
+    ui.send({ type: 'cannon', index: 0, ...stroke });
+    await until(live.packets, packet => packet.action === 'paint');
+    ui.send({ type: 'master_brightness', value });
+    await until(live.packets, packet => packet.action === 'setBrightness' && packet.value === value * 100);
+
+    const joining = receiver(port);
+    await until(joining.packets, looksState);
+    const paint = joining.packets.findIndex(packet => packet.action === 'paint');
+    expect(paint).toBeGreaterThan(0);
+    expect(joining.packets.slice(0, paint)).toContainEqual({
+      type: 'command', action: 'setBrightness', value: value * 100
+    });
+    expect((joining.packets[paint].cells as { idx: number; b: number }[]).filter(cell => cell.b > 0))
+      .toEqual([{ idx: 0, ...stroke }]);
+  });
+
   it('hands the active Paint look and its latest params to a newly connected receiver', async () => {
     const port = await start();
     const ui = operator(port);

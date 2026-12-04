@@ -7,7 +7,7 @@
  */
 
 import { applyScene, evaluateAnimation, setTarget } from '@wavegrid/animations';
-import type { Layout } from '@wavegrid/layout';
+import { type Layout, mapGridIndex } from '@wavegrid/layout';
 
 import { AnimationState, CommandMessage, createDefaultAnimationState, Rotation } from './command-types';
 import { FilteredCannon } from './filter';
@@ -198,24 +198,8 @@ export function remapGridForOutput<T>(grid: T[], columns: number, rows: number, 
   if (state.rotation === 0 && !state.flipH && !state.flipV) return grid;
   const result = new Array<T>(grid.length);
   for (let li = 0; li < grid.length; li++) {
-    let r = Math.floor(li / columns);
-    let c = li % columns;
-
-    if (state.flipH) c = columns - 1 - c;
-    if (state.flipV) r = rows - 1 - r;
-
-    let gr: number, gc: number;
-    switch (state.rotation) {
-    case 90:  gr = c;               gc = rows - 1 - r;     break;
-    case 180: gr = rows - 1 - r;    gc = columns - 1 - c;  break;
-    case 270: gr = columns - 1 - c; gc = r;                break;
-    default:  gr = r;               gc = c;                break;
-    }
-
-    const pi = gr * columns + gc;
-    if (pi >= 0 && pi < grid.length) {
-      result[pi] = grid[li];
-    }
+    const pi = mapGridIndex(li, columns, rows, state, false, grid.length);
+    result[pi] = grid[li];
   }
   return result;
 }

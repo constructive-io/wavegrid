@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 
 import type { CannonColor, Orientation } from '@/lib/use-socket';
+import { canvasPoint, orientationToCss } from '@/lib/view-orientation';
 
 export type GridMode = 'paint' | 'pool' | 'gradient' | 'drops' | 'scenes' | 'animations' | 'audio' | 'video' | 'flags' | 'pride' | 'grace' | 'patterns' | 'playlist' | 'sequences';
 
@@ -82,16 +83,6 @@ function layoutAspect(fixtures: FixturePos[] | undefined, count: number): number
   if (!Number.isFinite(aspect) || aspect <= 0) return 1;
   // Within ~15% of square: keep the classic square canvas.
   return aspect > 1.15 || aspect < 1 / 1.15 ? aspect : 1;
-}
-
-function orientationToCss(o: Orientation): string {
-  const parts: string[] = [];
-  // Counter-rotate: remapGridForUi rotates data CCW by θ, so rotate CW by θ to undo
-  if (o.rotation !== 0) parts.push(`rotate(${o.rotation}deg)`);
-  // Counter-flip
-  if (o.flipH) parts.push('scaleX(-1)');
-  if (o.flipV) parts.push('scaleY(-1)');
-  return parts.length > 0 ? parts.join(' ') : 'none';
 }
 
 function hslStr(h: number, s: number, l: number): string {
@@ -358,30 +349,9 @@ export function GridDisplay({
     const { canvasW, canvasH } = sizeRef.current;
     const { centers, cellSize } = geomRef.current;
 
-    // Convert client coords to canvas coords (0..canvasW, 0..canvasH)
-    let x = (clientX - rect.left) * (canvasW / rect.width);
-    let y = (clientY - rect.top) * (canvasH / rect.height);
-
-    // If viewFlip is active, undo the CSS transform on the coordinates.
-    // CSS transform order (right-to-left): scaleY → scaleX → rotate(+θ)
-    // Inverse (applied left-to-right): rotate(-θ) → scaleX → scaleY
-    if (viewFlip) {
-      const halfW = canvasW / 2;
-      const halfH = canvasH / 2;
-      // 1. Undo rotation: CSS applied rotate(-θ), so rotate by +θ
-      if (viewFlip.rotation !== 0) {
-        const rad = (viewFlip.rotation * Math.PI) / 180;
-        const cos = Math.cos(rad);
-        const sin = Math.sin(rad);
-        const dx = x - halfW;
-        const dy = y - halfH;
-        x = halfW + dx * cos + dy * sin;
-        y = halfH - dx * sin + dy * cos;
-      }
-      // 2. Undo flips (self-inverse)
-      if (viewFlip.flipH) x = canvasW - x;
-      if (viewFlip.flipV) y = canvasH - y;
-    }
+    const [dx, dy] = canvasPoint(clientX - (rect.left + rect.width / 2), clientY - (rect.top + rect.height / 2), viewFlip);
+    const x = canvasW / 2 + dx;
+    const y = canvasH / 2 + dy;
 
     // Pick the nearest fixture within a cell radius.
     if (cellSize <= 0 || centers.length === 0) return -1;
