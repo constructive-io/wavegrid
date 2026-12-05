@@ -11,6 +11,7 @@ const project: ProjectFile = {
   config: {
     scene: 'rig.scene.json',
     layout: { kind: 'ring', count: 2 },
+    jetstream: { plugs: [{ id: 'foh', label: 'Front of house', host: 'plug.local', enabled: true }] },
     osc: {
       routing: {
         targets: { a: { type: 'beyond', host: 'example.invalid', port: 9876 } },

@@ -60,6 +60,8 @@ pnpm build
 | `packages/cli` | `@wavegrid/cli` | `wavegrid` CLI — projects, settings, start, doctor |
 | `packages/receiver` | `@wavegrid/receiver` | Receiver brain — LP filter, sine fallback, pluggable adapter pattern |
 | `packages/osc` | `@wavegrid/osc` | OSC output adapters for BEYOND and FB4 laser hardware |
+| [`packages/jetstream`](packages/jetstream/README.md) | `@wavegrid/jetstream` | Jetstream MSP150 local control over Tasmota HTTP or Tuya LAN |
+| [`packages/jetstream-ui`](packages/jetstream-ui/README.md) | `@wavegrid/jetstream-ui` | Touch-first operator controls and energy telemetry |
 | `packages/webgl` | `@wavegrid/webgl` | Three.js 3D Civic Center viewer — volumetric laser beams, bloom, camera presets |
 
 | Tool | Description |

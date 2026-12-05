@@ -45,6 +45,7 @@
     "@wavegrid/osc": "workspace:*",
     "@wavegrid/sandbox": "workspace:*",
     "@wavegrid/settings": "workspace:*",
+    "@wavegrid/jetstream": "workspace:*",
     "@wavegrid/shelly": "workspace:*",
     "@wavegrid/stations": "workspace:*",
     "ws": "^8.18.0"

@@ -50,6 +50,7 @@
     "@wavegrid/sandbox": "workspace:*",
     "@wavegrid/scene": "workspace:*",
     "@wavegrid/settings": "workspace:*",
+    "@wavegrid/jetstream": "workspace:*",
     "@wavegrid/shelly": "workspace:*",
     "@wavegrid/stations": "workspace:*",
     "@wavegrid/ui": "workspace:*",

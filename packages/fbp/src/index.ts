@@ -29,7 +29,7 @@ const LOCAL_FIELDS = new Set([
   'restartSnapshot', 'secrets', 'selectedCamera', 'selection', 'sessions', 'users', 'viewState'
 ]);
 
-const OUTPUT_FIELDS = ['aircraftLockout', 'osc', 'shelly'];
+const OUTPUT_FIELDS = ['aircraftLockout', 'jetstream', 'osc', 'shelly'];
 const VALUE_PORT = { name: 'layout', type: 'object' };
 
 function object(value: unknown): value is Fields {

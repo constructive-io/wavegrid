@@ -28,6 +28,7 @@
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/pool": "workspace:*",
     "@wavegrid/settings": "workspace:*",
+    "@wavegrid/jetstream-ui": "workspace:*",
     "@wavegrid/shelly-ui": "workspace:*",
     "@wavegrid/stations": "workspace:*",
     "@wavegrid/tablet-controller": "workspace:*",
