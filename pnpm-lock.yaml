@@ -108,8 +108,8 @@ importers:
         specifier: workspace:*
         version: link:../scene-viewer/dist
       blocks-renderer:
-        specifier: ^0.4.8
-        version: 0.4.8(react@19.2.7)
+        specifier: ^0.5.0
+        version: 0.5.0(react@19.2.7)
       blocks-schema:
         specifier: ^0.5.7
         version: 0.5.7
@@ -149,8 +149,8 @@ importers:
         specifier: workspace:*
         version: link:../vim3d/dist
       blocks-renderer:
-        specifier: ^0.4.8
-        version: 0.4.8(react@19.2.7)
+        specifier: ^0.5.0
+        version: 0.5.0(react@19.2.7)
       blocks-schema:
         specifier: ^0.5.7
         version: 0.5.7
@@ -466,8 +466,8 @@ importers:
         specifier: ^1.0.0
         version: 1.7.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@constructive-io/ui':
-        specifier: ^0.16.1
-        version: 0.16.1(46d61b97cbfecd315b51487ed35d674e)
+        specifier: ^0.17.0
+        version: 0.17.0(46d61b97cbfecd315b51487ed35d674e)
       '@wavegrid/aircraft-lockout':
         specifier: workspace:*
         version: link:../aircraft-lockout/dist
@@ -898,8 +898,8 @@ importers:
         specifier: workspace:*
         version: link:../tablet-controller/dist
       blocks-renderer:
-        specifier: ^0.4.8
-        version: 0.4.8(react@19.2.7)
+        specifier: ^0.5.0
+        version: 0.5.0(react@19.2.7)
       react:
         specifier: ^19.1.0
         version: 19.2.7
@@ -1321,10 +1321,10 @@ packages:
         integrity: sha512-0hYQ8SB4Db5zvZB4axdMHGwEaQjkZzFjQiN9LVYvIFB2nSUHW9tYpxWriPrWDASIxiaXax83REcLxuSdnGPZtw==,
       }
 
-  '@constructive-io/ui@0.16.1':
+  '@constructive-io/ui@0.17.0':
     resolution:
       {
-        integrity: sha512-P8twEXNzzfcHlU6j3SzpXM42pqNq8WuwVYAsBCX85j74xxeiMW9/M3eC3SnvenBBe8dsEH6LU7ky+6sJoLI22Q==,
+        integrity: sha512-GA/0fGIhP0VfzniBW/qWtsnDtTo4BjsgqtWAVSq01OOrLy47tuHCV92eMtMO31eylVQR/QDBNZLhlKmcC6MG9g==,
       }
     engines: { node: '>=18.0.0' }
     peerDependencies:
@@ -1539,6 +1539,7 @@ packages:
     resolution:
       {
         gitHosted: true,
+        integrity: sha512-MXgzlTDEEndJB3TBbvd5uFQO/8gaINo1Hfen8vef5rq/VHVPeB63uuv/uO5+8GFsAJ/rauu6XB79S6K4+aXc+w==,
         tarball: https://codeload.github.com/electron/node-gyp/tar.gz/06b29aafb7708acef8b3669835c8a7857ebc92d2,
       }
     version: 10.2.0-electron.1
@@ -5158,10 +5159,10 @@ packages:
         integrity: sha512-1W07cM9gS6DcLperZfFSj+bWLtaPGSOHWhPiGzXmvVJbRLdG82sH/Kn8EtW1VqWVA54AKf2h5k5BbnIbwF3h6w==,
       }
 
-  blocks-renderer@0.4.8:
+  blocks-renderer@0.5.0:
     resolution:
       {
-        integrity: sha512-V5r87hnGUfReKPVAB/0JoWofdqIA8xDs6aPmDbdm7wl72aVFCA/3jzC/SifDB6IFSncVqmG5TRflpC/uay4vEA==,
+        integrity: sha512-9pyjxk/vyutvctCSdzHKNcBvRGuLIGmiC9PeqA5Grx2UuAMQtGp1hyQU4SZZLOVmcOBH2+Xyc8Fv7fqmuqfrHw==,
       }
     engines: { node: '>=24.0.0' }
     peerDependencies:
@@ -12406,7 +12407,7 @@ snapshots:
 
   '@bcoe/v8-coverage@0.2.3': {}
 
-  '@constructive-io/ui@0.16.1(46d61b97cbfecd315b51487ed35d674e)':
+  '@constructive-io/ui@0.17.0(46d61b97cbfecd315b51487ed35d674e)':
     dependencies:
       '@base-ui/react': 1.7.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
       '@internationalized/date': 3.12.4
@@ -15093,7 +15094,7 @@ snapshots:
       inherits: 2.0.4
       readable-stream: 3.6.2
 
-  blocks-renderer@0.4.8(react@19.2.7):
+  blocks-renderer@0.5.0(react@19.2.7):
     dependencies:
       blocks-schema: 0.5.7
       json-renderer: 0.4.6
