@@ -12,7 +12,16 @@
       "require": "./index.js"
     }
   },
-  "publishConfig": { "access": "public", "directory": "dist" },
+  "license": "SEE LICENSE IN LICENSE",
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/wavegrid",
+    "directory": "packages/shelly-ui"
+  },
   "scripts": {
     "clean": "makage clean",
     "build": "makage build",
@@ -21,8 +30,12 @@
     "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --fix",
     "test": "jest --passWithNoTests"
   },
-  "dependencies": { "@wavegrid/shelly": "workspace:*" },
-  "peerDependencies": { "react": "^19.1.0" },
+  "dependencies": {
+    "@wavegrid/shelly": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.1.0"
+  },
   "devDependencies": {
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",

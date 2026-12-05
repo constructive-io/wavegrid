@@ -1,0 +1,114 @@
+name: Publish npm packages
+
+on:
+  push:
+    tags:
+      - '@wavegrid/*@*'
+  workflow_dispatch:
+    inputs:
+      package:
+        description: 'Package name (e.g. @wavegrid/scene), comma-separated list, or empty for all'
+        required: false
+        default: ''
+        type: string
+      tag:
+        description: 'npm dist-tag (leave empty for auto: latest for stable, prerelease channel for prereleases)'
+        required: false
+        default: ''
+        type: string
+      skip_unregistered:
+        description: 'Skip packages not yet published on npm (no OIDC trusted publisher yet)'
+        required: false
+        default: true
+        type: boolean
+      dry_run:
+        description: 'Run with --dry-run without publishing to npm'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: npm-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify tagged commit is on main
+        if: github.event_name == 'push'
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Tagged commit $(git rev-parse HEAD) is not on main; refusing to publish."
+            exit 1
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      # Do NOT set registry-url or NODE_AUTH_TOKEN: npm >= 11.5.1 authenticates
+      # directly via GitHub Actions OIDC trusted publishing and generates
+      # Sigstore provenance automatically.
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Upgrade npm for OIDC trusted publishing (>= 11.5.1)
+        run: |
+          npm install -g npm@latest
+          npm --version
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate publish metadata
+        run: pnpm run check:publish
+
+      - name: Build
+        run: pnpm build
+
+      - name: Publish via npm OIDC
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_PACKAGE: ${{ inputs.package }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_SKIP_UNREGISTERED: ${{ inputs.skip_unregistered }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=()
+          if [ "$EVENT_NAME" = "push" ]; then
+            args+=(--from-tag "$REF_NAME")
+          else
+            if [ -n "$INPUT_PACKAGE" ]; then
+              args+=(--package "$INPUT_PACKAGE")
+            fi
+            if [ -n "$INPUT_TAG" ]; then
+              args+=(--tag "$INPUT_TAG")
+            fi
+            if [ "$INPUT_SKIP_UNREGISTERED" = "true" ]; then
+              args+=(--skip-unregistered)
+            fi
+            if [ "$INPUT_DRY_RUN" = "true" ]; then
+              args+=(--dry-run)
+            fi
+          fi
+          node deploy/publish-oidc.js "${args[@]}"

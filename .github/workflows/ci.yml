@@ -42,6 +42,11 @@ jobs:
       - name: Test traffic toolkit
         run: python3 -m unittest discover -s tools/traffic/lib -p '*_test.py'
 
+      - name: Check npm publish metadata and OIDC helper
+        run: |
+          pnpm run check:publish
+          node --test deploy/publish-oidc.test.js
+
   build-windows:
     runs-on: windows-latest
 

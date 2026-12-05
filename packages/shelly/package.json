@@ -17,7 +17,16 @@
       "require": "./timing.js"
     }
   },
-  "publishConfig": { "access": "public", "directory": "dist" },
+  "license": "SEE LICENSE IN LICENSE",
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/wavegrid",
+    "directory": "packages/shelly"
+  },
   "scripts": {
     "clean": "makage clean",
     "build": "makage build",
@@ -30,5 +39,7 @@
     "@wavegrid/extensions": "workspace:*",
     "@wavegrid/layout": "workspace:*"
   },
-  "devDependencies": { "makage": "^0.3.0" }
+  "devDependencies": {
+    "makage": "^0.3.0"
+  }
 }

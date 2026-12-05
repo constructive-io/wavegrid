@@ -5,7 +5,16 @@
   "main": "index.js",
   "module": "esm/index.js",
   "types": "index.d.ts",
-  "publishConfig": { "access": "public", "directory": "dist" },
+  "license": "SEE LICENSE IN LICENSE",
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/wavegrid",
+    "directory": "packages/stations"
+  },
   "scripts": {
     "clean": "makage clean",
     "build": "makage build",
@@ -14,6 +23,11 @@
     "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --fix",
     "test": "jest --passWithNoTests"
   },
-  "dependencies": { "@wavegrid/extensions": "workspace:*", "@wavegrid/fixture-bindings": "workspace:*" },
-  "devDependencies": { "makage": "^0.3.0" }
+  "dependencies": {
+    "@wavegrid/extensions": "workspace:*",
+    "@wavegrid/fixture-bindings": "workspace:*"
+  },
+  "devDependencies": {
+    "makage": "^0.3.0"
+  }
 }
