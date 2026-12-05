@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.1.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/webgl@1.0.1...@wavegrid/webgl@1.1.0) (2026-12-05)
+
+### Bug Fixes
+
+- **webgl:** never fall back to the default grid for vim3d scenes ([#198](https://github.com/constructive-io/wavegrid/issues/198)) ([9e657c0](https://github.com/constructive-io/wavegrid/commit/9e657c0bd516cbd8cd85eb35d058f88abd336206))
+
+### Features
+
+- **scene-viewer:** extract embeddable Three.js viewer from webgl ([#203](https://github.com/constructive-io/wavegrid/issues/203)) ([a19e4bd](https://github.com/constructive-io/wavegrid/commit/a19e4bd34266c0388f81fe086ee6fc46c6e844d8))
+- **vim3d:** load vim3d scene files in the 3D viewer ([#195](https://github.com/constructive-io/wavegrid/issues/195)) ([b3f6223](https://github.com/constructive-io/wavegrid/commit/b3f62231dd37d2e2efbce60560105e8fd39ac16c))
+- **webgl:** load the 3D viewer from scene files ([#193](https://github.com/constructive-io/wavegrid/issues/193)) ([5afb1c2](https://github.com/constructive-io/wavegrid/commit/5afb1c24807db50d93790d170ee5b5007b02bcf7))
+- **webgl:** render project layouts and site props in the 3D viewer ([#190](https://github.com/constructive-io/wavegrid/issues/190)) ([d82baab](https://github.com/constructive-io/wavegrid/commit/d82baab28a2d34953b503f3bf7f54cf8a2387bfa))
+
 ## [1.0.1](https://github.com/constructive-io/Illuminate/compare/@wavegrid/webgl@1.0.0...@wavegrid/webgl@1.0.1) (2026-08-09)
 
 **Note:** Version bump only for package @wavegrid/webgl

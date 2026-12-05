@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/lockout-permits",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Signed, challenge-bound lockout leases for WaveGrid",
   "main": "index.js",
   "module": "esm/index.js",

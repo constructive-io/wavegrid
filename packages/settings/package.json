@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/settings",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "author": "Dan Lynch <pyramation@gmail.com>",
   "description": "Centralized Wavegrid settings — appstash-backed projects, secrets, and users; one store shared by the CLI, server, receiver and UI",
   "main": "index.js",
@@ -51,10 +51,10 @@
     "secrets"
   ],
   "dependencies": {
-    "@wavegrid/fixture-bindings": "workspace:*",
-    "@wavegrid/stations": "workspace:*",
     "@wavegrid/animations": "workspace:*",
+    "@wavegrid/fixture-bindings": "workspace:*",
     "@wavegrid/layout": "workspace:*",
+    "@wavegrid/stations": "workspace:*",
     "appstash": "^0.8.0"
   },
   "devDependencies": {

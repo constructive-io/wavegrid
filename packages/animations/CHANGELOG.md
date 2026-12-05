@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.3.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/animations@1.2.0...@wavegrid/animations@1.3.0) (2026-12-05)
+
+### Features
+
+- register built-in UI tabs with layout visibility conditions ([b4fcf2c](https://github.com/constructive-io/wavegrid/commit/b4fcf2c0a23b6e6e5dee5e19570887f342425aa7))
+
 # [1.2.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/animations@1.1.0...@wavegrid/animations@1.2.0) (2026-11-22)
 
 ### Features

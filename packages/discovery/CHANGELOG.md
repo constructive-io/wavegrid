@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.1.1](https://github.com/constructive-io/wavegrid/compare/@wavegrid/discovery@1.1.0...@wavegrid/discovery@1.1.1) (2026-12-05)
+
+### Bug Fixes
+
+- make Wavegrid package exports work in Node ([#205](https://github.com/constructive-io/wavegrid/issues/205)) ([e4bfd19](https://github.com/constructive-io/wavegrid/commit/e4bfd195a4832e4577f74083bba9dfb5ff695663))
+
 # 1.1.0 (2026-08-09)
 
 ### Features

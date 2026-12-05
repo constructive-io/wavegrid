@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/tablet-controller",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Headless Wavegrid Paint controls and socket messages",
   "main": "index.js",
   "module": "esm/index.js",

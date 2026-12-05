@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/stations",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Station configuration, policy and paint compositing for WaveGrid",
   "main": "index.js",
   "module": "esm/index.js",

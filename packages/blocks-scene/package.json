@@ -1,12 +1,15 @@
 {
   "name": "@wavegrid/blocks-scene",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Constructive Blocks adapter for Wavegrid scene previews",
   "main": "index.js",
   "module": "esm/index.js",
   "types": "index.d.ts",
   "license": "SEE LICENSE IN LICENSE",
-  "publishConfig": { "access": "public", "directory": "dist" },
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/constructive-io/wavegrid",

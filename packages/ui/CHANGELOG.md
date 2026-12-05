@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.5.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/ui@1.4.0...@wavegrid/ui@1.5.0) (2026-12-05)
+
+### Bug Fixes
+
+- diff plugin parameter updates against brain state ([0e8b3c9](https://github.com/constructive-io/wavegrid/commit/0e8b3c9fdb067ad98fb05509340e7656d25e0833))
+- limit plugin updates to explicitly changed params ([72169a5](https://github.com/constructive-io/wavegrid/commit/72169a5a8459596523f4e522de10193ef541a5c6))
+- proxy plugin assets in UI development ([9497794](https://github.com/constructive-io/wavegrid/commit/94977943067bb1827c3267c69cdb08fcae90879d))
+- reject reserved plugin parameter names ([b2e0bf1](https://github.com/constructive-io/wavegrid/commit/b2e0bf12b36d69551723f17bd2a3f8dd418ea439))
+
+### Features
+
+- register built-in UI tabs with layout visibility conditions ([b4fcf2c](https://github.com/constructive-io/wavegrid/commit/b4fcf2c0a23b6e6e5dee5e19570887f342425aa7))
+- render project plugin tabs and declarative controls ([827a233](https://github.com/constructive-io/wavegrid/commit/827a2333f08a6feaa7a86ca9aae9b96d7e53e510))
+- **shelly:** smart plug control with burst and wave sequences ([#189](https://github.com/constructive-io/wavegrid/issues/189)) ([0ba747a](https://github.com/constructive-io/wavegrid/commit/0ba747a7e646dbc4d281a85c15aa63229e680dc8))
+
 # [1.4.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/ui@1.3.0...@wavegrid/ui@1.4.0) (2026-11-22)
 
 ### Bug Fixes

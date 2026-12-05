@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/server",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "author": "Dan Lynch <pyramation@gmail.com>",
   "description": "7×7 RGB grid simulator with smooth transitions",
   "main": "index.js",
@@ -38,21 +38,21 @@
     "7x7"
   ],
   "dependencies": {
-    "@wavegrid/fixture-bindings": "workspace:*",
     "@wavegrid/aircraft-lockout": "workspace:*",
-    "@wavegrid/stations": "workspace:*",
     "@wavegrid/animations": "workspace:*",
     "@wavegrid/discovery": "workspace:*",
     "@wavegrid/extensions": "workspace:*",
-    "@wavegrid/lockout-permits": "workspace:*",
+    "@wavegrid/fixture-bindings": "workspace:*",
     "@wavegrid/layout": "workspace:*",
+    "@wavegrid/lockout-permits": "workspace:*",
     "@wavegrid/pool": "workspace:*",
+    "@wavegrid/sandbox": "workspace:*",
+    "@wavegrid/scene": "workspace:*",
     "@wavegrid/settings": "workspace:*",
     "@wavegrid/shelly": "workspace:*",
+    "@wavegrid/stations": "workspace:*",
     "@wavegrid/ui": "workspace:*",
-    "ws": "^8.18.0",
-    "@wavegrid/sandbox": "workspace:*",
-    "@wavegrid/scene": "workspace:*"
+    "ws": "^8.18.0"
   },
   "devDependencies": {
     "@types/ws": "^8.5.13",

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.5.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/receiver@1.4.0...@wavegrid/receiver@1.5.0) (2026-12-05)
+
+### Features
+
+- sandbox brain pattern previews with shared QuickJS runtime ([93ad39c](https://github.com/constructive-io/wavegrid/commit/93ad39cdc5a3402bf46c8d5555424794328eed70))
+- **shelly:** smart plug control with burst and wave sequences ([#189](https://github.com/constructive-io/wavegrid/issues/189)) ([0ba747a](https://github.com/constructive-io/wavegrid/commit/0ba747a7e646dbc4d281a85c15aa63229e680dc8))
+
 # [1.4.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/receiver@1.3.0...@wavegrid/receiver@1.4.0) (2026-11-22)
 
 ### Features

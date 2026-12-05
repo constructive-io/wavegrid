@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/cli",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "author": "Dan Lynch <pyramation@gmail.com>",
   "description": "wavegrid CLI — scaffold a layout config and run an installation (server + receiver, in-process) from a single command",
   "main": "index.js",
@@ -42,7 +42,6 @@
   ],
   "dependencies": {
     "@wavegrid/aircraft-lockout": "workspace:*",
-    "@wavegrid/stations": "workspace:*",
     "@wavegrid/discovery": "workspace:*",
     "@wavegrid/doctor": "workspace:*",
     "@wavegrid/layout": "workspace:*",
@@ -51,6 +50,7 @@
     "@wavegrid/server": "workspace:*",
     "@wavegrid/settings": "workspace:*",
     "@wavegrid/shelly": "workspace:*",
+    "@wavegrid/stations": "workspace:*",
     "confstash": "^0.1.2",
     "inquirerer": "^4.9.7",
     "ws": "^8.18.0",
