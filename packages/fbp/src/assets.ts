@@ -9,6 +9,7 @@ type Card = PluginTab['cards'][number];
 type Control = Card['controls'][number];
 type ParamControl = Exclude<Control, { type: 'button' }>;
 type CardControl = { param: string; type: ParamControl['type'] } | Extract<Control, { type: 'button' }>;
+type DecodeValues = (fields: Record<string, unknown>) => Record<string, unknown>;
 
 export interface PluginCardStorage {
   pluginId?: string;
@@ -145,21 +146,23 @@ function orderedInstances(order: unknown, nodes: readonly Node[], accepts: (node
   });
 }
 
-export function decodeLightMaps(order: unknown, graph: Graph, nodes: readonly Node[]): ProjectFileLightMap[] {
+export function decodeLightMaps(
+  order: unknown, graph: Graph, nodes: readonly Node[], decode: DecodeValues
+): ProjectFileLightMap[] {
   return orderedInstances(order, nodes, node => node.type === LIGHT_MAP).map(node => {
     const definition = findDefinition(graph, node);
     if (!definition?.graph) throw new Error(`Missing definition for Wavegrid light map "${node.name}".`);
-    return { ...values(node), ...paramValues(node, definition.props ?? []) } as unknown as ProjectFileLightMap;
+    return decode({ ...values(node), ...paramValues(node, definition.props ?? []) }) as unknown as ProjectFileLightMap;
   });
 }
 
-export function decodePluginCards(order: unknown, graph: Graph, nodes: readonly Node[]): PluginCardStorage[] {
+export function decodePluginCards(order: unknown, graph: Graph, nodes: readonly Node[], decode: DecodeValues): PluginCardStorage[] {
   return orderedInstances(order, nodes, isCard).map(node => {
     const fields = findDefinition(graph, node)?.props;
-    const stored = values(node);
+    const stored = decode(values(node));
     if (!fields || typeof stored['plugin-path'] !== 'string' || typeof stored['tab-id'] !== 'string' ||
       typeof stored['card-title'] !== 'string' || !Array.isArray(stored['card-controls'])) throw new Error(`Invalid Wavegrid card "${node.name}".`);
-    const params = paramValues(node, fields);
+    const params = decode(paramValues(node, fields));
     const controls = (stored['card-controls'] as CardControl[]).map(control =>
       control.type === 'button' ? control : { ...control, default: params[control.param] } as ParamControl);
     const [category, id] = node.type.split(':');
@@ -182,5 +185,5 @@ export function storageAssetForm(graph: Graph, node: Node): {
   if (!definition?.graph || !definition.props?.length || (node.type !== LIGHT_MAP && !isCard(node))) return undefined;
   const fields = definition.props;
   const schema = paramsSchema(fields);
-  return { schema, layout: paramsLayout(fields), values: paramValues(node, fields), document: schemaToDocument({ ...schema }) };
+  return { schema, layout: paramsLayout(fields), values: paramValues(node, fields, ref => ref), document: schemaToDocument({ ...schema }) };
 }

@@ -30,7 +30,8 @@ const project: ProjectFile = {
     }
   },
   looks: [{ id: 'saved', name: 'Saved', params: { stops: [2, 1] } }],
-  plugins: [{ path: 'plugins/demo' }]
+  plugins: [{ path: 'plugins/demo' }],
+  literal: { preserved: true }
 };
 
 const scene: SceneFileV1 = {
