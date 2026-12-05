@@ -12,11 +12,6 @@ export interface CameraPreset {
   tablet?: true;
 }
 
-export function getPresetPolarLimit({ position, target }: Omit<CameraPreset, 'ref'>): number {
-  const offset = new THREE.Vector3().subVectors(position, target);
-  return Math.max(Math.PI * 0.95, new THREE.Spherical().setFromVector3(offset).phi);
-}
-
 export function getSceneCameraPresets(views: SceneView[]): CameraPreset[] {
   return views.map(({ name, position, target }) => ({
     ref: name, name, position: new THREE.Vector3(...position), target: new THREE.Vector3(...target)

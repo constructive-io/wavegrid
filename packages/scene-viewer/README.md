@@ -19,3 +19,11 @@ Mount in a browser with WebGL support. Give the container a size and set
 `update` replaces the scene and resets fixture visuals to defaults;
 `updateState` supplies live or simulated fixture values without rebuilding the
 scene. Dispose the viewer when the host unmounts.
+
+Use the optional `orbit` viewer settings to tune static and demo exploration:
+`floorY` (default 0 in scene units), `minDistanceRatio` (0.02) and
+`maxDistanceRatio` (1.25) relative to the static rig or playback scene's
+bounding-box diagonal, and `dampingFactor` (0.18). The zoom range includes the
+starting distance, so authored presets and playback cameras retain their framing.
+Orbiting and zooming respect the floor without moving the focus point.
+Panning stops both the camera and its focus from moving farther down at the floor.

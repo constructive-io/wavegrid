@@ -1,5 +1,5 @@
 import { parseSceneContent } from '@wavegrid/scene';
-import { PerspectiveCamera, Scene } from 'three';
+import { BoxGeometry, Mesh, PerspectiveCamera, Scene, Spherical, Vector3 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import { mountSceneViewer } from '../src';
@@ -63,7 +63,10 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
   Object.assign(globalThis, globals);
   const container = { clientWidth: 800, clientHeight: 600, appendChild: jest.fn() };
   const preview = (name: string) => previewParsedScene(parseSceneContent({
-    name, camera: [{ name, position: [1, 2, 3], target: [0, 0, 0] }]
+    name,
+    camera: [{ name, position: [1, 2, 3], target: [0, 0, 0] },
+      { name: 'Steep', position: [0, 1, 0], target: [0, 100, 1] }],
+    nodes: [{ mesh: { color: 0, shape: { kind: 'box', size: [30, 4, 40] } } }]
   }));
 
   try {
@@ -78,7 +81,31 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
     expect(container.appendChild).toHaveBeenCalledTimes(2);
     expect(requestFrame).toHaveBeenCalledTimes(1);
 
+    const orbitConstructor = jest.mocked(OrbitControls);
+    const staticOrbit = orbitConstructor.mock.results[0].value;
+    const staticCamera = orbitConstructor.mock.calls[0][0] as PerspectiveCamera;
+    const sceneDiameter = Math.hypot(30, 4, 40);
+    expect(staticOrbit.minDistance).toBeCloseTo(sceneDiameter * 0.02);
+    expect(staticOrbit.maxDistance).toBeCloseTo(sceneDiameter * 1.25);
+    expect(staticOrbit.dampingFactor).toBe(0.18);
+    viewer.goToPreset('Steep');
+    expect(staticCamera.position.toArray()).toEqual([0, 1, 0]);
+    expect(staticOrbit.target.toArray()).toEqual([0, 100, 1]);
+    const steepDistance = staticCamera.position.distanceTo(staticOrbit.target);
+    expect(staticOrbit.maxDistance).toBeCloseTo(steepDistance);
+    expect(staticOrbit.maxPolarAngle).toBeGreaterThan(Math.PI * 0.95);
+    expect(staticOrbit.target.y + steepDistance * Math.cos(staticOrbit.maxPolarAngle)).toBeGreaterThanOrEqual(0);
+    const [, beginStaticOrbit] = staticOrbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'start');
+    const [, changeStaticOrbit] = staticOrbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'change');
+    beginStaticOrbit();
+    staticCamera.position.y = -1;
+    changeStaticOrbit();
+    expect(staticCamera.position.y).toBe(0);
+    expect(staticOrbit.target.toArray()).toEqual([0, 100, 1]);
+
     const playbackScene = new Scene();
+    const venue = new Mesh(new BoxGeometry(30, 4, 40));
+    playbackScene.add(venue);
     const playbackCamera = new PerspectiveCamera();
     playbackCamera.position.set(12, 5, 8);
     playbackCamera.lookAt(0, 1, 0);
@@ -90,13 +117,17 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
     expect(mockRender).toHaveBeenCalledWith(playbackScene, playbackCamera);
     expect(playbackCamera.aspect).toBe(800 / 600);
 
-    const orbitConstructor = jest.mocked(OrbitControls);
     const [, orbit] = orbitConstructor.mock.results.map(result => result.value);
     const explorationCamera = orbitConstructor.mock.calls[1][0] as PerspectiveCamera;
     const [, beginOrbit] = orbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'start');
     const [, moveOrbit] = orbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'change');
     orbit.update.mockImplementation(moveOrbit);
     beginOrbit();
+    expect(orbit.minDistance).toBeCloseTo(sceneDiameter * 0.02);
+    expect(orbit.maxDistance).toBeCloseTo(sceneDiameter * 1.25);
+    expect(orbit.dampingFactor).toBe(0.18);
+    const radius = explorationCamera.position.distanceTo(orbit.target);
+    expect(orbit.target.y + radius * Math.cos(orbit.maxPolarAngle)).toBeCloseTo(0);
     // OrbitControls reads the local matrix axes before applying the first pan delta.
     playbackCamera.updateMatrixWorld(true);
     expect(explorationCamera.matrix.elements).toEqual(playbackCamera.matrix.elements);
@@ -126,6 +157,58 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
     expect(mockRender).toHaveBeenCalled();
     expect(mockRender).not.toHaveBeenCalledWith(playbackScene, playbackCamera);
     expect(orbit.dispose).toHaveBeenCalledTimes(1);
+
+    playbackCamera.position.set(0, 0.5, 2);
+    playbackCamera.lookAt(0, 8, 0);
+    viewer.setPlaybackView({ scene: playbackScene, camera: playbackCamera, onExplore });
+    const steepOrbit = orbitConstructor.mock.results[2].value;
+    const [, beginSteepOrbit] = steepOrbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'start');
+    const [, changeSteepOrbit] = steepOrbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'change');
+    onExplore.mockClear();
+    beginSteepOrbit();
+    expect(explorationCamera.position.toArray()).toEqual(playbackCamera.position.toArray());
+    expect(explorationCamera.quaternion.toArray()).toEqual(playbackCamera.quaternion.toArray());
+    const authoredAngle = Math.acos((explorationCamera.position.y - steepOrbit.target.y) /
+      explorationCamera.position.distanceTo(steepOrbit.target));
+    expect(steepOrbit.maxPolarAngle).toBeGreaterThan(authoredAngle);
+    expect(onExplore).not.toHaveBeenCalled();
+    const focus = steepOrbit.target.clone();
+    explorationCamera.position.y = 0;
+    explorationCamera.position.sub(focus).multiplyScalar(2).add(focus);
+    expect(explorationCamera.position.y).toBeLessThan(0);
+    changeSteepOrbit();
+    expect(explorationCamera.position.y).toBe(0);
+    expect(steepOrbit.target.toArray()).toEqual(focus.toArray());
+    const towardFocus = focus.clone().sub(explorationCamera.position).normalize();
+    expect(explorationCamera.getWorldDirection(towardFocus.clone()).dot(towardFocus)).toBeCloseTo(1);
+    const floorOffset = new Spherical().setFromVector3(explorationCamera.position.clone().sub(focus));
+    floorOffset.phi += 0.1;
+    explorationCamera.position.setFromSpherical(floorOffset).add(focus);
+    expect(explorationCamera.position.y).toBeLessThan(0);
+    changeSteepOrbit();
+    expect(explorationCamera.position.y).toBe(0);
+    expect(steepOrbit.target.toArray()).toEqual(focus.toArray());
+    explorationCamera.position.sub(focus).multiplyScalar(0.5).add(focus);
+    changeSteepOrbit();
+    expect(steepOrbit.target.toArray()).toEqual(focus.toArray());
+    expect(onExplore).toHaveBeenCalledTimes(1);
+
+    viewer.setPlaybackView(undefined);
+    viewer.goToPreset('After');
+    beginStaticOrbit();
+    const offset = staticCamera.position.clone().sub(staticOrbit.target);
+    const pan = new Vector3(3, -3, 0);
+    staticCamera.position.add(pan);
+    staticOrbit.target.add(pan);
+    changeStaticOrbit();
+    expect(staticCamera.position.toArray()).toEqual([4, 0, 3]);
+    expect(staticOrbit.target.toArray()).toEqual([3, -2, 0]);
+    expect(staticCamera.position.clone().sub(staticOrbit.target).toArray()).toEqual(offset.toArray());
+    staticCamera.position.y -= 1;
+    staticOrbit.target.y -= 1;
+    changeStaticOrbit();
+    expect(staticCamera.position.toArray()).toEqual([4, 0, 3]);
+    expect(staticOrbit.target.toArray()).toEqual([3, -2, 0]);
 
     viewer.dispose();
     viewer.dispose();

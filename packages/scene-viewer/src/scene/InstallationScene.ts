@@ -6,7 +6,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { type BeamFixture, createDefaultState, getBeamFixtures, type InstallationState, type TimeOfDay } from '../installation/BeamState';
 import { LaserArray } from '../installation/LaserArray';
 import { createTrussGrid } from '../installation/TrussGrid';
-import { type CameraPreset, findCameraPreset, getCameraPresets, getPresetPolarLimit, getSceneCameraPresets, getSiteCameraPresets, getTabletPreset, resolveCameraPreset } from '../ui/CameraPresets';
+import { type CameraPreset, findCameraPreset, getCameraPresets, getSceneCameraPresets, getSiteCameraPresets, getTabletPreset, resolveCameraPreset } from '../ui/CameraPresets';
 import { DEFAULT_VIEW_LAYOUTS, type ViewLayouts } from '../ui/ViewLayouts';
 import { createBenFigure, updateBenIPad } from './BenFigure';
 import { createSceneModels } from './SceneModels';
@@ -16,11 +16,18 @@ import { TabletTap } from './TabletTap';
 
 const DEFAULT_GROUND_COLOR = 0x7d858b;
 const TABLET_LAYER = 1;
+const DEFAULT_ORBIT = {
+  floorY: 0,
+  minDistanceRatio: 0.02,
+  maxDistanceRatio: 1.25,
+  dampingFactor: 0.18
+};
 
 export interface SceneOptions {
   container: HTMLElement;
   views?: ViewLayouts;
   pickTabletAction?: (u: number, v: number) => (() => void) | undefined;
+  orbit?: Partial<typeof DEFAULT_ORBIT>;
 }
 
 interface Rig {
@@ -60,6 +67,8 @@ export class InstallationScene {
   private playbackOrbit?: OrbitControls;
   private readonly explorationCamera = new THREE.PerspectiveCamera();
   private followingPlayback = true;
+  private readonly orbitOptions: typeof DEFAULT_ORBIT;
+  private readonly orbitTargetHeights = new WeakMap<OrbitControls, number>();
   private readonly tabletRaycaster = new THREE.Raycaster();
   private readonly tabletTap = new TabletTap();
   private readonly beamRaycaster = new THREE.Raycaster();
@@ -69,6 +78,7 @@ export class InstallationScene {
 
   constructor(private readonly options: SceneOptions, project: PreviewScene) {
     this.project = project;
+    this.orbitOptions = { ...DEFAULT_ORBIT, ...options.orbit };
     // Renderer
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -102,9 +112,11 @@ export class InstallationScene {
     options.container.appendChild(this.orbitSurface);
     this.controls = new OrbitControls(this.camera, this.orbitSurface);
     this.controls.enableDamping = true;
-    this.controls.dampingFactor = 0.05;
-    this.controls.maxPolarAngle = Math.PI * 0.95;
+    this.controls.dampingFactor = this.orbitOptions.dampingFactor;
     this.controls.addEventListener('start', () => { this.activePreset = null; });
+    this.controls.addEventListener('change', () => {
+      if (this.activePreset === null) this.constrainOrbit(this.controls, this.camera);
+    });
 
     // Lighting
     this.ambientLight = new THREE.AmbientLight(0x334466, 0.3);
@@ -181,9 +193,11 @@ export class InstallationScene {
     this.layoutOrbitSurface(this.panes.find(pane => pane.primary));
     if (!view) return;
 
+    const bounds = new THREE.Box3().setFromObject(view.scene);
+    const camera = this.explorationCamera;
     const orbit = new OrbitControls(this.explorationCamera, this.orbitSurface);
     orbit.enableDamping = true;
-    orbit.dampingFactor = 0.05;
+    orbit.dampingFactor = this.orbitOptions.dampingFactor;
     let syncingOrbit = false;
     orbit.addEventListener('start', () => {
       if (!this.followingPlayback) return;
@@ -191,7 +205,6 @@ export class InstallationScene {
       orbit.enableDamping = false;
       orbit.update();
       const authored = view.camera;
-      const camera = this.explorationCamera;
       camera.position.copy(authored.position);
       camera.quaternion.copy(authored.quaternion);
       camera.fov = authored.fov;
@@ -202,17 +215,57 @@ export class InstallationScene {
       const forward = authored.getWorldDirection(new THREE.Vector3());
       const distance = Math.max(2, -camera.position.dot(forward));
       orbit.target.copy(camera.position).addScaledVector(forward, distance);
-      orbit.update();
-      camera.updateMatrixWorld(true);
+      this.syncOrbit(orbit, camera, bounds);
       orbit.enableDamping = true;
       syncingOrbit = false;
     });
     orbit.addEventListener('change', () => {
-      if (syncingOrbit || !this.followingPlayback) return;
+      if (syncingOrbit) return;
+      this.constrainOrbit(orbit, camera);
+      if (!this.followingPlayback) return;
       this.followingPlayback = false;
       view.onExplore?.();
     });
     this.playbackOrbit = orbit;
+  }
+
+  private syncOrbit(orbit: OrbitControls, camera: THREE.PerspectiveCamera, bounds: THREE.Box3): void {
+    const diameter = bounds.getSize(new THREE.Vector3()).length() || 1;
+    const distance = camera.position.distanceTo(orbit.target);
+    orbit.minDistance = Math.min(diameter * this.orbitOptions.minDistanceRatio, distance);
+    orbit.maxDistance = Math.max(diameter * this.orbitOptions.maxDistanceRatio, distance);
+    orbit.maxPolarAngle = Math.PI;
+    orbit.update();
+    camera.updateMatrixWorld(true);
+    this.limitPolarAngle(orbit, camera, true);
+    this.orbitTargetHeights.set(orbit, orbit.target.y);
+  }
+
+  private limitPolarAngle(orbit: OrbitControls, camera: THREE.PerspectiveCamera, preservePose = false): void {
+    const distance = camera.position.distanceTo(orbit.target);
+    if (distance === 0) {
+      orbit.maxPolarAngle = Math.PI / 2;
+      return;
+    }
+    const polarAtHeight = (height: number) =>
+      Math.acos(THREE.MathUtils.clamp((height - orbit.target.y) / distance, -1, 1));
+    const floorAngle = polarAtHeight(this.orbitOptions.floorY);
+    orbit.maxPolarAngle = preservePose ? Math.max(floorAngle, polarAtHeight(camera.position.y)) : floorAngle;
+  }
+
+  private constrainOrbit(orbit: OrbitControls, camera: THREE.PerspectiveCamera): void {
+    if (camera.position.y < this.orbitOptions.floorY) {
+      const previousTargetY = this.orbitTargetHeights.get(orbit) ?? orbit.target.y;
+      const downwardPan = Math.max(0, previousTargetY - orbit.target.y);
+      if (downwardPan > 0) {
+        orbit.target.y += Math.min(downwardPan, this.orbitOptions.floorY - camera.position.y);
+      }
+      camera.position.y = this.orbitOptions.floorY;
+      camera.lookAt(orbit.target);
+      camera.updateMatrixWorld(true);
+    }
+    this.orbitTargetHeights.set(orbit, orbit.target.y);
+    this.limitPolarAngle(orbit, camera);
   }
 
   followPlaybackCamera(): void {
@@ -454,10 +507,12 @@ export class InstallationScene {
   private aimPrimary(preset: CameraPreset): void {
     if (preset.tablet) this.camera.layers.enable(TABLET_LAYER);
     else this.camera.layers.disable(TABLET_LAYER);
-    this.controls.maxPolarAngle = getPresetPolarLimit(preset);
+    this.controls.enableDamping = false;
+    this.controls.update();
     this.camera.position.copy(preset.position);
     this.controls.target.copy(preset.target);
-    this.controls.update();
+    this.syncOrbit(this.controls, this.camera, this.rig.bounds);
+    this.controls.enableDamping = true;
   }
 
   /**
