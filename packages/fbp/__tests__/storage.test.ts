@@ -226,6 +226,20 @@ test('loads Wavegrid data without hoisting definitions from foreign scopes', () 
   expect(fromStorageGraph(stored)).toStrictEqual(input);
 });
 
+test('loads a Wavegrid light map whose definition is stored under a foreign definition', () => {
+  const input = { project, scene };
+  const stored = toStorageGraph(input);
+  const lightMap = stored.definitions!.find(definition => definition.name === 'light-map')!;
+  stored.definitions = stored.definitions!.filter(definition => definition !== lightMap);
+  stored.definitions.push({
+    context: 'media', category: 'test', name: 'wrapper',
+    graph: { nodes: [], edges: [], definitions: [lightMap] }
+  });
+  expect(fromStorageGraph(stored)).toStrictEqual(input);
+  stored.definitions.push({ ...lightMap, description: 'A conflicting light map' });
+  expect(() => fromStorageGraph(stored)).toThrow('Duplicate definition "wavegrid:wavegrid:light-map"');
+});
+
 test('canonicalizes unordered keys and graph order but does not reorder authored arrays', () => {
   const graph = toStorageGraph({ project, scene });
   const reordered = toStorageGraph({ project: { ...project, extraSection: { a: 42, z: true } }, scene });

@@ -150,6 +150,18 @@ test('a separate provider owns its roots, and colliding root names are rejected'
   })).toThrow('Duplicate FBP root "/obj"');
 });
 
+test('decodes combined storage with a Wavegrid definition nested under another provider', () => {
+  const withMaps = { ...project, lightMaps: [{ name: 'house', numCannons: 2, gridColumns: 2, physicalLights: [1, 0] }] };
+  const graph = toCombinedStorageGraph({ project: withMaps, vim3d: compile() });
+  const lightMap = graph.definitions!.find(definition => definition.context === 'wavegrid' && definition.name === 'light-map')!;
+  graph.definitions = graph.definitions!.filter(definition => definition !== lightMap);
+  graph.definitions.push({
+    context: 'media', category: 'test', name: 'wrapper',
+    graph: { nodes: [], edges: [], definitions: [lightMap] }
+  });
+  expect(value(fromCombinedStorageGraph(graph)).project).toStrictEqual(withMaps);
+});
+
 test('a blank Vim3D scene keeps all four roots, including unused contexts', () => {
   const vim3d = value(compileScene({ path: 'blank.vim3d', text: '' }));
   const graph = toCombinedStorageGraph({ project, vim3d });

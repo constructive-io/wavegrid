@@ -1,5 +1,5 @@
 import {
-  type Edge, type Graph, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP, hoistDefinitions, isRef,
+  definitionKey, type Edge, type Graph, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP, isRef,
   type Node, type NodeDefinition, type PropValue, relativeRef, resolveRef, SUBNET
 } from '@fbp/spec';
 import {
@@ -187,14 +187,34 @@ function readProps(nodes: Node[], name: string, type: string, optional = false):
   }));
 }
 
-function migrateStorageGraph(graph: Graph): Graph {
-  function wavegridDefinitions(definitions: NodeDefinition[]): NodeDefinition[] {
-    return definitions.filter(definition => definition.context === 'wavegrid').map(definition =>
-      definition.graph?.definitions
-        ? { ...definition, graph: { ...definition.graph, definitions: wavegridDefinitions(definition.graph.definitions) } }
-        : definition);
+function wavegridDefinitions(definitions: NodeDefinition[]): NodeDefinition[] {
+  const index = new Map<string, NodeDefinition>();
+  function visit(table: NodeDefinition[]) {
+    const seen = new Set<string>();
+    for (const definition of table) {
+      const nested = definition.graph?.definitions;
+      if (definition.context === 'wavegrid') {
+        const key = definitionKey(definition);
+        const flat = { ...definition };
+        if (nested) {
+          flat.graph = { ...definition.graph! };
+          delete flat.graph.definitions;
+        }
+        const existing = index.get(key);
+        if (seen.has(key) || (existing && JSON.stringify(canonicalValue(existing)) !== JSON.stringify(canonicalValue(flat)))) {
+          throw new Error(`Duplicate definition "${key}"`);
+        }
+        seen.add(key);
+        if (!existing) index.set(key, flat);
+      }
+      if (nested) visit(nested);
+    }
   }
+  visit(definitions);
+  return [...index.values()];
+}
 
+function migrateStorageGraph(graph: Graph): Graph {
   function migrateNodes(nodes: Node[], root = false): Node[] {
     return nodes.map(node => {
       let type = node.type;
@@ -208,11 +228,10 @@ function migrateStorageGraph(graph: Graph): Graph {
       return { ...node, type, ...(node.nodes && { nodes: migrateNodes(node.nodes) }) };
     });
   }
-  const flat = hoistDefinitions({ ...graph, definitions: wavegridDefinitions(graph.definitions ?? []) });
   return {
-    ...flat,
-    nodes: migrateNodes(flat.nodes, true),
-    ...(flat.definitions && { definitions: flat.definitions.map(def => def.graph
+    ...graph,
+    nodes: migrateNodes(graph.nodes, true),
+    ...(graph.definitions && { definitions: wavegridDefinitions(graph.definitions).map(def => def.graph
       ? { ...def, graph: { ...def.graph, nodes: migrateNodes(def.graph.nodes) } } : def) })
   };
 }
@@ -312,7 +331,7 @@ function withEmptyVim3dContexts(graph: StorageGraph, options?: Pick<CompileOptio
 }
 
 export function fromCombinedStorageGraph(graph: Graph, options?: Pick<CompileOptions, 'contexts'>): Result<CombinedStorage> {
-  const wavegrid = fromStorageGraph(selectStorageGraph(graph, 'wavegrid'));
+  const wavegrid = fromStorageGraph({ ...selectStorageGraph(graph, 'wavegrid'), definitions: graph.definitions });
   const fragment = selectStorageGraph(graph, 'vim3d');
   const vim3dGraph = renameVim3dRoots({
     ...fragment,
