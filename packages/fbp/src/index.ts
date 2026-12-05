@@ -40,7 +40,8 @@ function object(value: unknown): value is Fields {
 function canonicalValue(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonicalValue);
   if (!object(value)) return value;
-  return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonicalValue(value[key])]));
+  return Object.fromEntries(Object.keys(value).sort().filter(key => value[key] !== undefined)
+    .map(key => [key, canonicalValue(value[key])]));
 }
 
 function compare(a: string, b: string): number {
