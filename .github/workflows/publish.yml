@@ -12,9 +12,9 @@ on:
         default: ''
         type: string
       tag:
-        description: 'npm dist-tag'
+        description: 'npm dist-tag (leave empty for auto: latest for stable, prerelease channel for prereleases)'
         required: false
-        default: 'latest'
+        default: ''
         type: string
       skip_unregistered:
         description: 'Skip packages not yet published on npm (no OIDC trusted publisher yet)'

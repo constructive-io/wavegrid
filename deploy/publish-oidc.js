@@ -165,6 +165,27 @@ function parseTagName(tagName) {
   return { name, version };
 }
 
+function resolveDistTag(version, explicitTag) {
+  const match = /^\d+\.\d+\.\d+(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/.exec(version);
+  if (!match) {
+    throw new Error(`Invalid semver version "${version}"`);
+  }
+  const prerelease = match[1] || null;
+
+  if (explicitTag) {
+    if (prerelease && explicitTag === 'latest') {
+      throw new Error(
+        `Refusing to publish prerelease version ${version} to dist-tag "latest"; pass a prerelease tag (e.g. --tag next) or omit --tag`
+      );
+    }
+    return explicitTag;
+  }
+
+  if (!prerelease) return 'latest';
+  const channel = prerelease.split('.')[0];
+  return /^[A-Za-z][0-9A-Za-z-]*$/.test(channel) ? channel : 'next';
+}
+
 function parseArgs(argv) {
   const opts = {
     check: false,
@@ -172,7 +193,7 @@ function parseArgs(argv) {
     skipUnregistered: false,
     fromTag: null,
     packages: [],
-    tag: 'latest',
+    tag: null,
     registry: DEFAULT_REGISTRY,
   };
 
@@ -193,7 +214,7 @@ function parseArgs(argv) {
         if (trimmed && trimmed !== 'all') opts.packages.push(trimmed);
       }
     } else if (arg === '--tag') {
-      opts.tag = argv[++i] || 'latest';
+      opts.tag = argv[++i] || null;
     } else if (arg === '--registry') {
       opts.registry = argv[++i] || DEFAULT_REGISTRY;
     } else {
@@ -339,6 +360,7 @@ async function main() {
       console.warn(`WARN  ${pkg.name}@${pkg.version} (${reason})`);
     }
 
+    const distTag = resolveDistTag(pkg.version, opts.tag);
     const args = [
       '--filter',
       pkg.name,
@@ -347,7 +369,7 @@ async function main() {
       'public',
       '--no-git-checks',
       '--tag',
-      opts.tag,
+      distTag,
     ];
     if (opts.dryRun) args.push('--dry-run');
 
@@ -358,13 +380,13 @@ async function main() {
       env.NPM_CONFIG_PROVENANCE = 'true';
     }
 
-    console.log(`${opts.dryRun ? 'DRY  ' : 'PUB  '} ${pkg.name}@${pkg.version} (tag=${opts.tag})`);
+    console.log(`${opts.dryRun ? 'DRY  ' : 'PUB  '} ${pkg.name}@${pkg.version} (tag=${distTag})`);
     execFileSync('pnpm', args, { cwd: rootDir, stdio: 'inherit', env });
     availableVersionsByName.get(pkg.name).add(pkg.version);
     summaryRows.push({
       name: pkg.name,
       version: pkg.version,
-      status: opts.dryRun ? 'dry-run ok' : `published (${opts.tag})`,
+      status: opts.dryRun ? `dry-run ok (${distTag})` : `published (${distTag})`,
     });
   }
 
@@ -387,6 +409,7 @@ module.exports = {
   findMissingWorkspaceDeps,
   topologicalSort,
   parseTagName,
+  resolveDistTag,
   parseArgs,
   fetchNpmPackageStatus,
 };
