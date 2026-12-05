@@ -855,8 +855,8 @@ importers:
   packages/vim3d:
     dependencies:
       '@vim3d/parser':
-        specifier: 0.2.4
-        version: 0.2.4
+        specifier: 0.2.5
+        version: 0.2.5
       '@wavegrid/scene':
         specifier: workspace:*
         version: link:../scene/dist
@@ -872,8 +872,8 @@ importers:
         specifier: 0.2.5
         version: 0.2.5
       '@vim3d/threejs':
-        specifier: 0.2.4
-        version: 0.2.4(three@0.170.0)
+        specifier: 0.2.5
+        version: 0.2.5(three@0.170.0)
       '@wavegrid/fixture-bindings':
         specifier: workspace:*
         version: link:../fixture-bindings/dist
@@ -4485,11 +4485,11 @@ packages:
   '@vim3d/core@0.2.5':
     resolution: {integrity: sha512-PEc7UgaJDuY3JkxbI6iivjfUlCptYaH6fMrgjQxDCD9NTL5cfr7dVcwb+JSy2XbS+ZwQfF9ygefVzETv5TDEQg==}
 
-  '@vim3d/parser@0.2.4':
-    resolution: {integrity: sha512-W54MWhkM/YeFm34RH9BW0UBNSFzkH+pE5qbjx49m3LYZrT4qERrdf+pnNr4e7Jewrycm3+gkBLUxuyuhsZLyDw==}
+  '@vim3d/parser@0.2.5':
+    resolution: {integrity: sha512-rG05t2rjD4w8GqvNURyMgDuQPa9rBXTzIHng1XBwA9QnLf+yKYPe/By5gsLqlKpW8KD9wcyVZMLDgUI96tZ3sQ==}
 
-  '@vim3d/threejs@0.2.4':
-    resolution: {integrity: sha512-aiKYc0/+e7Sbf/k4gZ89qyKDD6Q1hqx5CUddZzxFVhFEAhNEqdvBnOV3jwRs2QKkeSM9ONkFGJr0zETWq61ilQ==}
+  '@vim3d/threejs@0.2.5':
+    resolution: {integrity: sha512-gt0qfxERKmr7LlYQbF2wqCTu7XFyF+vAba82Ma7xae21PEQgYZ+qdZ7oSbhW5ByfkXy+spfRwxszW1qt19d/zQ==}
     peerDependencies:
       three: '>=0.170.0 <1.0.0'
 
@@ -14567,11 +14567,11 @@ snapshots:
 
   '@vim3d/core@0.2.5':
     dependencies:
-      '@vim3d/parser': 0.2.4
+      '@vim3d/parser': 0.2.5
 
-  '@vim3d/parser@0.2.4': {}
+  '@vim3d/parser@0.2.5': {}
 
-  '@vim3d/threejs@0.2.4(three@0.170.0)':
+  '@vim3d/threejs@0.2.5(three@0.170.0)':
     dependencies:
       '@vim3d/core': 0.2.5
       three: 0.170.0
