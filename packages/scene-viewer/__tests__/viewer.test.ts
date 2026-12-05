@@ -149,11 +149,18 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
       explorationCamera.position.distanceTo(steepOrbit.target));
     expect(steepOrbit.maxPolarAngle).toBeGreaterThan(authoredAngle);
     expect(onExplore).not.toHaveBeenCalled();
-    explorationCamera.position.y = -1;
-    const targetY = steepOrbit.target.y;
+    const focus = steepOrbit.target.clone();
+    explorationCamera.position.y = 0;
+    explorationCamera.position.sub(focus).multiplyScalar(2).add(focus);
+    expect(explorationCamera.position.y).toBeLessThan(0);
     changeSteepOrbit();
     expect(explorationCamera.position.y).toBe(0);
-    expect(steepOrbit.target.y).toBeCloseTo(targetY + 1);
+    expect(steepOrbit.target.toArray()).toEqual(focus.toArray());
+    const towardFocus = focus.clone().sub(explorationCamera.position).normalize();
+    expect(explorationCamera.getWorldDirection(towardFocus.clone()).dot(towardFocus)).toBeCloseTo(1);
+    explorationCamera.position.sub(focus).multiplyScalar(0.5).add(focus);
+    changeSteepOrbit();
+    expect(steepOrbit.target.toArray()).toEqual(focus.toArray());
     expect(onExplore).toHaveBeenCalledTimes(1);
 
     viewer.dispose();

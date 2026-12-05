@@ -231,8 +231,8 @@ export class InstallationScene {
     orbit.addEventListener('change', () => {
       if (syncingOrbit) return;
       if (camera.position.y < floorY) {
-        orbit.target.y += floorY - camera.position.y;
         camera.position.y = floorY;
+        camera.lookAt(orbit.target);
         camera.updateMatrixWorld(true);
       }
       limitPolarAngle();
