@@ -16,6 +16,7 @@ export { openStore, type SettingsStore, type StoreOptions } from './store';
 
 // Device identity
 export { type DeviceIdentity } from './device';
+export { LIGHT_MAP_NAME_PATTERN } from './light-maps';
 
 // Project device registry
 export { type DeviceRecord, type DeviceRegistration } from './registry';

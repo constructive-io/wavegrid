@@ -1,4 +1,6 @@
-import type { Edge, Graph, Node, NodeDefinition, PropValue } from '@fbp/spec';
+import {
+  type Edge, type Graph, GRAPH_INPUT, GRAPH_OUTPUT, isRef, type Node, type NodeDefinition, type PropValue, relativeRef, resolveRef
+} from '@fbp/spec';
 import {
   BUILTIN_CONTEXTS, type CompiledScene, type CompileOptions, fromStorageGraph as fromVim3dStorageGraph, type Result, type StorageGraph,
   toStorageGraph as toVim3dStorageGraph
@@ -6,14 +8,17 @@ import {
 import { parseSceneFile, type SceneFileV1 } from '@wavegrid/scene';
 import { parseProjectFile, type ProjectFile } from '@wavegrid/settings';
 
+import { decodeLightMaps, decodePluginCards, encodeAssets, type PluginCardStorage } from './assets';
 import { composeStorageGraphs, selectStorageGraph } from './composition';
 
+export { type PluginCardStorage, storageAssetForm } from './assets';
 export type { StorageFragment } from './composition';
 export { composeStorageGraphs, hashStorageGraph, selectStorageGraph, serializeStorageGraph } from './composition';
 
 export interface WavegridStorage {
   project: ProjectFile;
   scene?: SceneFileV1;
+  cards?: PluginCardStorage[];
 }
 
 type Fields = Record<string, unknown>;
@@ -53,8 +58,8 @@ function props(fields: Fields): PropValue[] {
     .map(name => ({ name, value: canonicalValue(fields[name]) }));
 }
 
-function node(name: string, fields: Fields): Node {
-  return { name, type: `wavegrid:${name}`, context: 'wavegrid', props: props(fields) };
+function node(name: string, type: string, fields: Fields): Node {
+  return { name, type, context: 'wavegrid', props: props(fields) };
 }
 
 function edge(src: string, port: string, dst: string, input: string): Edge {
@@ -73,8 +78,9 @@ function subnet(name: string, nodes: Node[], edges: Edge[] = []): Node {
   };
 }
 
-function definition(name: string, fields: PropValue[], ports: Pick<NodeDefinition, 'inputs' | 'outputs'> = {}): NodeDefinition {
-  return { context: 'wavegrid', category: 'wavegrid', name, props: fields.map(({ name }) => ({ name })), ...ports };
+function definition(type: string, fields: PropValue[], ports: Pick<NodeDefinition, 'inputs' | 'outputs'> = {}): NodeDefinition {
+  const [category, name] = type.split(':');
+  return { context: 'wavegrid', category, name, props: fields.map(({ name }) => ({ name })), ...ports };
 }
 
 function portableConfig(config: ProjectFile['config']): Fields {
@@ -96,20 +102,27 @@ function portableScene(scene: SceneFileV1): SceneFileV1 {
   return { ...portableFields(content), ...(camera !== undefined && { camera }) } as SceneFileV1;
 }
 
-export function toStorageGraph({ project, scene }: WavegridStorage): Graph {
+export function toStorageGraph({ project, scene, cards }: WavegridStorage): Graph {
   const { version, name, description, config: source, devices, lightMaps, looks, plugins, ...extra } = parseProjectFile(project);
   const config = portableConfig(source);
   const rigConfig = fieldsWithout(config, ...OUTPUT_FIELDS);
   const outputConfig = Object.fromEntries(OUTPUT_FIELDS.map(key => [key, config[key]]));
-  const projectNode = node('project', {
-    version, name, description, devices: portableDevices(devices), lightMaps, extra: portableFields(fieldsWithout(extra, 'wavegrid'))
+  const { definitions: assetDefinitions, maps, cardNodes } = encodeAssets(lightMaps ?? undefined, cards);
+  const activeMap = lightMaps?.findIndex(map => map.name === source.activeLightMap) ?? -1;
+  if (activeMap >= 0) rigConfig.activeLightMap = relativeRef('/rig', { path: `/rig/${maps[activeMap].name}`, prop: 'name' });
+  for (const asset of [...maps, ...cardNodes]) {
+    for (const prop of asset.props ?? []) prop.value = canonicalValue(prop.value);
+  }
+  const projectNode = node('project', 'wavegrid:project', {
+    version, name, description, devices: portableDevices(devices), extra: portableFields(fieldsWithout(extra, 'wavegrid')),
+    ...(Array.isArray(lightMaps) ? { lightMapOrder: maps.map(({ name }) => name) } : { lightMaps })
   });
-  const rig = node('rig-config', rigConfig);
-  const output = node('output-config', outputConfig);
-  const show = node('looks', { looks });
-  const assets = node('plugin-refs', { plugins });
+  const rig = node('rig-config', 'wavegrid:rig-config', rigConfig);
+  const output = node('output-config', 'wavegrid:output-config', outputConfig);
+  const show = node('looks', 'wavegrid:looks', { looks });
+  const assets = node('plugin-refs', 'wavegrid:plugin-refs', { plugins, cardOrder: cards && cardNodes.map(({ name }) => name) });
   const rigNodes = [projectNode, rig];
-  if (scene !== undefined) rigNodes.push(node('scene', portableScene(scene)));
+  if (scene !== undefined) rigNodes.push(node('scene', 'wavegrid:scene', portableScene(scene)));
 
   const outNodes = [output];
   const rigEdges: Edge[] = [];
@@ -118,18 +131,22 @@ export function toStorageGraph({ project, scene }: WavegridStorage): Graph {
   const usesLayout = rigConfig.layout != null && object(outputConfig.osc) && outputConfig.osc.routing != null;
   if (usesLayout) {
     const boundaryProps = props({ dataType: VALUE_PORT.type, portName: VALUE_PORT.name });
-    rigNodes.push({ name: 'layout-output', type: 'graphOutput', props: boundaryProps });
-    outNodes.push({ name: 'layout-input', type: 'graphInput', props: boundaryProps });
+    rigNodes.push({ name: 'layout-output', type: GRAPH_OUTPUT, props: boundaryProps });
+    outNodes.push({ name: 'layout-input', type: GRAPH_INPUT, props: boundaryProps });
     rigEdges.push(edge(rig.name, 'layout', 'layout-output', 'value'));
     edges.push(edge('rig', 'layout', 'out', 'layout'));
     outEdges.push(edge('layout-input', 'value', output.name, 'layout'));
   }
 
-  const nodes = [subnet('out', outNodes, outEdges), subnet('plugins', [assets]), subnet('rig', rigNodes, rigEdges), subnet('show', [show])];
+  const nodes = [
+    subnet('out', outNodes, outEdges), subnet('plugins', [assets, ...cardNodes]),
+    subnet('rig', [...rigNodes, ...maps], rigEdges), subnet('show', [show])
+  ];
   const definitions = [
-    definition('section', []),
+    definition('wavegrid:section', []),
+    ...assetDefinitions,
     ...[...rigNodes, ...outNodes, show, assets].filter(n => n.type.startsWith('wavegrid:')).map(n => definition(
-      n.name,
+      n.type,
       n.props ?? [],
       usesLayout && n === rig ? { outputs: [VALUE_PORT] } : usesLayout && n === output ? { inputs: [VALUE_PORT] } : {}
     ))
@@ -152,15 +169,15 @@ function section(graph: Graph, name: string): Node[] {
   return root.nodes;
 }
 
-function readProps(nodes: Node[], name: string, optional = false): Fields | undefined {
+function readProps(nodes: Node[], name: string, type: string, optional = false): Fields | undefined {
   const child = uniqueNode(nodes, name, optional);
   if (!child) return undefined;
-  if (child.type !== `wavegrid:${name}` || !Array.isArray(child.props)) {
+  if (child.type !== type || !Array.isArray(child.props)) {
     throw new Error(`Invalid Wavegrid graph node "${name}".`);
   }
   const names = new Set<string>();
   return Object.fromEntries(child.props.map(prop => {
-    if (typeof prop?.name !== 'string' || prop.ref || names.has(prop.name)) {
+    if (typeof prop?.name !== 'string' || ('ref' in prop && prop.ref) || names.has(prop.name)) {
       throw new Error(`Invalid Wavegrid property on "${name}".`);
     }
     names.add(prop.name);
@@ -171,28 +188,43 @@ function readProps(nodes: Node[], name: string, optional = false): Fields | unde
 export function fromStorageGraph(graph: Graph): WavegridStorage {
   if (!Array.isArray(graph?.nodes)) throw new Error('Expected an FBP storage graph.');
   const rig = section(graph, 'rig');
-  const projectFields = readProps(rig, 'project')!;
-  const sceneFields = readProps(rig, 'scene', true);
+  const projectFields = readProps(rig, 'project', 'wavegrid:project')!;
+  const sceneFields = readProps(rig, 'scene', 'wavegrid:scene', true);
   const config = portableConfig({
-    ...readProps(rig, 'rig-config'),
-    ...readProps(section(graph, 'out'), 'output-config')
+    ...readProps(rig, 'rig-config', 'wavegrid:rig-config'),
+    ...readProps(section(graph, 'out'), 'output-config', 'wavegrid:output-config')
   });
-  const { looks } = readProps(section(graph, 'show'), 'looks')!;
-  const { plugins } = readProps(section(graph, 'plugins'), 'plugin-refs')!;
+  const { looks } = readProps(section(graph, 'show'), 'looks', 'wavegrid:looks')!;
+  const pluginNodes = section(graph, 'plugins');
+  const { plugins, cardOrder } = readProps(pluginNodes, 'plugin-refs', 'wavegrid:plugin-refs')!;
+  const lightMaps = projectFields.lightMapOrder === undefined
+    ? projectFields.lightMaps : decodeLightMaps(projectFields.lightMapOrder, graph, rig);
+  if (isRef(config.activeLightMap)) {
+    const { path, prop } = resolveRef('/rig', config.activeLightMap.ref);
+    const order = projectFields.lightMapOrder;
+    const index = Array.isArray(order) && prop === 'name' ? order.findIndex(name => path === `/rig/${name}`) : -1;
+    if (index < 0 || !Array.isArray(lightMaps) || !lightMaps[index]) {
+      throw new Error('Invalid Wavegrid active light map reference.');
+    }
+    config.activeLightMap = lightMaps[index].name;
+  }
   const project = parseProjectFile({
     ...(object(projectFields.extra) ? portableFields(projectFields.extra) : {}),
     wavegrid: 'project',
     version: projectFields.version,
     name: projectFields.name,
     ...(projectFields.description !== undefined && { description: projectFields.description }),
-    ...(projectFields.lightMaps !== undefined && { lightMaps: projectFields.lightMaps }),
+    ...(lightMaps !== undefined && { lightMaps }),
     ...(projectFields.devices !== undefined && { devices: projectFields.devices }),
     config,
     ...(looks !== undefined && { looks }),
     ...(plugins !== undefined && { plugins })
   });
   if (project.devices !== undefined) project.devices = portableDevices(project.devices);
-  return { project, ...(sceneFields && { scene: portableScene(sceneFields as SceneFileV1) }) };
+  return {
+    project, ...(sceneFields && { scene: portableScene(sceneFields as SceneFileV1) }),
+    ...(cardOrder !== undefined && { cards: decodePluginCards(cardOrder, graph, pluginNodes) })
+  };
 }
 
 export interface CombinedStorage extends WavegridStorage {
