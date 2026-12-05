@@ -193,6 +193,7 @@ export class InstallationScene {
       const authored = view.camera;
       const camera = this.explorationCamera;
       camera.position.copy(authored.position);
+      camera.quaternion.copy(authored.quaternion);
       camera.fov = authored.fov;
       camera.near = authored.near;
       camera.far = authored.far;
@@ -202,6 +203,7 @@ export class InstallationScene {
       const distance = Math.max(2, -camera.position.dot(forward));
       orbit.target.copy(camera.position).addScaledVector(forward, distance);
       orbit.update();
+      camera.updateMatrixWorld(true);
       orbit.enableDamping = true;
       syncingOrbit = false;
     });

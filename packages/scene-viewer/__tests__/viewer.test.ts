@@ -90,11 +90,17 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
     expect(mockRender).toHaveBeenCalledWith(playbackScene, playbackCamera);
     expect(playbackCamera.aspect).toBe(800 / 600);
 
-    const [, orbit] = jest.mocked(OrbitControls).mock.results.map(result => result.value);
+    const orbitConstructor = jest.mocked(OrbitControls);
+    const [, orbit] = orbitConstructor.mock.results.map(result => result.value);
+    const explorationCamera = orbitConstructor.mock.calls[1][0] as PerspectiveCamera;
     const [, beginOrbit] = orbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'start');
     const [, moveOrbit] = orbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'change');
     orbit.update.mockImplementation(moveOrbit);
     beginOrbit();
+    // OrbitControls reads the local matrix axes before applying the first pan delta.
+    playbackCamera.updateMatrixWorld(true);
+    expect(explorationCamera.matrix.elements).toEqual(playbackCamera.matrix.elements);
+    expect(explorationCamera.matrixWorld.elements).toEqual(playbackCamera.matrixWorld.elements);
     expect(onExplore).not.toHaveBeenCalled();
     requestFrame.mock.lastCall![0](18);
     expect(mockRender).toHaveBeenLastCalledWith(playbackScene, playbackCamera);
@@ -102,8 +108,8 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
     moveOrbit();
     expect(onExplore).toHaveBeenCalledTimes(1);
     requestFrame.mock.lastCall![0](20);
-    const explorationCamera = mockRender.mock.lastCall![1] as PerspectiveCamera;
     expect(explorationCamera).not.toBe(playbackCamera);
+    expect(mockRender).toHaveBeenLastCalledWith(playbackScene, explorationCamera);
     expect(explorationCamera.position.toArray()).toEqual([12, 5, 8]);
     playbackCamera.position.set(7, 3, 4);
     requestFrame.mock.lastCall![0](24);
