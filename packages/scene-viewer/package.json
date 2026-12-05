@@ -5,11 +5,17 @@
   "main": "index.js",
   "module": "esm/index.js",
   "types": "index.d.ts",
+  "license": "SEE LICENSE IN LICENSE",
   "exports": {
     ".": { "types": "./index.d.ts", "browser": "./esm/index.js", "default": "./index.js" },
     "./preview": { "types": "./preview.d.ts", "browser": "./esm/preview.js", "default": "./preview.js" }
   },
   "publishConfig": { "access": "public", "directory": "dist" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/wavegrid",
+    "directory": "packages/scene-viewer"
+  },
   "scripts": {
     "clean": "makage clean",
     "build": "makage build",
