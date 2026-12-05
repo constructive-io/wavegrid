@@ -157,16 +157,24 @@ test('namespaces a colliding Vim3D extension root and its root edges without cha
   });
 });
 
-test('restores without unused host extensions and preserves their empty folders when the host is supplied', () => {
-  const options = { contexts: [{ name: 'media', stage: 'evaluate' as const, nodeTypes: [] }] };
-  const source = { path: 'blank.vim3d', text: '' };
-  const vim3d = value(compileScene(source, options));
+test('restores without unused host extensions and retains their empty lists for output plugins', () => {
+  const media: ExtensionContextDefinition = { name: 'media', stage: 'evaluate', nodeTypes: [] };
+  const reporter: ExtensionContextDefinition = {
+    name: 'reporter', stage: 'output',
+    nodeTypes: [{
+      type: 'reporter:watch', props: [], inputs: [], outputs: [{ name: 'hasMedia', type: 'boolean' }],
+      evaluate: ({ snapshot }) => ({ hasMedia: Array.isArray(snapshot?.contexts?.media) })
+    }]
+  };
+  const options = { contexts: [media, reporter] };
+  const vim3d = value(compileScene({ path: 'output.vim3d', text: 'node /reporter/watch reporter:watch' }, options));
   const graph = toCombinedStorageGraph({ project, vim3d });
   expect(graph.nodes).toContainEqual({ name: 'media', type: 'subnet', context: 'vim3d', nodes: [], edges: [] });
-  const restored = value(fromCombinedStorageGraph(graph));
-  expect(serializeVim3dStorageGraph(toVim3dStorageGraph(restored.vim3d))).toBe(
-    serializeVim3dStorageGraph(toVim3dStorageGraph(value(compileScene(source))))
-  );
+  const restored = value(fromCombinedStorageGraph(graph, { contexts: [reporter] }));
+  const frame = value(evaluateFrame(restored.vim3d, 0));
+  expect(frame.contexts?.media).toEqual([]);
+  expect(frame.contexts?.reporter[0].outputs).toEqual({ hasMedia: true });
+  expect(toCombinedStorageGraph(restored)).toEqual(graph);
   expect(toCombinedStorageGraph(value(fromCombinedStorageGraph(graph, options)))).toEqual(graph);
 });
 
