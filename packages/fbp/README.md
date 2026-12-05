@@ -46,9 +46,13 @@ from promoted parameters, not stored in place of the graph. Assets with no
 promoted parameters, such as button-only cards, return no form. This package does
 not render the form or change the existing plugin controls in the app.
 
-Wavegrid writes FBP 2.0: structural nodes use `core:subnet`, `core:graphInput`,
+Wavegrid writes FBP 2.1: structural nodes use `core:subnet`, `core:graphInput`,
 `core:graphOutput` and `core:graphProp`, with one root definition table.
 The reader migrates older Wavegrid sections and bare structural types in memory.
+The project node's `propEncoding` property marks FBP 2.1 literal encoding.
+Author data that would be interpreted as a `{ ref }` or `{ literal }` prop is
+escaped on write and unwrapped once on read; unmarked graphs retain their
+original raw values. The active light map remains a reference to its instance.
 
 ## Combine with Vim3D
 
@@ -85,4 +89,4 @@ execute dataflow between product contexts.
 
 Tests validate standalone and combined graphs
 against the Draft 7 schema published at `@fbp/spec/graph.schema.json` in
-`@fbp/spec@2.0.0`.
+`@fbp/spec@2.1.0`.

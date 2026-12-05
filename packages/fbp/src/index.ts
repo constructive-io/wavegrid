@@ -1,6 +1,6 @@
 import {
   definitionKey, type Edge, type Graph, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP, isRef,
-  type Node, type NodeDefinition, type PropValue, relativeRef, resolveRef, SUBNET
+  type Node, type NodeDefinition, plainValue, type PropValue, relativeRef, resolveRef, storedValue, SUBNET
 } from '@fbp/spec';
 import {
   BUILTIN_CONTEXTS, type CompiledScene, type CompileOptions, fromStorageGraph as fromVim3dStorageGraph, type Result, type StorageGraph,
@@ -31,6 +31,7 @@ const LOCAL_FIELDS = new Set([
 
 const OUTPUT_FIELDS = ['aircraftLockout', 'osc', 'shelly'];
 const VALUE_PORT = { name: 'layout', type: 'object' };
+const PROP_ENCODING = 'fbp-2.1';
 
 function object(value: unknown): value is Fields {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -56,7 +57,7 @@ function portableFields(value: Fields): Fields {
 
 function props(fields: Fields): PropValue[] {
   return Object.keys(fields).sort().filter(name => fields[name] !== undefined)
-    .map(name => ({ name, value: canonicalValue(fields[name]) }));
+    .map(name => ({ name, value: storedValue(canonicalValue(fields[name])) }));
 }
 
 function node(name: string, type: string, fields: Fields): Node {
@@ -112,15 +113,19 @@ export function toStorageGraph(
   const outputConfig = Object.fromEntries(OUTPUT_FIELDS.map(key => [key, config[key]]));
   const { definitions: assetDefinitions, maps, cardNodes } = encodeAssets(lightMaps ?? undefined, cards, options?.onCardConflict);
   const activeMap = lightMaps?.findIndex(map => map.name === source.activeLightMap) ?? -1;
-  if (activeMap >= 0) rigConfig.activeLightMap = relativeRef('/rig', { path: `/rig/${maps[activeMap].name}`, prop: 'name' });
   for (const asset of [...maps, ...cardNodes]) {
-    for (const prop of asset.props ?? []) prop.value = canonicalValue(prop.value);
+    for (const prop of asset.props ?? []) prop.value = storedValue(canonicalValue(prop.value));
   }
   const projectNode = node('project', 'wavegrid:project', {
-    version, name, description, devices: portableDevices(devices), extra: portableFields(fieldsWithout(extra, 'wavegrid')),
+    version, propEncoding: PROP_ENCODING, name, description, devices: portableDevices(devices),
+    extra: portableFields(fieldsWithout(extra, 'wavegrid')),
     ...(Array.isArray(lightMaps) ? { lightMapOrder: maps.map(({ name }) => name) } : { lightMaps })
   });
   const rig = node('rig-config', 'wavegrid:rig-config', rigConfig);
+  if (activeMap >= 0) {
+    rig.props!.find(prop => prop.name === 'activeLightMap')!.value =
+      relativeRef('/rig', { path: `/rig/${maps[activeMap].name}`, prop: 'name' });
+  }
   const output = node('output-config', 'wavegrid:output-config', outputConfig);
   const show = node('looks', 'wavegrid:looks', { looks });
   const assets = node('plugin-refs', 'wavegrid:plugin-refs', { plugins, cardOrder: cards && cardNodes.map(({ name }) => name) });
@@ -244,19 +249,24 @@ export function fromStorageGraph(stored: Graph): WavegridStorage {
   if (!Array.isArray(stored?.nodes)) throw new Error('Expected an FBP storage graph.');
   const graph = migrateStorageGraph(stored);
   const rig = section(graph, 'rig');
-  const projectFields = readProps(rig, 'project', 'wavegrid:project')!;
-  const sceneFields = readProps(rig, 'scene', 'wavegrid:scene', true);
+  const metadata = readProps(rig, 'project', 'wavegrid:project')!;
+  const usesLiteralEncoding = metadata.propEncoding === PROP_ENCODING;
+  const decode = (fields: Fields): Fields => usesLiteralEncoding
+    ? Object.fromEntries(Object.entries(fields).map(([name, value]) => [name, plainValue(value)])) : fields;
+  const projectFields = decode(metadata);
+  const storedScene = readProps(rig, 'scene', 'wavegrid:scene', true);
+  const rigFields = readProps(rig, 'rig-config', 'wavegrid:rig-config')!;
   const config = portableConfig({
-    ...readProps(rig, 'rig-config', 'wavegrid:rig-config'),
-    ...readProps(section(graph, 'out'), 'output-config', 'wavegrid:output-config')
+    ...decode(rigFields),
+    ...decode(readProps(section(graph, 'out'), 'output-config', 'wavegrid:output-config')!)
   });
-  const { looks } = readProps(section(graph, 'show'), 'looks', 'wavegrid:looks')!;
+  const { looks } = decode(readProps(section(graph, 'show'), 'looks', 'wavegrid:looks')!);
   const pluginNodes = section(graph, 'plugins');
-  const { plugins, cardOrder } = readProps(pluginNodes, 'plugin-refs', 'wavegrid:plugin-refs')!;
+  const { plugins, cardOrder } = decode(readProps(pluginNodes, 'plugin-refs', 'wavegrid:plugin-refs')!);
   const lightMaps = projectFields.lightMapOrder === undefined
-    ? projectFields.lightMaps : decodeLightMaps(projectFields.lightMapOrder, graph, rig);
-  if (isRef(config.activeLightMap)) {
-    const { path, prop } = resolveRef('/rig', config.activeLightMap.ref);
+    ? projectFields.lightMaps : decodeLightMaps(projectFields.lightMapOrder, graph, rig, decode);
+  if (isRef(rigFields.activeLightMap)) {
+    const { path, prop } = resolveRef('/rig', rigFields.activeLightMap.ref);
     const order = projectFields.lightMapOrder;
     const index = Array.isArray(order) && prop === 'name' ? order.findIndex(name => path === `/rig/${name}`) : -1;
     if (index < 0 || !Array.isArray(lightMaps) || !lightMaps[index]) {
@@ -278,8 +288,8 @@ export function fromStorageGraph(stored: Graph): WavegridStorage {
   });
   if (project.devices !== undefined) project.devices = portableDevices(project.devices);
   return {
-    project, ...(sceneFields && { scene: portableScene(sceneFields as SceneFileV1) }),
-    ...(cardOrder !== undefined && { cards: decodePluginCards(cardOrder, graph, pluginNodes) })
+    project, ...(storedScene && { scene: portableScene(decode(storedScene) as SceneFileV1) }),
+    ...(cardOrder !== undefined && { cards: decodePluginCards(cardOrder, graph, pluginNodes, decode) })
   };
 }
 
