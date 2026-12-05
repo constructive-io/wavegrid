@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/debug",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "author": "Dan Lynch <pyramation@gmail.com>",
   "description": "Interactive 7×7 grid debugger — toggle cannons on/off, assign zone mappings, export config JSON",
   "main": "index.js",

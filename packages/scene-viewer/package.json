@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/scene-viewer",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Embeddable Three.js viewer for Wavegrid scene previews",
   "main": "index.js",
   "module": "esm/index.js",

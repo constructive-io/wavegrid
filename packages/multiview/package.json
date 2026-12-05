@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/multiview",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Viewport layouts, hit coordinates and render scheduling for a shared canvas",
   "main": "index.js",
   "module": "esm/index.js",

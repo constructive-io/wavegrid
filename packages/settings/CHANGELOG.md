@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.7.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/settings@1.6.0...@wavegrid/settings@1.7.0) (2026-12-05)
+
+**Note:** Version bump only for package @wavegrid/settings
+
 # [1.6.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/settings@1.5.2...@wavegrid/settings@1.6.0) (2026-12-05)
 
 ### Features
