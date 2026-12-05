@@ -245,6 +245,19 @@ export interface ShellyConfig {
   receiverId?: string;
 }
 
+export type JetstreamPlugConfig = {
+  id: string;
+  label: string;
+  host: string;
+  enabled: boolean;
+} & ({ transport?: 'tasmota' } | { transport: 'tuya'; deviceId: string; version?: '3.3' | '3.4'; port?: number });
+
+export interface JetstreamConfig {
+  plugs: JetstreamPlugConfig[];
+  via?: 'direct' | 'receiver';
+  receiverId?: string;
+}
+
 export interface WavegridConfig {
   layout: LayoutSpec;
   scene?: string;
@@ -252,6 +265,7 @@ export interface WavegridConfig {
   stations?: StationConfig;
   aircraftLockout?: AircraftLockoutSettings;
   shelly?: ShellyConfig;
+  jetstream?: JetstreamConfig;
   /**
    * 'auto' derives the run profile from the cannon count:
    * < `simpleModeMax` → 'simple' (one process, LAN-only, no sharding),

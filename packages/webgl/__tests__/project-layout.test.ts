@@ -181,7 +181,11 @@ describe('3D project preview', () => {
     controller.handleMessage({ type: 'shelly_status', plugs: [{ id: 'f1-b', online: true, on: true }] });
     expect(leftIndicator.emissive.getHex()).toBe(0);
     expect(rightIndicator.emissive.getHex()).not.toBe(0);
+    controller.handleMessage({ type: 'jetstream_status', plugs: [{ id: 'left-plug', online: true, on: true }] });
+    expect(leftIndicator.emissive.getHex()).not.toBe(0);
+    expect(rightIndicator.emissive.getHex()).not.toBe(0);
     controller.clearLiveConnection();
+    expect(leftIndicator.emissive.getHex()).toBe(0);
     expect(rightIndicator.emissive.getHex()).toBe(0);
   });
 

@@ -18,7 +18,7 @@ import { URL } from 'url';
 import { type RawData, WebSocket, WebSocketServer } from 'ws';
 
 import { animations } from './animations';
-import { loadBrainExtensions, resolveShellyConfig } from './brain-extensions';
+import { loadBrainExtensions, resolveJetstreamConfig, resolveShellyConfig } from './brain-extensions';
 import { computeCoverage } from './coverage';
 import type { BlendMode, CannonState, Orientation, Rotation } from './grid';
 import { compositeLayer, createGrid, DEFAULT_ALPHA, defaultOrientation, mapGridToUi, remapGridForUi, resetGrid, setCannonTarget, shiftGrid, tickGrid } from './grid';
@@ -315,9 +315,11 @@ if (restored) {
 // One origin: static UI + JSON API on the same port the WebSocket upgrades on.
 const uiDir = opts.uiDir !== undefined ? opts.uiDir : resolveUiDir();
 const shelly = resolveShellyConfig(resolved.config.shelly);
+const jetstream = resolveJetstreamConfig(resolved.config.jetstream);
 const httpApp = createHttpApp(resolved, {
   uiDir,
   shellyEnabled: shelly.plugs.some(plug => plug.enabled),
+  jetstreamEnabled: jetstream.plugs.some(plug => plug.enabled),
   // An admin revoking through the API shouldn't have to wait for the sweep.
   onSessionsRevoked: () => disconnectRevokedSessions()
 });
@@ -343,7 +345,7 @@ const extensions: ReturnType<typeof loadBrainExtensions> = loadBrainExtensions(r
     const targets = [...wss.clients].filter(ws => ws.readyState === WebSocket.OPEN && extensions.receiverDeviceId(ws) === deviceId);
     return targets.length === 1 && sendToClient(targets[0], JSON.stringify(payload));
   }
-}, shelly, bindings);
+}, shelly, bindings, jetstream);
 
 function* fullClients() {
   for (const ws of wss.clients) if (!extensions.isScoped(ws)) yield ws;

@@ -23,6 +23,7 @@ export type IntegrationSecretName = typeof INTEGRATION_SECRET_NAMES[number];
 type StoredSecrets = Partial<ProjectSecrets> & {
   integrations?: Partial<Record<IntegrationSecretName, string>>;
   shellyPasswords?: Record<string, string>;
+  jetstreamLocalKeys?: Record<string, string>;
 };
 
 const FILE_MODE = 0o600;
@@ -110,6 +111,17 @@ export function setShellyPassword(paths: StorePaths, project: string, plugId: st
   if (!password) throw new Error('Shelly password cannot be empty');
   const stored = readStoredSecrets(paths, project);
   writeSecrets(paths, project, { ...stored, shellyPasswords: { ...stored.shellyPasswords, [plugId]: password } });
+}
+
+export function getJetstreamLocalKey(paths: StorePaths, project: string, plugId: string): string | undefined {
+  const keys = readStoredSecrets(paths, project).jetstreamLocalKeys;
+  return keys && Object.hasOwn(keys, plugId) && typeof keys[plugId] === 'string' ? keys[plugId] : undefined;
+}
+
+export function setJetstreamLocalKey(paths: StorePaths, project: string, plugId: string, key: string): void {
+  if (Buffer.byteLength(key) !== 16) throw new Error('Tuya requires a 16-byte local key');
+  const stored = readStoredSecrets(paths, project);
+  writeSecrets(paths, project, { ...stored, jetstreamLocalKeys: { ...stored.jetstreamLocalKeys, [plugId]: key } });
 }
 
 /**
