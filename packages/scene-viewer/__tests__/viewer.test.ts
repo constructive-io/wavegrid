@@ -1,4 +1,6 @@
 import { parseSceneContent } from '@wavegrid/scene';
+import { PerspectiveCamera, Scene } from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import { mountSceneViewer } from '../src';
 import { previewParsedScene } from '../src/preview';
@@ -47,7 +49,7 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
   const context = new Proxy({}, {
     get: (_, key) => key === 'createRadialGradient' ? () => ({ addColorStop: jest.fn() }) : jest.fn()
   });
-  const requestFrame = jest.fn(() => 42);
+  const requestFrame = jest.fn((_draw: FrameRequestCallback) => 42);
   const cancelFrame = jest.fn();
   const disconnect = jest.fn();
   const globals = {
@@ -75,6 +77,55 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
     expect(viewer.presets[0].name).toBe('After');
     expect(container.appendChild).toHaveBeenCalledTimes(2);
     expect(requestFrame).toHaveBeenCalledTimes(1);
+
+    const playbackScene = new Scene();
+    const playbackCamera = new PerspectiveCamera();
+    playbackCamera.position.set(12, 5, 8);
+    playbackCamera.lookAt(0, 1, 0);
+    const onExplore = jest.fn();
+    viewer.setPlaybackView({ scene: playbackScene, camera: playbackCamera, onExplore });
+    mockRender.mockClear();
+    requestFrame.mock.calls[0][0](16);
+    expect(mockRender).toHaveBeenCalledTimes(1);
+    expect(mockRender).toHaveBeenCalledWith(playbackScene, playbackCamera);
+    expect(playbackCamera.aspect).toBe(800 / 600);
+
+    const orbitConstructor = jest.mocked(OrbitControls);
+    const [, orbit] = orbitConstructor.mock.results.map(result => result.value);
+    const explorationCamera = orbitConstructor.mock.calls[1][0] as PerspectiveCamera;
+    const [, beginOrbit] = orbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'start');
+    const [, moveOrbit] = orbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'change');
+    orbit.update.mockImplementation(moveOrbit);
+    beginOrbit();
+    // OrbitControls reads the local matrix axes before applying the first pan delta.
+    playbackCamera.updateMatrixWorld(true);
+    expect(explorationCamera.matrix.elements).toEqual(playbackCamera.matrix.elements);
+    expect(explorationCamera.matrixWorld.elements).toEqual(playbackCamera.matrixWorld.elements);
+    expect(onExplore).not.toHaveBeenCalled();
+    requestFrame.mock.lastCall![0](18);
+    expect(mockRender).toHaveBeenLastCalledWith(playbackScene, playbackCamera);
+
+    moveOrbit();
+    expect(onExplore).toHaveBeenCalledTimes(1);
+    requestFrame.mock.lastCall![0](20);
+    expect(explorationCamera).not.toBe(playbackCamera);
+    expect(mockRender).toHaveBeenLastCalledWith(playbackScene, explorationCamera);
+    expect(explorationCamera.position.toArray()).toEqual([12, 5, 8]);
+    playbackCamera.position.set(7, 3, 4);
+    requestFrame.mock.lastCall![0](24);
+    expect(mockRender).toHaveBeenLastCalledWith(playbackScene, explorationCamera);
+    expect(explorationCamera.position.toArray()).toEqual([12, 5, 8]);
+
+    viewer.followPlaybackCamera();
+    requestFrame.mock.lastCall![0](28);
+    expect(mockRender).toHaveBeenLastCalledWith(playbackScene, playbackCamera);
+
+    viewer.setPlaybackView(undefined);
+    mockRender.mockClear();
+    requestFrame.mock.lastCall![0](32);
+    expect(mockRender).toHaveBeenCalled();
+    expect(mockRender).not.toHaveBeenCalledWith(playbackScene, playbackCamera);
+    expect(orbit.dispose).toHaveBeenCalledTimes(1);
 
     viewer.dispose();
     viewer.dispose();

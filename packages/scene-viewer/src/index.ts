@@ -8,7 +8,7 @@ export type { ViewLayouts } from './ui/ViewLayouts';
 export type SceneViewerOptions = Omit<SceneOptions, 'container'>;
 export type SceneViewer = Pick<InstallationScene,
   'presets' | 'update' | 'updateState' | 'dispose' | 'goToPreset' | 'setSplitView' |
-  'setTimeOfDay' | 'setBeamHeight' | 'setBeamWidth' | 'toggleDebug' | 'pickBeam'
+  'setTimeOfDay' | 'setBeamHeight' | 'setBeamWidth' | 'toggleDebug' | 'pickBeam' | 'setPlaybackView' | 'followPlaybackCamera'
 >;
 
 export function mountSceneViewer(container: HTMLElement, scene: PreviewScene, options: SceneViewerOptions = {}): SceneViewer {

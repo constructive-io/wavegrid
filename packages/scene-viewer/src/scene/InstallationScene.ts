@@ -56,6 +56,10 @@ export class InstallationScene {
   private debugGroup: THREE.Group | null = null;
   private ben: ReturnType<typeof createBenFigure>;
   private project: PreviewScene;
+  private playbackView?: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; onExplore?: () => void };
+  private playbackOrbit?: OrbitControls;
+  private readonly explorationCamera = new THREE.PerspectiveCamera();
+  private followingPlayback = true;
   private readonly tabletRaycaster = new THREE.Raycaster();
   private readonly tabletTap = new TabletTap();
   private readonly beamRaycaster = new THREE.Raycaster();
@@ -167,6 +171,54 @@ export class InstallationScene {
     this.resizeViews();
   }
 
+  setPlaybackView(view: typeof this.playbackView): void {
+    this.playbackOrbit?.dispose();
+    this.playbackOrbit = undefined;
+    this.playbackView = view;
+    this.controls.enabled = !view;
+    this.orbitSurface.style.touchAction = 'none';
+    this.followPlaybackCamera();
+    this.layoutOrbitSurface(this.panes.find(pane => pane.primary));
+    if (!view) return;
+
+    const orbit = new OrbitControls(this.explorationCamera, this.orbitSurface);
+    orbit.enableDamping = true;
+    orbit.dampingFactor = 0.05;
+    let syncingOrbit = false;
+    orbit.addEventListener('start', () => {
+      if (!this.followingPlayback) return;
+      syncingOrbit = true;
+      orbit.enableDamping = false;
+      orbit.update();
+      const authored = view.camera;
+      const camera = this.explorationCamera;
+      camera.position.copy(authored.position);
+      camera.quaternion.copy(authored.quaternion);
+      camera.fov = authored.fov;
+      camera.near = authored.near;
+      camera.far = authored.far;
+      camera.aspect = authored.aspect;
+      camera.updateProjectionMatrix();
+      const forward = authored.getWorldDirection(new THREE.Vector3());
+      const distance = Math.max(2, -camera.position.dot(forward));
+      orbit.target.copy(camera.position).addScaledVector(forward, distance);
+      orbit.update();
+      camera.updateMatrixWorld(true);
+      orbit.enableDamping = true;
+      syncingOrbit = false;
+    });
+    orbit.addEventListener('change', () => {
+      if (syncingOrbit || !this.followingPlayback) return;
+      this.followingPlayback = false;
+      view.onExplore?.();
+    });
+    this.playbackOrbit = orbit;
+  }
+
+  followPlaybackCamera(): void {
+    this.followingPlayback = true;
+  }
+
   setBeamHeight(height: number): void {
     this.laserArray.setBeamHeight(height);
   }
@@ -184,6 +236,7 @@ export class InstallationScene {
   }
 
   private pickView(clientX: number, clientY: number) {
+    if (this.playbackView) return;
     const bounds = this.renderer.domElement.getBoundingClientRect();
     const hit = pickPane(this.panes, clientX - bounds.left, clientY - bounds.top);
     if (!hit) return;
@@ -248,12 +301,9 @@ export class InstallationScene {
     ], width, height);
     this.secondaryCameras.clear();
     const primary = this.panes.find(pane => pane.primary);
-    this.orbitSurface.hidden = !primary;
+    this.layoutOrbitSurface(primary);
     if (primary) {
       const rect = primary.rect;
-      this.orbitSurface.style.inset = `${rect.y}px auto auto ${rect.x}px`;
-      this.orbitSurface.style.width = `${rect.width}px`;
-      this.orbitSurface.style.height = `${rect.height}px`;
       this.camera.aspect = rect.width / rect.height;
       this.camera.updateProjectionMatrix();
       this.presets = this.getPresets(this.camera.aspect);
@@ -279,6 +329,17 @@ export class InstallationScene {
     }
 
     this.renderer.setSize(width, height);
+  }
+
+  private layoutOrbitSurface(primary: PixelPane | undefined): void {
+    const rect = this.playbackView
+      ? { x: 0, y: 0, width: this.viewWidth, height: this.viewHeight }
+      : primary?.rect;
+    this.orbitSurface.hidden = !rect;
+    if (!rect) return;
+    this.orbitSurface.style.inset = `${rect.y}px auto auto ${rect.x}px`;
+    this.orbitSurface.style.width = `${rect.width}px`;
+    this.orbitSurface.style.height = `${rect.height}px`;
   }
 
   private createRig({ config, nodes }: PreviewScene): Rig {
@@ -449,8 +510,19 @@ export class InstallationScene {
     if (this.animFrameId) return;
     const animate = () => {
       this.animFrameId = requestAnimationFrame(animate);
-      this.controls.update();
       if (!this.viewWidth || !this.viewHeight) return;
+      if (this.playbackView) {
+        const camera = this.followingPlayback ? this.playbackView.camera : this.explorationCamera;
+        if (!this.followingPlayback) this.playbackOrbit?.update();
+        const aspect = this.viewWidth / this.viewHeight;
+        if (camera.aspect !== aspect) {
+          camera.aspect = aspect;
+          camera.updateProjectionMatrix();
+        }
+        this.renderer.render(this.playbackView.scene, camera);
+        return;
+      }
+      this.controls.update();
       renderPanes(this.renderer, this.panes, this.viewWidth, this.viewHeight, pane => {
         if (pane.primary) this.composer.render();
         else {
@@ -485,6 +557,7 @@ export class InstallationScene {
       this.options.container.style.touchAction = this.previousTouchAction ?? '';
     }
     this.stop();
+    this.playbackOrbit?.dispose();
     this.controls.dispose();
     this.orbitSurface.remove();
     this.disposeRig();
