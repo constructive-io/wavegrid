@@ -1,13 +1,20 @@
 {
   "name": "@wavegrid/fbp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Wavegrid project and scene interchange using FBP storage graphs",
   "main": "index.js",
   "module": "esm/index.js",
   "types": "index.d.ts",
   "license": "SEE LICENSE IN LICENSE",
-  "publishConfig": { "access": "public", "directory": "dist" },
-  "repository": { "type": "git", "url": "https://github.com/constructive-io/wavegrid", "directory": "packages/fbp" },
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/wavegrid",
+    "directory": "packages/fbp"
+  },
   "scripts": {
     "clean": "makage clean",
     "build": "makage build",

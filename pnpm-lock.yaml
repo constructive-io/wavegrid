@@ -2282,10 +2282,16 @@ packages:
     engines: { node: ^18.18.0 || ^20.9.0 || >=21.1.0 }
 
   '@fbp/spec@2.1.0':
-    resolution: {integrity: sha512-HYFR73LDrS3KWe/StLfjliH0S+sHs/zuJtJJ2vyeah+PTK1tBQmMCD6+Eq2TgRR41vwLhkSRQJr4yeMBN+VGtQ==}
+    resolution:
+      {
+        integrity: sha512-HYFR73LDrS3KWe/StLfjliH0S+sHs/zuJtJJ2vyeah+PTK1tBQmMCD6+Eq2TgRR41vwLhkSRQJr4yeMBN+VGtQ==,
+      }
 
   '@fbp/tree@0.3.0':
-    resolution: {integrity: sha512-rSaoTJro3TqgUS3oKJotW/iZ+N1FxOX+0pwVLZAK4IB8sVoWDAlkYFyMeoqWz2c+l3Q051naSi4hEkpt589JIA==}
+    resolution:
+      {
+        integrity: sha512-rSaoTJro3TqgUS3oKJotW/iZ+N1FxOX+0pwVLZAK4IB8sVoWDAlkYFyMeoqWz2c+l3Q051naSi4hEkpt589JIA==,
+      }
 
   '@floating-ui/core@1.8.0':
     resolution:
@@ -2967,8 +2973,11 @@ packages:
       }
 
   '@noble/hashes@1.8.0':
-    resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
-    engines: {node: ^14.21.3 || >=16}
+    resolution:
+      {
+        integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==,
+      }
+    engines: { node: ^14.21.3 || >=16 }
 
   '@nodelib/fs.scandir@2.1.5':
     resolution:
@@ -4499,13 +4508,22 @@ packages:
       react: '>= 16.8.0'
 
   '@vim3d/core@0.3.0':
-    resolution: {integrity: sha512-KbummKHbDNE8q9sl1UzppqUNGB3wcV1qmp0X39qOjBmapDIf5EPxT1QHl/8U+r8ZbuWgpzE9POlRqbhVw4jvjA==}
+    resolution:
+      {
+        integrity: sha512-KbummKHbDNE8q9sl1UzppqUNGB3wcV1qmp0X39qOjBmapDIf5EPxT1QHl/8U+r8ZbuWgpzE9POlRqbhVw4jvjA==,
+      }
 
   '@vim3d/parser@0.3.0':
-    resolution: {integrity: sha512-a80atWrWZVJcNFxv+/baewgUr7q8HRfw0yuWASz9Zm1CXIl+EhLAGJT4s4e/zyITTD5McSpNUICUSmbHas2FoQ==}
+    resolution:
+      {
+        integrity: sha512-a80atWrWZVJcNFxv+/baewgUr7q8HRfw0yuWASz9Zm1CXIl+EhLAGJT4s4e/zyITTD5McSpNUICUSmbHas2FoQ==,
+      }
 
   '@vim3d/threejs@0.3.0':
-    resolution: {integrity: sha512-TwhvguHOoPZfSHtdRrRbgiKpH9TjIvOOY+6LSO5TiMmQ2CTS/lXO4Jrthcu+V0zfF/tW+TELwS6lvxl2ZnJqmA==}
+    resolution:
+      {
+        integrity: sha512-TwhvguHOoPZfSHtdRrRbgiKpH9TjIvOOY+6LSO5TiMmQ2CTS/lXO4Jrthcu+V0zfF/tW+TELwS6lvxl2ZnJqmA==,
+      }
     peerDependencies:
       three: '>=0.170.0 <1.0.0'
 
@@ -8095,7 +8113,10 @@ packages:
     engines: { node: '>=24.0.0' }
 
   json-schema-to-blocks@0.5.7:
-    resolution: {integrity: sha512-cR1iYGX7hfHkoatx+icTg5KbiKbrJJCv8EqB8nFMaBjV/cegD2j0jO6UORRPD1no3UJ8ljiQ5t1jI/rYtOH27w==}
+    resolution:
+      {
+        integrity: sha512-cR1iYGX7hfHkoatx+icTg5KbiKbrJJCv8EqB8nFMaBjV/cegD2j0jO6UORRPD1no3UJ8ljiQ5t1jI/rYtOH27w==,
+      }
     engines: { node: '>=24.0.0' }
 
   json-schema-traverse@0.4.1:
@@ -8201,7 +8222,10 @@ packages:
     engines: { node: '>=6' }
 
   komoji@0.9.3:
-    resolution: {integrity: sha512-+X5iBR2Ou92rE+myGboZdeSr6HzN7d661FD7W2jXmhBiebqTdvHFi/VdHsIOVmj7Hk9hFlUIDbjaUSiYvWuIvw==}
+    resolution:
+      {
+        integrity: sha512-+X5iBR2Ou92rE+myGboZdeSr6HzN7d661FD7W2jXmhBiebqTdvHFi/VdHsIOVmj7Hk9hFlUIDbjaUSiYvWuIvw==,
+      }
 
   leaflet@1.9.4:
     resolution:
@@ -10554,7 +10578,10 @@ packages:
       }
 
   schema-typescript@0.14.6:
-    resolution: {integrity: sha512-b0GECjX9THW7fZPN6o6mB9ckv0u3jQuGSg1ocMbgYVLT2g37d+0qyWVU3VFJEKt5xWIrGX/dHAvQbCamh0xIZQ==}
+    resolution:
+      {
+        integrity: sha512-b0GECjX9THW7fZPN6o6mB9ckv0u3jQuGSg1ocMbgYVLT2g37d+0qyWVU3VFJEKt5xWIrGX/dHAvQbCamh0xIZQ==,
+      }
 
   schema-utils@4.3.3:
     resolution:
