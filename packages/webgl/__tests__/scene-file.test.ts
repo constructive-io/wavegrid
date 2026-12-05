@@ -1,12 +1,12 @@
 import { MathUtils, Mesh, MeshStandardMaterial, Vector3 } from 'three';
 
 import example from '../../../examples/civic-center.scene.json';
+import { createSceneModels } from '../../scene-viewer/src/scene/SceneModels';
+import { getCameraPresets, getPresetPolarLimit, getSceneCameraPresets, resolveCameraPreset } from '../../scene-viewer/src/ui/CameraPresets';
 import { StateController } from '../src/control/StateController';
 import { resolvePreviewProject, wavegridSceneSource } from '../src/installation/ProjectLayout';
 import { resolveSceneFile, sceneFileSource } from '../src/scene/SceneFile';
-import { createSceneModels } from '../src/scene/SceneModels';
 import { readScene } from '../src/scene/SceneSource';
-import { getCameraPresets, getPresetPolarLimit, getSceneCameraPresets, resolveCameraPreset } from '../src/ui/CameraPresets';
 
 const file = {
   wavegrid: 'scene', version: 1, name: 'Mixed fixtures',

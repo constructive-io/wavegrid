@@ -1,15 +1,13 @@
+import { mountSceneViewer, type PreviewScene } from '@wavegrid/scene-viewer';
+import { DEFAULT_PROJECT, tabletActionAtUv, tabletScreen, type TimeOfDay } from '@wavegrid/scene-viewer/preview';
 import { applyTabletAction, createTabletState } from '@wavegrid/tablet-controller';
-import * as THREE from 'three';
 
 import example from '../../../examples/civic-center.scene.json';
 import { liveSocketUrl, MessageReceiver } from './control/MessageReceiver';
 import { StateController } from './control/StateController';
-import type { TimeOfDay } from './installation/BeamState';
-import { DEFAULT_PROJECT, wavegridSceneSource } from './installation/ProjectLayout';
-import { InstallationScene } from './scene/InstallationScene';
+import { wavegridSceneSource } from './installation/ProjectLayout';
 import { resolveSceneFile, sceneFileSource } from './scene/SceneFile';
-import { previewOpenError, type PreviewScene, readSelectedScene, type SceneSource } from './scene/SceneSource';
-import { tabletActionAtUv, tabletScreen } from './scene/TabletScreen';
+import { previewOpenError, readSelectedScene, type SceneSource } from './scene/SceneSource';
 import { createVim3dSceneSource, createVim3dWorkerConverter } from './scene/Vim3dScene';
 
 // ── State ──
@@ -30,8 +28,7 @@ function activeTablet() {
   }
 }
 
-const scene = new InstallationScene({
-  container,
+const scene = mountSceneViewer(container, DEFAULT_PROJECT, {
   pickTabletAction: interactiveTablet ? (u, v) => {
     const screen = activeTablet();
     const action = screen && tabletActionAtUv(screen, u, v);
@@ -46,17 +43,13 @@ const scene = new InstallationScene({
       else renderState();
     };
   } : undefined
-}, DEFAULT_PROJECT);
+});
 
 // ── State → render ──
 function renderState() {
   scene.updateState(controller.state, controller.activeDevices, activeTablet());
 }
 controller.onChange(renderState);
-renderState();
-
-// ── Render loop ──
-scene.start();
 
 // ── UI ──
 // Connection status
@@ -182,9 +175,9 @@ function renderProjectDetails(project: PreviewScene) {
 
 function showProject(project: PreviewScene) {
   tablet = { ...tablet, page: 0 };
-  scene.setProject(project);
-  scene.laserArray.setBeamHeight(beamHeight);
-  scene.laserArray.setBeamWidth(beamWidth);
+  scene.update(project);
+  scene.setBeamHeight(beamHeight);
+  scene.setBeamWidth(beamWidth);
   controller.setConfig(project.config, project.layout);
   renderProjectDetails(project);
 }
@@ -249,11 +242,11 @@ bindSlider('brightness', v => controller.setGlobalBrightness(v));
 bindSlider('haze', v => controller.setHaze(v));
 bindSlider('beam-height', v => {
   beamHeight = v;
-  scene.laserArray.setBeamHeight(v);
+  scene.setBeamHeight(v);
 });
 bindSlider('beam-width', v => {
   beamWidth = v;
-  scene.laserArray.setBeamWidth(v);
+  scene.setBeamWidth(v);
   renderState();
 });
 
@@ -268,20 +261,10 @@ if (debugBtn) {
 
 // Beam info on hover
 const infoEl = document.getElementById('beam-info')!;
-const raycaster = new THREE.Raycaster();
-const mouse = new THREE.Vector2();
 
 container.addEventListener('mousemove', (e) => {
-  const hit = scene.pickView(e.clientX, e.clientY);
-  if (!hit) {
-    infoEl.style.display = 'none';
-    return;
-  }
-
-  raycaster.setFromCamera(mouse.set(hit.x, hit.y), hit.camera);
-  const intersects = raycaster.intersectObjects(scene.laserArray.group.children, false);
-
-  const beam = controller.state.beams[intersects[0]?.object.userData.beamId];
+  const index = scene.pickBeam(e.clientX, e.clientY);
+  const beam = index === undefined ? undefined : controller.state.beams[index];
   if (beam) {
     const [r, g, b] = beam.color.map(channel => Math.floor(channel * 255));
     const label = beam.label ? ` ${beam.label}` : '';

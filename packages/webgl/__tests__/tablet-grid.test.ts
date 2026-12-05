@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 
 import civicCenter from '../../../examples/civic-center.scene.json';
-import { createDefaultBeams } from '../src/installation/BeamState';
-import { updateBenIPad } from '../src/scene/BenFigure';
+import { createDefaultBeams } from '@wavegrid/scene-viewer/preview';
+import { updateBenIPad } from '../../scene-viewer/src/scene/BenFigure';
 import { resolveSceneFile } from '../src/scene/SceneFile';
 
 function display() {

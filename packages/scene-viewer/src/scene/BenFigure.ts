@@ -15,6 +15,7 @@ export function createBenFigure(config: InstallationConfig): {
   group: THREE.Group;
   ipadScreen: THREE.Mesh;
   ipadBackScreen: THREE.Mesh;
+  texture: THREE.CanvasTexture;
   position: THREE.Vector3;
 } {
   const group = new THREE.Group();
@@ -259,6 +260,7 @@ export function createBenFigure(config: InstallationConfig): {
     group,
     ipadScreen,
     ipadBackScreen: backScreen,
+    texture,
     position: new THREE.Vector3(benX, 0, benZ)
   };
 }

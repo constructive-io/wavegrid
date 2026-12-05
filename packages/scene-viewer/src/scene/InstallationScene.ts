@@ -3,14 +3,14 @@ import { BloomEffect, EffectComposer, EffectPass, RenderPass } from 'postprocess
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
-import { type BeamFixture, getBeamFixtures, type InstallationState, type TimeOfDay } from '../installation/BeamState';
+import { type BeamFixture, createDefaultState, getBeamFixtures, type InstallationState, type TimeOfDay } from '../installation/BeamState';
 import { LaserArray } from '../installation/LaserArray';
 import { createTrussGrid } from '../installation/TrussGrid';
 import { type CameraPreset, findCameraPreset, getCameraPresets, getPresetPolarLimit, getSceneCameraPresets, getSiteCameraPresets, getTabletPreset, resolveCameraPreset } from '../ui/CameraPresets';
 import { DEFAULT_VIEW_LAYOUTS, type ViewLayouts } from '../ui/ViewLayouts';
 import { createBenFigure, updateBenIPad } from './BenFigure';
 import { createSceneModels } from './SceneModels';
-import type { PreviewScene } from './SceneSource';
+import type { PreviewScene } from './ScenePreview';
 import { drawTabletScreen, type TabletScreen } from './TabletScreen';
 import { TabletTap } from './TabletTap';
 
@@ -58,6 +58,10 @@ export class InstallationScene {
   private project: PreviewScene;
   private readonly tabletRaycaster = new THREE.Raycaster();
   private readonly tabletTap = new TabletTap();
+  private readonly beamRaycaster = new THREE.Raycaster();
+  private readonly pointer = new THREE.Vector2();
+  private previousTouchAction?: string;
+  private disposed = false;
 
   constructor(private readonly options: SceneOptions, project: PreviewScene) {
     this.project = project;
@@ -90,6 +94,7 @@ export class InstallationScene {
     // Controls
     this.orbitSurface = document.createElement('div');
     this.orbitSurface.className = 'orbit-surface';
+    this.orbitSurface.style.position = 'absolute';
     options.container.appendChild(this.orbitSurface);
     this.controls = new OrbitControls(this.camera, this.orbitSurface);
     this.controls.enableDamping = true;
@@ -114,7 +119,8 @@ export class InstallationScene {
     this.ben = createBenFigure(project.config);
     this.scene.add(this.ben.group);
     if (options.pickTabletAction) {
-      options.container.classList.add('tablet-touch');
+      this.previousTouchAction = options.container.style.touchAction;
+      options.container.style.touchAction = 'none';
       options.container.addEventListener('pointerdown', this.startTabletTap, true);
       options.container.addEventListener('pointermove', this.moveTabletTap, true);
       options.container.addEventListener('pointerup', this.tapTablet, true);
@@ -152,7 +158,7 @@ export class InstallationScene {
     this.resizeObserver.observe(options.container);
   }
 
-  get laserArray(): LaserArray {
+  private get laserArray(): LaserArray {
     return this.rig.lasers;
   }
 
@@ -161,7 +167,23 @@ export class InstallationScene {
     this.resizeViews();
   }
 
-  pickView(clientX: number, clientY: number) {
+  setBeamHeight(height: number): void {
+    this.laserArray.setBeamHeight(height);
+  }
+
+  setBeamWidth(width: number): void {
+    this.laserArray.setBeamWidth(width);
+  }
+
+  pickBeam(clientX: number, clientY: number): number | undefined {
+    const view = this.pickView(clientX, clientY);
+    if (!view) return;
+    this.beamRaycaster.setFromCamera(this.pointer.set(view.x, view.y), view.camera);
+    const [hit] = this.beamRaycaster.intersectObjects(this.laserArray.group.children, false);
+    return hit?.object.userData.beamId;
+  }
+
+  private pickView(clientX: number, clientY: number) {
     const bounds = this.renderer.domElement.getBoundingClientRect();
     const hit = pickPane(this.panes, clientX - bounds.left, clientY - bounds.top);
     if (!hit) return;
@@ -270,7 +292,7 @@ export class InstallationScene {
     return { support, setDevicePower: models?.setDevicePower, lasers, fixtures, bounds };
   }
 
-  setProject(project: PreviewScene): void {
+  update(project: PreviewScene): void {
     const next = this.createRig(project);
     this.disposeRig();
     this.rig = next;
@@ -280,6 +302,7 @@ export class InstallationScene {
       this.toggleDebug();
       this.toggleDebug();
     }
+    this.updateState(createDefaultState(project.config));
   }
 
   private updateSceneSettings(): void {
@@ -450,6 +473,8 @@ export class InstallationScene {
   }
 
   dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
     this.resizeObserver.disconnect();
     if (this.options.pickTabletAction) {
       this.options.container.removeEventListener('pointerdown', this.startTabletTap, true);
@@ -457,27 +482,34 @@ export class InstallationScene {
       this.options.container.removeEventListener('pointerup', this.tapTablet, true);
       this.options.container.removeEventListener('pointercancel', this.cancelTabletTap, true);
       this.options.container.removeEventListener('pointerleave', this.cancelTabletTap);
-      this.options.container.classList.remove('tablet-touch');
+      this.options.container.style.touchAction = this.previousTouchAction ?? '';
     }
     this.stop();
     this.controls.dispose();
     this.orbitSurface.remove();
     this.disposeRig();
+    if (this.debugGroup) disposeModel(this.debugGroup);
+    disposeModel(this.ben.group);
+    this.ben.texture.dispose();
+    this.sunLight.shadow.dispose();
     this.ground.geometry.dispose();
     this.ground.material.dispose();
     this.composer.dispose();
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
   }
 }
 
 function disposeModel(group: THREE.Group): void {
   group.removeFromParent();
+  const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
   group.traverse(object => {
     if (!(object instanceof THREE.Mesh || object instanceof THREE.Line)) return;
-    object.geometry.dispose();
+    geometries.add(object.geometry);
     for (const material of [object.material].flat()) materials.add(material);
   });
+  for (const geometry of geometries) geometry.dispose();
   for (const material of materials) material.dispose();
 }

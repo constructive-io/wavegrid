@@ -55,9 +55,9 @@ Start an animation in the controller UI, then open **Connect live animation** in
 The primary view has orbit controls, camera presets, and bloom. The tablet
 close-up mirrors fixture colors by default. The default panes sit side by
 side in landscape and stack in portrait. To customize them when embedding the
-viewer, pass `views` to `InstallationScene`: each pane has an ID, a camera preset
+viewer, pass `views` in the options to `mountSceneViewer`: each pane has an ID, a camera preset
 reference, and a normalized rectangle measured from the top left. See
-`src/ui/ViewLayouts.ts` for an example.
+`../scene-viewer/src/ui/ViewLayouts.ts` for an example.
 | **Orbit** | Click and drag to orbit the scene |
 
 ### Interactive in-scene tablet
@@ -90,12 +90,14 @@ Site positions use the plan's local east/north metres and true bearings. The vie
 
 ```
 src/
-  installation/   ProjectLayout, SiteModels, BeamState, LaserArray, TrussGrid
-  scene/          SceneSource, SceneFile, SceneModels, InstallationScene
+  installation/   ProjectLayout (.wavegrid source)
+  scene/          SceneSource, SceneFile, Vim3dScene, Vim3dWorker
   control/        StateController, MessageReceiver (WebSocket)
-  ui/             CameraPresets
   main.ts         Entry point — wires everything together
 ```
+
+[`@wavegrid/scene-viewer`](../scene-viewer/README.md) owns Three.js rendering,
+installation geometry, camera presets, and the canvas lifecycle.
 
 ## Configurable Dimensions
 
