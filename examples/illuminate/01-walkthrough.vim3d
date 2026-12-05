@@ -17,12 +17,19 @@ begin draw
 end
 name TourRail
 
+node /ch/TourAim ch:spring
+set stiffness 64
+set damping 16
+expr /ch/TourAim/value "6 * clamp(floor($F / 40), 0, 2) - 6"
+
 add null
 name TourTarget
 position 0 0.75 0
+expr /obj/TourTarget/tz "ch('/ch/TourAim')"
 
 add camera
 name Tour
 fovy 48
 path Tour TourRail 0 0 0 0.1
 lookat Tour TourTarget
+view camera Tour

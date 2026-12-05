@@ -3,11 +3,22 @@ include civic-common.inc
 
 load channel wave.chan
 name Wave
+set extend cycle
+
+node /ch/WaveRed ch:ramp
+set stops [{"pos":0,"value":0.08},{"pos":0.5,"value":0.30},{"pos":1,"value":0.93}]
+node /ch/WaveGreen ch:ramp
+set stops [{"pos":0,"value":0.18},{"pos":0.5,"value":0.32},{"pos":1,"value":0.60}]
+node /ch/WaveBlue ch:ramp
+set stops [{"pos":0,"value":0.32},{"pos":0.5,"value":0.74},{"pos":1,"value":0.90}]
 
 define wave_head FRAME FIXTURE DELAY
-  expr /obj/head-F$FRAME-$FIXTURE/diffr "0.08 + 0.85 * chf('/ch/Wave', $F - $DELAY)"
-  expr /obj/head-F$FRAME-$FIXTURE/diffg "0.18 + 0.42 * chf('/ch/Wave', $F - $DELAY)"
-  expr /obj/head-F$FRAME-$FIXTURE/diffb "0.32 + 0.58 * chf('/ch/Wave', $F - $DELAY)"
+  expr /obj/head-F$FRAME-$FIXTURE/diffr "chramp('/ch/WaveRed', chf('/ch/Wave', $F - $DELAY))"
+  expr /obj/head-F$FRAME-$FIXTURE/diffg "chramp('/ch/WaveGreen', chf('/ch/Wave', $F - $DELAY))"
+  expr /obj/head-F$FRAME-$FIXTURE/diffb "chramp('/ch/WaveBlue', chf('/ch/Wave', $F - $DELAY))"
+  range /obj/head-F$FRAME-$FIXTURE/diffr 0 1
+  range /obj/head-F$FRAME-$FIXTURE/diffg 0 1
+  range /obj/head-F$FRAME-$FIXTURE/diffb 0 1
 end
 
 define wave_frame FRAME DELAY
@@ -24,3 +35,5 @@ wave_frame 2 8
 wave_frame 3 16
 wave_frame 4 24
 wave_frame 5 32
+
+view camera Overview

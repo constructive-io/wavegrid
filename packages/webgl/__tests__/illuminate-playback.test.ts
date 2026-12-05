@@ -18,8 +18,11 @@ const files = Object.fromEntries(readdirSync(assetRoot)
   .map(path => [path, readFileSync(join(assetRoot, path), 'utf8')]));
 const wave = illuminateDemos[1];
 
+const authoredCameras = ['/obj/Tour', '/obj/Overview', '/obj/BubbleCloseup'];
+
 test.each(illuminateDemos)('$entry evaluates all 120 frames with 30 fixtures, 30 heads and 10 outlets', demo => {
   const playback = evaluateDemoFrames({ demo, files });
+  expect(playback.camera).toBe(authoredCameras[illuminateDemos.indexOf(demo)]);
   expect(playback.fps).toBe(30);
   expect(playback.frames).toHaveLength(120);
   for (const [frame, snapshot] of playback.frames.entries()) {
@@ -41,8 +44,9 @@ test('scrubbing and restarting produce the same rendered material and geometry a
     const head = view.getObject('/obj/head-F1-1') as Mesh<never, MeshPhongMaterial>;
     const geometry = head.geometry;
     expect(head).toBeInstanceOf(Mesh);
-    expect(view.getCamera(wave.camera)).toBeDefined();
+    expect(view.getCamera(playback.camera)).toBeDefined();
     expect(head.material.color.r).toBeCloseTo(0.08);
+    const start = head.material.color.toArray();
 
     player.play(0);
     player.advance(1000);
@@ -64,10 +68,43 @@ test('scrubbing and restarting produce the same rendered material and geometry a
     player.advance(4000);
     expect(head.material.color.toArray()).toEqual(afterPlayback);
     expect(head.geometry).toBe(geometry);
+    player.advance(5000);
+    expect(head.material.color.toArray()).toEqual(start);
     player.advance(7000);
     expect(player.playing).toBe(false);
   } finally {
     view.dispose();
+  }
+});
+
+test('reads the view camera from the scene rather than from the demo button', () => {
+  const text = 'add camera\nname Alternate\nview camera Alternate\n';
+  expect(evaluateDemoFrames({ demo: wave, files: { [wave.entry]: text } }).camera).toBe('/obj/Alternate');
+});
+
+test('the walkthrough spring eases the aim between the rail shots', () => {
+  const { frames } = evaluateDemoFrames({ demo: illuminateDemos[0], files });
+  const targetAt = (frame: number) =>
+    frames[frame].objects.find(object => object.path === '/obj/TourTarget')!.worldMatrix[14];
+  expect(targetAt(39)).toBe(-6);
+  expect(targetAt(40)).toBeGreaterThan(-6);
+  expect(targetAt(40)).toBeLessThan(targetAt(48));
+  expect(targetAt(78)).toBeCloseTo(0, 2);
+});
+
+test('the music lag smooths the recorded bass and the bubble cue holds until reset', () => {
+  const { frames } = evaluateDemoFrames({ demo: illuminateDemos[2], files });
+  const colorAt = (frame: number, path: string) =>
+    frames[frame].objects.find(object => object.path === path)!.material!.diffuse;
+  const head = '/obj/head-F3-3';
+  expect(colorAt(0, head)[0]).toBeCloseTo(0.12);
+  expect(colorAt(15, head)[0]).toBeGreaterThan(0.12);
+  expect(colorAt(15, head)[0]).toBeLessThan(0.8);
+  for (const outlet of ['/obj/f3-a outlet', '/obj/f3-b outlet']) {
+    expect(colorAt(14, outlet)).toEqual([0.67, 0.71, 0.76, 1]);
+    expect(colorAt(15, outlet)).toEqual([0.35, 0.85, 1, 1]);
+    expect(colorAt(74, outlet)).toEqual([0.35, 0.85, 1, 1]);
+    expect(colorAt(75, outlet)).toEqual([0.67, 0.71, 0.76, 1]);
   }
 });
 
@@ -90,7 +127,7 @@ test('keeps the original filename and line in core diagnostics', () => {
 });
 
 test('rejects demo snapshots above the playback budget', () => {
-  const text = `add camera\nname Overview\n${'add cube\n'.repeat(300)}`;
+  const text = `add camera\nname Overview\nview camera Overview\n${'add cube\n'.repeat(300)}`;
   expect(() => evaluateDemoFrames({ demo: wave, files: { [wave.entry]: text } })).toThrow(
     `${wave.entry}: demo exceeds the playback object budget.`
   );
