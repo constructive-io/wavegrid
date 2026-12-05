@@ -24,13 +24,18 @@ the private settings store, or server restart snapshots.
 ## Stored assets and generated forms
 
 Light maps are instances of one `wavegrid:light-map` definition. Pass cards as
-`{ pluginPath, tabId, card }` records from validated plugin manifests; the
+`{ pluginId, pluginPath, tabId, card }` records from validated plugin manifests; the
 `.wavegrid` document contains only plugin paths, and the codec does not read
-manifest files. Cards with the same promoted parameter schema share a stored
-definition named from that schema's SHA-256 digest, independent of instance order.
-The definition table lives at the graph root; the instances keep authored list
-order when decoded. Older graphs with numbered card definitions or inline light
-maps still load. Start/stop buttons round-trip as card metadata, not as form parameters.
+manifest files. A card with an authored `id` uses type
+`wavegrid-plugin-<pluginId>:<card.id>` in context `wavegrid`. Instances with
+the same authored identity share one root definition and can have different
+parameter values, but must have the same parameter schema. Field changes do not
+rename the type. Instance order is preserved on decode.
+
+For older manifests without card IDs, omit `pluginId` from the record: the codec
+uses a separate legacy type based on the plugin path, tab, title and control
+keys. Older graphs with numbered or hashed card types or inline light maps
+still load. Start/stop buttons round-trip as card metadata, not as form parameters.
 
 `storageAssetForm(graph, instance)` returns the generated Blocks form document,
 its JSON Schema and panel layout, and the instance values. The form is derived

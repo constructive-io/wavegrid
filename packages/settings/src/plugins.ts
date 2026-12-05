@@ -17,7 +17,7 @@ export interface PluginTab {
   id: string;
   label: string;
   showWhen: ShowWhen;
-  cards: { title: string; controls: PluginControl[] }[];
+  cards: { id?: string; title: string; controls: PluginControl[] }[];
   pattern?: string;
   view?: string;
   paint?: boolean;
@@ -194,7 +194,14 @@ export function validatePlugin(ref: PortablePlugin): PluginSnapshot {
         throw new Error(`Tab ${tab.id} cards need title and controls array`);
       }
       const params = new Set<string>();
+      const cardIds = new Set<string>();
       const cards = rawCards.map(card => {
+        const id = card.id;
+        if (id !== undefined) {
+          if (!isProjectName(id)) throw new Error(`Card id in tab ${tab.id} must follow the project-name rule`);
+          if (cardIds.has(id)) throw new Error(`Duplicate card id in tab ${tab.id}: ${id}`);
+          cardIds.add(id);
+        }
         const controls = (card.controls as unknown[]).map(raw => {
           const control = parsePluginControl(raw);
           if (!control) throw new Error(`Invalid control in tab ${tab.id}: ${JSON.stringify(raw)}`);
@@ -204,7 +211,7 @@ export function validatePlugin(ref: PortablePlugin): PluginSnapshot {
           }
           return control;
         });
-        return { title: card.title as string, controls };
+        return { ...(id === undefined ? {} : { id }), title: card.title as string, controls };
       });
       return { id: tab.id, label: tab.label, showWhen: condition, cards,
         ...(view === undefined ? {} : { view }), ...(typeof paint === 'boolean' ? { paint } : {}),

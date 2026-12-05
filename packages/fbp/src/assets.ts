@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-
 import {
   defineSubnet, findDefinition, type Graph, type Node, type NodeDefinition, paramsLayout, paramsSchema,
   paramValues, promoteParam,   type PropDef, SUBNET
@@ -13,6 +11,7 @@ type ParamControl = Exclude<Control, { type: 'button' }>;
 type CardControl = { param: string; type: ParamControl['type'] } | Extract<Control, { type: 'button' }>;
 
 export interface PluginCardStorage {
+  pluginId?: string;
   pluginPath: string;
   tabId: string;
   card: Card;
@@ -20,7 +19,10 @@ export interface PluginCardStorage {
 
 const CONTEXT = 'wavegrid';
 const LIGHT_MAP = 'wavegrid:light-map';
-const CARD_PREFIX = 'wavegrid:plugin-card-';
+const CARD_CATEGORY_PREFIX = 'wavegrid-plugin-';
+const LEGACY_CARD_CATEGORY = 'wavegrid-legacy-card';
+const LEGACY_CARD_TYPE = /^wavegrid:plugin-card-(?:\d+|[a-f0-9]{64})$/;
+const TYPE_PART = /^[^:/\s]+$/;
 const FIELDS = 'wavegrid:asset-fields';
 const LIGHT_MAP_FIELDS: PropDef[] = [
   { name: 'name', type: 'string', label: 'Name', order: 0, schema: { pattern: LIGHT_MAP_NAME_PATTERN }, required: true },
@@ -68,6 +70,21 @@ function controlField(control: ParamControl, title: string, order: number): Prop
   }
 }
 
+function cardType({ pluginId, pluginPath, tabId, card }: PluginCardStorage): string {
+  if (pluginId !== undefined || card.id !== undefined) {
+    if (!pluginId || !card.id || !TYPE_PART.test(pluginId) || !TYPE_PART.test(card.id)) {
+      throw new Error('Plugin card identity needs a plugin id and a card id without colons, slashes or whitespace.');
+    }
+    return `${CARD_CATEGORY_PREFIX}${pluginId}:${card.id}`;
+  }
+  const keys = card.controls.map(control => control.type === 'button' ? ['button', control.action] : ['param', control.param]);
+  return `${LEGACY_CARD_CATEGORY}:${encodeURIComponent(JSON.stringify([pluginPath, tabId, card.title, keys]))}`;
+}
+
+function isCard(node: Node): boolean {
+  return node.type.startsWith(CARD_CATEGORY_PREFIX) || node.type.startsWith(`${LEGACY_CARD_CATEGORY}:`) || LEGACY_CARD_TYPE.test(node.type);
+}
+
 export function encodeAssets(lightMaps?: ProjectFileLightMap[], cards?: PluginCardStorage[]) {
   const definitions: NodeDefinition[] = [];
   const maps = lightMaps?.map((map, index) => instance(`light-map-${index}`, LIGHT_MAP, { ...map })) ?? [];
@@ -76,21 +93,29 @@ export function encodeAssets(lightMaps?: ProjectFileLightMap[], cards?: PluginCa
     maps[0] = converted.node;
     definitions.push(converted.definition);
   }
-  const cardTypes = new Set<string>();
-  const cardNodes = cards?.map(({ pluginPath, tabId, card }, index) => {
+  const cardTypes = new Map<string, { fields: PropDef[]; signature: string }>();
+  const cardNodes = cards?.map((entry, index) => {
+    const { pluginPath, tabId, card } = entry;
+    const type = cardType(entry);
     const fields = card.controls.flatMap((control, order) => control.type === 'button' ? [] : [controlField(control, card.title, order)]);
     const controls = card.controls.map(control => {
       if (control.type === 'button') return control;
       const { default: _default, ...authored } = control;
       return authored;
     });
-    const type = `${CARD_PREFIX}${createHash('sha256').update(JSON.stringify(fields)).digest('hex')}`;
+    const signature = JSON.stringify(fields.map(field => ({ ...field, default: undefined })));
+    const existing = cardTypes.get(type);
+    if (existing && signature !== existing.signature) throw new Error(`Inconsistent parameter schemas for plugin card "${type}".`);
+    const overrides = existing ? Object.fromEntries(fields
+      .filter((field, i) => field.default !== existing.fields[i].default)
+      .map(field => [field.name, field.default])) : {};
     const node = instance(`card-${index}`, type, {
+      ...overrides,
       'plugin-path': pluginPath, 'tab-id': tabId, 'card-title': card.title, 'card-controls': controls
     });
-    if (cardTypes.has(type)) return node;
+    if (existing) return node;
     const converted = defineAsset(node, fields);
-    cardTypes.add(type);
+    cardTypes.set(type, { fields, signature });
     definitions.push(converted.definition);
     return converted.node;
   }) ?? [];
@@ -122,7 +147,7 @@ export function decodeLightMaps(order: unknown, graph: Graph, nodes: readonly No
 }
 
 export function decodePluginCards(order: unknown, graph: Graph, nodes: readonly Node[]): PluginCardStorage[] {
-  return orderedInstances(order, nodes, node => node.type.startsWith(CARD_PREFIX)).map(node => {
+  return orderedInstances(order, nodes, isCard).map(node => {
     const fields = findDefinition(graph, node)?.props;
     const stored = values(node);
     if (!fields || typeof stored['plugin-path'] !== 'string' || typeof stored['tab-id'] !== 'string' ||
@@ -130,7 +155,13 @@ export function decodePluginCards(order: unknown, graph: Graph, nodes: readonly 
     const params = paramValues(node, fields);
     const controls = (stored['card-controls'] as CardControl[]).map(control =>
       control.type === 'button' ? control : { ...control, default: params[control.param] } as ParamControl);
-    return { pluginPath: stored['plugin-path'], tabId: stored['tab-id'], card: { title: stored['card-title'], controls } };
+    const [category, id] = node.type.split(':');
+    const pluginId = category.startsWith(CARD_CATEGORY_PREFIX) ? category.slice(CARD_CATEGORY_PREFIX.length) : undefined;
+    return {
+      ...(pluginId === undefined ? {} : { pluginId }),
+      pluginPath: stored['plugin-path'], tabId: stored['tab-id'],
+      card: { ...(pluginId === undefined ? {} : { id }), title: stored['card-title'], controls }
+    };
   });
 }
 
@@ -141,7 +172,7 @@ export function storageAssetForm(graph: Graph, node: Node): {
   document: ReturnType<typeof schemaToDocument>;
 } | undefined {
   const definition = findDefinition(graph, node);
-  if (!definition?.graph || !definition.props?.length || (node.type !== LIGHT_MAP && !node.type.startsWith(CARD_PREFIX))) return undefined;
+  if (!definition?.graph || !definition.props?.length || (node.type !== LIGHT_MAP && !isCard(node))) return undefined;
   const fields = definition.props;
   const schema = paramsSchema(fields);
   return { schema, layout: paramsLayout(fields), values: paramValues(node, fields), document: schemaToDocument({ ...schema }) };

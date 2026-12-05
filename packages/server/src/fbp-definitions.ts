@@ -39,7 +39,7 @@ export function projectDefinitions(store: SettingsStore, projectId: string): Def
   }
   const { snapshots, errors } = storedPluginSnapshots(store.paths, projectId);
   const cards: PluginCardStorage[] = snapshots.flatMap(({ path, plugin }) => plugin.tabs.flatMap(tab =>
-    tab.cards.map(card => ({ pluginPath: path, tabId: tab.id, card }))));
+    tab.cards.map(card => ({ ...(card.id === undefined ? {} : { pluginId: plugin.id }), pluginPath: path, tabId: tab.id, card }))));
   const config = { ...project.config };
   delete config.bindings;
   const graph = toStorageGraph({ project: { ...project, config }, scene, cards });

@@ -5,7 +5,7 @@ import { type DefinitionsSnapshot, DefinitionsView } from '@/components/fbp-defi
 it('renders real instance values and choice labels through the Blocks document', () => {
   const snapshot: DefinitionsSnapshot = {
     project: 'demo', scene: 'Stage', sceneUnavailable: false, pluginsUnavailable: false,
-    definitions: [{ context: 'wavegrid', type: 'wavegrid:plugin-card-0', instances: [{
+    definitions: [{ context: 'wavegrid', type: 'wavegrid-plugin-pulse-demo:pulse', instances: [{
       path: '/plugins/card-0', title: 'Pulse controls', source: 'pulse-demo · pulse', active: false,
       form: {
         values: { speed: 3, mode: 'tint' },
@@ -21,7 +21,7 @@ it('renders real instance values and choice labels through the Blocks document',
     }] }]
   };
   const html = renderToStaticMarkup(<DefinitionsView snapshot={snapshot} />);
-  expect(html).toContain('wavegrid:plugin-card-0');
+  expect(html).toContain('wavegrid-plugin-pulse-demo:pulse');
   expect(html).toContain('Pulse controls');
   expect(html).toContain('/plugins/card-0');
   expect(html).toContain('Speed');

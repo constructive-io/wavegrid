@@ -32,6 +32,21 @@ function fixture() {
 afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
 
 describe('project plugins', () => {
+  it('keeps authored card ids and rejects invalid or duplicate ids in a tab', () => {
+    const f = fixture();
+    const tab = { id: 'paint', label: 'Paint' };
+    const card = { id: 'main-color', title: 'Color', controls: [{ type: 'toggle', param: 'enabled', default: true }] };
+    const file = path.join(f.plugin, 'tab.json');
+    json(file, { ...tab, cards: [card] });
+    f.store.openProjectFile(f.file, f.doc);
+    expect(loadProjectPlugins(f.store.paths, 'venue').plugins[0].tabs[0].cards).toEqual([card]);
+
+    json(file, { ...tab, cards: [card, { ...card, title: 'Other' }] });
+    expect(() => f.store.openProjectFile(f.file, f.doc)).toThrow(/Duplicate card id/);
+    json(file, { ...tab, cards: [{ ...card, id: 'bad:id' }] });
+    expect(() => f.store.openProjectFile(f.file, f.doc)).toThrow(/Card id .*project-name rule/);
+  });
+
   it.each([true, 'grace', 'future'])('preserves a generic pluginAudio condition: %s', pluginAudio => {
     const f = fixture();
     const showWhen = { topology: 'rings', pluginAudio };

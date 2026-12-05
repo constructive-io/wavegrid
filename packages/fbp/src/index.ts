@@ -150,7 +150,7 @@ export function toStorageGraph({ project, scene, cards }: WavegridStorage): Grap
       n.props ?? [],
       usesLayout && n === rig ? { outputs: [VALUE_PORT] } : usesLayout && n === output ? { inputs: [VALUE_PORT] } : {}
     ))
-  ].sort((a, b) => compare(a.name, b.name));
+  ].sort((a, b) => compare(a.name, b.name) || compare(a.category, b.category));
   return { name, context: 'wavegrid', nodes, edges, definitions };
 }
 

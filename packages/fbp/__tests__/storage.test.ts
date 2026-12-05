@@ -61,12 +61,15 @@ test('the light-map form rejects names that cannot be stored in a Wavegrid proje
 });
 
 test('stores shared asset definitions and derives editable form fields from promoted parameters', () => {
-  const card: PluginCardStorage['card'] = { title: 'Color', controls: [
+  const card: PluginCardStorage['card'] = { id: 'color', title: 'Color', controls: [
     { type: 'slider', param: 'title', label: 'Level', min: 0.1, max: 1, step: 0.2, default: 0.3 },
     { type: 'select', param: 'mode', options: [{ label: 'On', value: true }, { label: 'One', value: 1 }], default: true },
     { type: 'button', action: 'start', label: 'Start' }
   ] };
-  const cards = [{ pluginPath: 'plugins/test', tabId: 'one', card }, { pluginPath: 'plugins/test', tabId: 'two', card }];
+  const cards = [
+    { pluginId: 'test', pluginPath: 'plugins/test', tabId: 'one', card },
+    { pluginId: 'test', pluginPath: 'plugins/test', tabId: 'two', card }
+  ];
   const firstMap = project.lightMaps![0];
   const input = { project: { ...project, lightMaps: [firstMap, { ...firstMap, name: 'another', physicalLights: [0, 1] }] }, cards };
   const graph = JSON.parse(JSON.stringify(toStorageGraph(input))) as Graph;
@@ -74,7 +77,7 @@ test('stores shared asset definitions and derives editable form fields from prom
   const rig = graph.nodes.find(node => node.name === 'rig')!.nodes!;
   const pluginNodes = graph.nodes.find(node => node.name === 'plugins')!.nodes!;
   const maps = rig.filter(node => node.type === 'wavegrid:light-map');
-  const instances = pluginNodes.filter(node => node.type.startsWith('wavegrid:plugin-card-'));
+  const instances = pluginNodes.filter(node => node.type === 'wavegrid-plugin-test:color');
   expect(maps).toHaveLength(2);
   expect(instances).toHaveLength(2);
   expect(instances[0].type).toBe(instances[1].type);
@@ -96,22 +99,45 @@ test('stores shared asset definitions and derives editable form fields from prom
   expect(fromStorageGraph(graph).cards?.[1].card.controls[0]).toMatchObject({ default: 0.3 });
 });
 
-test('card definition identity stays stable when another definition is encountered first', () => {
-  const card: PluginCardStorage = { pluginPath: 'plugins/test', tabId: 'main', card: {
-    title: 'Pulse', controls: [{ type: 'toggle', param: 'enabled', default: true }]
+test('card definition identity comes from the plugin and card ids, not field content or order', () => {
+  const card: PluginCardStorage = { pluginId: 'test', pluginPath: 'plugins/test', tabId: 'main', card: {
+    id: 'pulse', title: 'Pulse', controls: [{ type: 'toggle', param: 'enabled', default: true }]
   } };
-  const other = { ...card, card: { ...card.card, title: 'Other' } };
+  const other = { ...card, card: { ...card.card, id: 'other' } };
+  const otherPlugin = { ...card, pluginId: 'other', pluginPath: 'plugins/other' };
+  const revised = { ...card, card: { ...card.card, controls: [
+    { type: 'toggle' as const, param: 'enabled', default: false, label: 'Revised' }
+  ] } };
+  const anotherTab = { ...card, tabId: 'another' };
+  const perInstanceDefault = { ...anotherTab, card: { ...card.card, controls: [
+    { type: 'toggle' as const, param: 'enabled', default: false }
+  ] } };
   const cardNode = (graph: Graph, name: string) =>
     graph.nodes.find(node => node.name === 'plugins')!.nodes!.find(node => node.name === name)!;
   const graph = toStorageGraph({ project, cards: [card] });
   const original = cardNode(graph, 'card-0');
-  const reordered = toStorageGraph({ project, cards: [other, card] });
+  expect(original.type).toBe('wavegrid-plugin-test:pulse');
+  const reordered = toStorageGraph({ project, cards: [other, card, otherPlugin, perInstanceDefault] });
   expect(cardNode(reordered, 'card-1').type).toBe(original.type);
-  expect(cardNode(reordered, 'card-0').type).not.toBe(original.type);
+  expect(cardNode(reordered, 'card-0').type).toBe('wavegrid-plugin-test:other');
+  expect(cardNode(reordered, 'card-2').type).toBe('wavegrid-plugin-other:pulse');
+  expect(cardNode(reordered, 'card-3').type).toBe(original.type);
+  expect(cardNode(toStorageGraph({ project, cards: [revised] }), 'card-0').type).toBe(original.type);
+  expect(reordered.definitions?.filter(def => def.category.startsWith('wavegrid-plugin-'))).toHaveLength(3);
+  expect(fromStorageGraph(reordered).cards).toEqual([other, card, otherPlugin, perInstanceDefault]);
+});
 
+test.each(['plugin-card-0', 'plugin-card-' + 'a'.repeat(64)])('reads and renders legacy card type wavegrid:%s', name => {
+  const card: PluginCardStorage = { pluginPath: 'plugins/test', tabId: 'main', card: {
+    title: 'Pulse', controls: [{ type: 'toggle', param: 'enabled', default: true }]
+  } };
+  const graph = toStorageGraph({ project, cards: [card] });
+  const original = graph.nodes.find(node => node.name === 'plugins')!.nodes!.find(node => node.name === 'card-0')!;
+  expect(original.type).toMatch(/^wavegrid-legacy-card:/);
   const definition = findDefinition(graph, original)!;
-  definition.name = 'plugin-card-0';
-  original.type = 'wavegrid:plugin-card-0';
+  definition.category = 'wavegrid';
+  definition.name = name;
+  original.type = `wavegrid:${name}`;
   expect(fromStorageGraph(graph).cards).toEqual([card]);
   expect(storageAssetForm(graph, original)?.values).toEqual({ enabled: true });
 });
@@ -121,7 +147,7 @@ test('a button-only card round-trips without generating a parameter form', () =>
     title: 'Run', controls: [{ type: 'button', label: 'Start', action: 'start' }]
   } }];
   const graph = toStorageGraph({ project, cards });
-  const card = graph.nodes.find(node => node.name === 'plugins')!.nodes!.find(node => node.type.startsWith('wavegrid:plugin-card-'))!;
+  const card = graph.nodes.find(node => node.name === 'plugins')!.nodes!.find(node => node.name === 'card-0')!;
   expect(storageAssetForm(graph, card)).toBeUndefined();
   expect(fromStorageGraph(graph).cards).toStrictEqual(cards);
 });
