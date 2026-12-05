@@ -27,6 +27,7 @@
     "dev:debug": "pnpm --filter @wavegrid/debug run dev",
     "dev:radar": "pnpm --filter @wavegrid/flight-radar run dev",
     "gen:config": "node deploy/gen-config.js",
+    "check:publish": "node deploy/publish-oidc.js --check",
     "build:ui": "pnpm --filter @wavegrid/ui run build",
     "build:receiver": "pnpm --filter @wavegrid/receiver... run build",
     "deps": "pnpm up -r -i -L"

@@ -17,7 +17,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/constructive-io/wavegrid"
+    "url": "https://github.com/constructive-io/wavegrid",
+    "directory": "packages/cli"
   },
   "bugs": {
     "url": "https://github.com/constructive-io/wavegrid/issues"

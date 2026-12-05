@@ -21,7 +21,8 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/constructive-io/wavegrid"
+    "url": "https://github.com/constructive-io/wavegrid",
+    "directory": "packages/discovery"
   },
   "bugs": {
     "url": "https://github.com/constructive-io/wavegrid/issues"
