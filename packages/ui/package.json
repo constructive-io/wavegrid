@@ -31,6 +31,7 @@
     "@wavegrid/shelly-ui": "workspace:*",
     "@wavegrid/stations": "workspace:*",
     "@wavegrid/tablet-controller": "workspace:*",
+    "blocks-renderer": "^0.4.8",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

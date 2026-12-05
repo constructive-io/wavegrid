@@ -75,6 +75,32 @@ describe('createHttpApp', () => {
     expect(body.plugins).toEqual([]);
   });
 
+  it('serves generated FBP forms to project admins without exposing the project document', async () => {
+    const path = `${base}/api/admin/fbp-definitions`;
+    expect((await fetch(path)).status).toBe(401);
+    const op = await login('op', 'operatorpw');
+    expect((await fetch(path, { headers: { Authorization: `Bearer ${op.token}` } })).status).toBe(403);
+    const store = openStore();
+    store.saveLightMap('demo', 'Stage left', { numCannons: 2, gridColumns: 2, physicalLights: [1, 0] });
+    store.setActiveLightMap('demo', 'Stage left');
+    try {
+      const admin = await login('admin', 'secretpw');
+      const response = await fetch(path, { headers: { Authorization: `Bearer ${admin.token}` } });
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      const body = await response.json();
+      expect(body).not.toHaveProperty('config');
+      expect(body).toMatchObject({
+        project: 'demo', definitions: [{ type: 'wavegrid:light-map', instances: [{
+          title: 'Stage left', path: '/rig/light-map-0', active: true,
+          form: { document: { page: { type: 'Page' } }, values: { physicalLights: [1, 0] } }
+        }] }]
+      });
+    } finally {
+      store.deleteLightMap('demo', 'Stage left');
+    }
+  });
+
   it('limits aircraft settings to admins and masks credentials without exporting them', async () => {
     const path = `${base}/api/admin/aircraft-lockout`;
     const op = await login('op', 'operatorpw');

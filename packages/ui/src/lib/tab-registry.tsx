@@ -9,6 +9,7 @@ import { BrightnessTab, useBrightnessAnimation } from '@/components/brightness-t
 import { ColorWheel } from '@/components/color-wheel';
 import { ControlGrid, ControlGroup } from '@/components/control-grid';
 import { DropsControls } from '@/components/drops-tab';
+import { FbpDefinitionsTab } from '@/components/fbp-definitions-tab';
 import { FlagsTab, useFlagAnimation } from '@/components/flags-tab';
 import { GradientBar, useGradient } from '@/components/gradient-tab';
 import type { PreviewEasing, PreviewFixture } from '@/components/mini-grid-preview';
@@ -259,8 +260,12 @@ export const allTabs: TabDef[] = [
   }
 ];
 
-export function registryFor(plugins: UIPlugin[], shellyEnabled = false): TabDef[] {
-  return [...allTabs, ...(shellyEnabled ? [powerTab] : []), ...plugins.flatMap(plugin => plugin.tabs.map(tab => ({
+export function registryFor(plugins: UIPlugin[], shellyEnabled = false, adminToken?: string | null): TabDef[] {
+  const definitions: TabDef[] = adminToken ? [{
+    id: 'fbp-definitions', label: 'Definitions', showWhen: 'always',
+    render: () => <FbpDefinitionsTab key={adminToken} token={adminToken} />
+  }] : [];
+  return [...allTabs, ...definitions, ...(shellyEnabled ? [powerTab] : []), ...plugins.flatMap(plugin => plugin.tabs.map(tab => ({
     id: tab.id, label: tab.label, showWhen: tab.showWhen, audioMode: tab.audio?.mode,
     render: ({ send, pattern, onPatternSelect, layout, looks, registerPluginPaint, hue, sat, bright, setHue, setSat, setBright }: ToolContentProps) => (
       <PluginTab key={tab.id} pluginId={plugin.id} tab={tab} presetsFile={plugin.presetsFile} send={send} pattern={pattern}

@@ -293,7 +293,8 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const GRID_COLUMNS = config?.gridColumns ?? 7;
   const FIXTURES = config?.layout?.fixtures;
   const LAYOUT = config?.layout ?? FALLBACK_LAYOUT;
-  const registry = useMemo(() => registryFor(config?.plugins ?? [], config?.shellyEnabled === true), [config?.plugins, config?.shellyEnabled]);
+  const registry = useMemo(() => registryFor(config?.plugins ?? [], config?.shellyEnabled === true, aircraftAdminToken),
+    [config?.plugins, config?.shellyEnabled, aircraftAdminToken]);
   const tabs = useMemo(() => tabsFor(LAYOUT, registry), [LAYOUT, registry]);
 
   const [tab, setTab] = useState<string>(() => {
