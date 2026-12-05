@@ -1,18 +1,4 @@
-import type { Layout } from '@wavegrid/layout/client';
-import type { SceneEnvironment, SceneNode, SceneView } from '@wavegrid/scene';
-
-import type { InstallationConfig } from '../installation/BeamState';
-
-export interface PreviewScene {
-  name: string;
-  config: InstallationConfig;
-  layout?: Layout;
-  nodes: SceneNode[];
-  frameCount?: number;
-  camera?: SceneView[];
-  environment?: SceneEnvironment;
-  notice?: string;
-}
+import type { PreviewScene } from '@wavegrid/scene-viewer/preview';
 
 export interface SceneSource {
   extensions: readonly string[];

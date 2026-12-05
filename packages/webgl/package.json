@@ -13,17 +13,16 @@
   "dependencies": {
     "@wavegrid/fixture-bindings": "workspace:*",
     "@wavegrid/layout": "workspace:*",
-    "@wavegrid/multiview": "workspace:*",
     "@wavegrid/scene": "workspace:*",
+    "@wavegrid/scene-viewer": "workspace:*",
     "@wavegrid/tablet-controller": "workspace:*",
-    "@wavegrid/vim3d": "workspace:*",
-    "postprocessing": "^6.36.7",
-    "three": "^0.170.0"
+    "@wavegrid/vim3d": "workspace:*"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",
     "@types/three": "^0.170.0",
     "jest": "^29.7.0",
+    "three": "^0.170.0",
     "ts-jest": "^29.3.4",
     "typescript": "^5.9.3",
     "vite": "^6.3.5"

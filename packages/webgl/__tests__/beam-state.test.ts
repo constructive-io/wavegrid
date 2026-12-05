@@ -1,4 +1,4 @@
-import { createDefaultBeams, createDefaultState, hsbToRgb, DEFAULT_CONFIG } from '../src/installation/BeamState';
+import { createDefaultBeams, createDefaultState, DEFAULT_CONFIG, hsbToRgb } from '@wavegrid/scene-viewer/preview';
 import { StateController } from '../src/control/StateController';
 
 describe('BeamState', () => {

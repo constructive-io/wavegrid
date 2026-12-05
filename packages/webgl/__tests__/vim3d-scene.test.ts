@@ -4,12 +4,12 @@ import { join } from 'node:path';
 import { parseVim3dScene } from '@wavegrid/vim3d';
 import { Box3, Raycaster, Vector3 } from 'three';
 
+import { LaserArray } from '../../scene-viewer/src/installation/LaserArray';
+import { createSceneModels } from '../../scene-viewer/src/scene/SceneModels';
+import { getSiteCameraPresets } from '../../scene-viewer/src/ui/CameraPresets';
 import { StateController } from '../src/control/StateController';
-import { LaserArray } from '../src/installation/LaserArray';
-import { createSceneModels } from '../src/scene/SceneModels';
 import { previewOpenError, readSelectedScene } from '../src/scene/SceneSource';
 import { createVim3dSceneSource, createVim3dWorkerConverter } from '../src/scene/Vim3dScene';
-import { getSiteCameraPresets } from '../src/ui/CameraPresets';
 
 const vim3dSceneSource = createVim3dSceneSource(async ({ entry, files, metadata }) =>
   parseVim3dScene(entry, { readFile: path => files.get(path) ?? null, metadata })

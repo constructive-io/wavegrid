@@ -526,6 +526,35 @@ importers:
         version: 0.3.1
     publishDirectory: dist
 
+  packages/scene-viewer:
+    dependencies:
+      '@wavegrid/layout':
+        specifier: workspace:*
+        version: link:../layout/dist
+      '@wavegrid/multiview':
+        specifier: workspace:*
+        version: link:../multiview/dist
+      '@wavegrid/scene':
+        specifier: workspace:*
+        version: link:../scene/dist
+      '@wavegrid/tablet-controller':
+        specifier: workspace:*
+        version: link:../tablet-controller/dist
+      postprocessing:
+        specifier: ^6.36.7
+        version: 6.39.1(three@0.170.0)
+      three:
+        specifier: ^0.170.0
+        version: 0.170.0
+    devDependencies:
+      '@types/three':
+        specifier: ^0.170.0
+        version: 0.170.0
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
   packages/server:
     dependencies:
       '@wavegrid/aircraft-lockout':
@@ -744,24 +773,18 @@ importers:
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist
-      '@wavegrid/multiview':
-        specifier: workspace:*
-        version: link:../multiview/dist
       '@wavegrid/scene':
         specifier: workspace:*
         version: link:../scene/dist
+      '@wavegrid/scene-viewer':
+        specifier: workspace:*
+        version: link:../scene-viewer/dist
       '@wavegrid/tablet-controller':
         specifier: workspace:*
         version: link:../tablet-controller/dist
       '@wavegrid/vim3d':
         specifier: workspace:*
         version: link:../vim3d/dist
-      postprocessing:
-        specifier: ^6.36.7
-        version: 6.39.1(three@0.170.0)
-      three:
-        specifier: ^0.170.0
-        version: 0.170.0
     devDependencies:
       '@types/jest':
         specifier: ^29.5.14
@@ -772,6 +795,9 @@ importers:
       jest:
         specifier: ^29.7.0
         version: 29.7.0(@types/node@25.9.3)(ts-node@10.9.2(@types/node@25.9.3)(typescript@5.9.3))
+      three:
+        specifier: ^0.170.0
+        version: 0.170.0
       ts-jest:
         specifier: ^29.3.4
         version: 29.4.11(@babel/core@7.29.7)(@jest/transform@30.4.1)(@jest/types@30.4.1)(babel-jest@30.4.1(@babel/core@7.29.7))(jest-util@30.4.1)(jest@29.7.0(@types/node@25.9.3)(ts-node@10.9.2(@types/node@25.9.3)(typescript@5.9.3)))(typescript@5.9.3)
