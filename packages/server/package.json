@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/server",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "author": "Dan Lynch <pyramation@gmail.com>",
   "description": "7×7 RGB grid simulator with smooth transitions",
   "main": "index.js",
@@ -58,8 +58,8 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
-    "@wavegrid/receiver": "workspace:*",
     "@types/ws": "^8.5.13",
+    "@wavegrid/receiver": "workspace:*",
     "makage": "^0.3.0"
   },
   "gitHead": "5d71ea2c19cc1f48676f65a40aac29ecdd44bc20"
