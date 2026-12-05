@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.4.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/extensions@1.3.0...@wavegrid/extensions@1.4.0) (2026-12-05)
+
+**Note:** Version bump only for package @wavegrid/extensions
+
 # 1.3.0 (2026-12-05)
 
 ### Features

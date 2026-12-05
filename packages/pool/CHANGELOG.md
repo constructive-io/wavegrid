@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.3.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/pool@1.2.1...@wavegrid/pool@1.3.0) (2026-12-05)
+
+**Note:** Version bump only for package @wavegrid/pool
+
 ## [1.2.1](https://github.com/constructive-io/wavegrid/compare/@wavegrid/pool@1.2.0...@wavegrid/pool@1.2.1) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/pool
