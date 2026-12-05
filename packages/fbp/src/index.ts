@@ -188,6 +188,13 @@ function readProps(nodes: Node[], name: string, type: string, optional = false):
 }
 
 function migrateStorageGraph(graph: Graph): Graph {
+  function wavegridDefinitions(definitions: NodeDefinition[]): NodeDefinition[] {
+    return definitions.filter(definition => definition.context === 'wavegrid').map(definition =>
+      definition.graph?.definitions
+        ? { ...definition, graph: { ...definition.graph, definitions: wavegridDefinitions(definition.graph.definitions) } }
+        : definition);
+  }
+
   function migrateNodes(nodes: Node[], root = false): Node[] {
     return nodes.map(node => {
       let type = node.type;
@@ -201,7 +208,7 @@ function migrateStorageGraph(graph: Graph): Graph {
       return { ...node, type, ...(node.nodes && { nodes: migrateNodes(node.nodes) }) };
     });
   }
-  const flat = hoistDefinitions(graph);
+  const flat = hoistDefinitions({ ...graph, definitions: wavegridDefinitions(graph.definitions ?? []) });
   return {
     ...flat,
     nodes: migrateNodes(flat.nodes, true),

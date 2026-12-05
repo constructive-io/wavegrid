@@ -207,6 +207,25 @@ test('reads FBP 1.x sections and bare boundaries without mutating storage', () =
   expect(JSON.stringify(legacy)).toBe(before);
 });
 
+test('loads Wavegrid data without hoisting definitions from foreign scopes', () => {
+  const input = { project, scene };
+  const stored = toStorageGraph(input);
+  const lightMap = stored.definitions!.find(definition => definition.name === 'light-map')!;
+  stored.definitions = stored.definitions!.filter(definition => definition !== lightMap);
+  stored.definitions.push({
+    context: 'wavegrid', category: 'test', name: 'wrapper',
+    graph: { nodes: [], edges: [], definitions: [lightMap] }
+  });
+  stored.definitions!.push(...['media', 'vim3d'].map((context, index) => ({
+    context, category: 'test', name: 'wrapper',
+    graph: {
+      nodes: [{ name: 'asset', type: 'test:asset' }], edges: [],
+      definitions: [{ context: 'shared', category: 'test', name: 'asset', description: String(index) }]
+    }
+  })));
+  expect(fromStorageGraph(stored)).toStrictEqual(input);
+});
+
 test('canonicalizes unordered keys and graph order but does not reorder authored arrays', () => {
   const graph = toStorageGraph({ project, scene });
   const reordered = toStorageGraph({ project: { ...project, extraSection: { a: 42, z: true } }, scene });
