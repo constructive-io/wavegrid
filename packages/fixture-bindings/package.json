@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/fixture-bindings",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Project fixture references and target control messages for Wavegrid",
   "main": "index.js",
   "module": "esm/index.js",

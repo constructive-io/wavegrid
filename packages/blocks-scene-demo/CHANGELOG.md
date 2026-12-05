@@ -1,0 +1,10 @@
+# Change Log
+
+All notable changes to this project will be documented in this file.
+See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+
+# 0.2.0 (2026-12-05)
+
+### Features
+
+- demonstrate Wavegrid and Vim3D in a Blocks scene ([#206](https://github.com/constructive-io/wavegrid/issues/206)) ([8852eda](https://github.com/constructive-io/wavegrid/commit/8852eda80235678fb83d198d7977c7f08ddc5828))

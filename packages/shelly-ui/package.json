@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/shelly-ui",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "React Power tab for WaveGrid Shelly smart plugs",
   "main": "index.js",
   "module": "esm/index.js",
