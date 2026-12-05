@@ -1,0 +1,111 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const path = require('path');
+
+const {
+  loadWorkspacePackages,
+  validatePublishablePackages,
+  topologicalSort,
+  parseTagName,
+  parseArgs,
+  normalizeRepoUrl,
+} = require('./publish-oidc');
+
+test('normalizeRepoUrl normalizes git+ and .git variants', () => {
+  assert.equal(
+    normalizeRepoUrl('git+https://github.com/constructive-io/wavegrid.git'),
+    'https://github.com/constructive-io/wavegrid'
+  );
+  assert.equal(
+    normalizeRepoUrl('https://github.com/constructive-io/wavegrid/'),
+    'https://github.com/constructive-io/wavegrid'
+  );
+});
+
+test('validatePublishablePackages passes for current workspace packages', () => {
+  const rootDir = path.resolve(__dirname, '..');
+  const packages = loadWorkspacePackages(rootDir);
+  const errors = validatePublishablePackages(packages);
+  assert.deepEqual(errors, []);
+});
+
+test('validatePublishablePackages flags missing repository, directory, license, or private access', () => {
+  const errors = validatePublishablePackages([
+    {
+      dir: 'foo',
+      relDir: 'packages/foo',
+      name: '@wavegrid/foo',
+      version: '0.1.0',
+      private: false,
+      pkg: {
+        name: '@wavegrid/foo',
+        publishConfig: { access: 'restricted' },
+      },
+    },
+    {
+      dir: 'priv',
+      relDir: 'packages/priv',
+      name: '@wavegrid/priv',
+      version: '0.1.0',
+      private: true,
+      pkg: { name: '@wavegrid/priv', private: true },
+    },
+  ]);
+
+  assert.equal(errors.length, 3);
+  assert.match(errors[0], /publishConfig\.access/);
+  assert.match(errors[1], /license/);
+  assert.match(errors[2], /repository/);
+});
+
+test('topologicalSort orders internal workspace dependencies before dependents', () => {
+  const sorted = topologicalSort([
+    {
+      name: '@wavegrid/vim3d',
+      pkg: { dependencies: { '@wavegrid/scene': 'workspace:*' } },
+    },
+    {
+      name: '@wavegrid/scene',
+      pkg: { dependencies: { '@wavegrid/layout': 'workspace:*' } },
+    },
+    {
+      name: '@wavegrid/layout',
+      pkg: { dependencies: {} },
+    },
+  ]);
+
+  assert.deepEqual(
+    sorted.map((p) => p.name),
+    ['@wavegrid/layout', '@wavegrid/scene', '@wavegrid/vim3d']
+  );
+});
+
+test('parseTagName parses scoped lerna release tags and rejects malformed tags', () => {
+  assert.deepEqual(parseTagName('@wavegrid/scene@0.1.0'), {
+    name: '@wavegrid/scene',
+    version: '0.1.0',
+  });
+  assert.deepEqual(parseTagName('@wavegrid/vim3d@0.2.0-beta.1'), {
+    name: '@wavegrid/vim3d',
+    version: '0.2.0-beta.1',
+  });
+  assert.throws(() => parseTagName('v1.0.0'));
+  assert.throws(() => parseTagName('@wavegrid/scene@not-semver'));
+});
+
+test('parseArgs parses package lists, flags, and dist-tag', () => {
+  const parsed = parseArgs([
+    '--package',
+    '@wavegrid/scene, vim3d',
+    '--tag',
+    'next',
+    '--dry-run',
+    '--skip-unregistered',
+  ]);
+  assert.deepEqual(parsed.packages, ['@wavegrid/scene', 'vim3d']);
+  assert.equal(parsed.tag, 'next');
+  assert.equal(parsed.dryRun, true);
+  assert.equal(parsed.skipUnregistered, true);
+});

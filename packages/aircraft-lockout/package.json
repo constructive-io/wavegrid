@@ -5,7 +5,16 @@
   "main": "index.js",
   "module": "esm/index.js",
   "types": "index.d.ts",
-  "publishConfig": { "access": "public", "directory": "dist" },
+  "license": "SEE LICENSE IN LICENSE",
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/wavegrid",
+    "directory": "packages/aircraft-lockout"
+  },
   "scripts": {
     "clean": "makage clean",
     "build": "makage build",
@@ -18,5 +27,7 @@
     "@wavegrid/aircraft-notifications": "workspace:*",
     "@wavegrid/extensions": "workspace:*"
   },
-  "devDependencies": { "makage": "^0.3.0" }
+  "devDependencies": {
+    "makage": "^0.3.0"
+  }
 }
