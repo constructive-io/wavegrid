@@ -96,6 +96,16 @@ test('stores shared asset definitions and derives editable form fields from prom
   expect(fromStorageGraph(graph).cards?.[1].card.controls[0]).toMatchObject({ default: 0.3 });
 });
 
+test('a button-only card round-trips without generating a parameter form', () => {
+  const cards: PluginCardStorage[] = [{ pluginPath: 'plugins/test', tabId: 'main', card: {
+    title: 'Run', controls: [{ type: 'button', label: 'Start', action: 'start' }]
+  } }];
+  const graph = toStorageGraph({ project, cards });
+  const card = graph.nodes.find(node => node.name === 'plugins')!.nodes!.find(node => node.type.startsWith('wavegrid:plugin-card-'))!;
+  expect(storageAssetForm(graph, card)).toBeUndefined();
+  expect(fromStorageGraph(graph).cards).toStrictEqual(cards);
+});
+
 test('round-trips authored project and scene data through valid FBP JSON', () => {
   const graph = JSON.parse(JSON.stringify(toStorageGraph({ project, scene }))) as Graph;
   if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));

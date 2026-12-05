@@ -33,7 +33,8 @@ load. Start/stop buttons round-trip as card metadata, not as form parameters.
 
 `storageAssetForm(graph, instance)` returns the generated Blocks form document,
 its JSON Schema and panel layout, and the instance values. The form is derived
-from promoted parameters, not stored in place of the graph. This package does
+from promoted parameters, not stored in place of the graph. Assets with no
+promoted parameters, such as button-only cards, return no form. This package does
 not render the form or change the existing plugin controls in the app.
 
 FBP 1.5.0 and Vim3D still use bare names for reserved boundary types. The

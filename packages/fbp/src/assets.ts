@@ -141,8 +141,8 @@ export function storageAssetForm(graph: Graph, node: Node): {
   document: ReturnType<typeof schemaToDocument>;
 } | undefined {
   const definition = findDefinition(graph, node);
-  if (!definition?.graph || (node.type !== LIGHT_MAP && !node.type.startsWith(CARD_PREFIX))) return undefined;
-  const fields = definition.props ?? [];
+  if (!definition?.graph || !definition.props?.length || (node.type !== LIGHT_MAP && !node.type.startsWith(CARD_PREFIX))) return undefined;
+  const fields = definition.props;
   const schema = paramsSchema(fields);
   return { schema, layout: paramsLayout(fields), values: paramValues(node, fields), document: schemaToDocument({ ...schema }) };
 }
