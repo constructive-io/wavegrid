@@ -16,6 +16,7 @@
  */
 
 import { liveAircraftPolicyId } from '@wavegrid/aircraft-lockout';
+import { createJetstreamReceiverHandler, directJetstreamExecutor, parseJetstreamConfig } from '@wavegrid/jetstream';
 import { DEFAULT_BEYOND_PORT, loadWavegridConfig, type ResolvedConfig } from '@wavegrid/layout';
 import { AIRCRAFT_PUBLIC_KEY_FILE, loadPermitVerifier } from '@wavegrid/lockout-permits';
 import { BeyondOscOutput, createRoutedOutput, FB4OscOutput } from '@wavegrid/osc';
@@ -235,6 +236,19 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig(), o
   } catch {
     console.warn('  ⚠ Shelly control disabled on this receiver: invalid configuration or unavailable settings store');
   }
+  let handleJetstream: ReturnType<typeof createJetstreamReceiverHandler> | undefined;
+  try {
+    const jetstream = parseJetstreamConfig(resolved.config.jetstream);
+    if (jetstream.via === 'receiver' && DEVICE_ID === jetstream.receiverId && jetstream.plugs.some(plug => plug.enabled)) {
+      const store = openStore();
+      const project = opts.project ?? process.env.WAVEGRID_PROJECT ?? store.getActiveProject();
+      handleJetstream = createJetstreamReceiverHandler(directJetstreamExecutor(jetstream.plugs,
+        id => project ? store.getJetstreamLocalKey(project, id) : undefined), message => input.send(message));
+      input.on('jetstream_execute', handleJetstream);
+    }
+  } catch {
+    console.warn('  ⚠ Jetstream control disabled on this receiver: invalid configuration or unavailable settings store');
+  }
 
   const sendHello = () => {
     input.send({
@@ -270,6 +284,7 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig(), o
 
   const stop = () => {
     if (handleShelly) input.off('shelly_execute', handleShelly);
+    if (handleJetstream) input.off('jetstream_execute', handleJetstream);
     return receiver.stop();
   };
   return { receiver, stop, outputs: outputLabels };

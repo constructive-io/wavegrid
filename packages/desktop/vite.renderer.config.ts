@@ -12,6 +12,9 @@ export default defineConfig(async () => ({
       '@wavegrid/aircraft-lockout/config': path.resolve(
         path.dirname(require.resolve('@wavegrid/aircraft-lockout/config')), 'esm/config.js'
       ),
+      '@wavegrid/jetstream-ui': path.resolve(
+        path.dirname(require.resolve('@wavegrid/jetstream-ui')), 'esm/index.js'
+      ),
       '@wavegrid/shelly-ui': path.resolve(
         path.dirname(require.resolve('@wavegrid/shelly-ui')), 'esm/index.js'
       )

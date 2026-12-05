@@ -111,7 +111,8 @@ export async function runReceiver(opts: ReceiverOptions = {}): Promise<ReceiverR
   const store = getStore();
   const project = await selectProject(opts);
   if (project !== store.getActiveProject()) {
-    resolved = { ...resolved, config: { ...resolved.config, shelly: store.getProjectConfig(project)?.shelly } };
+    const config = store.getProjectConfig(project);
+    resolved = { ...resolved, config: { ...resolved.config, shelly: config?.shelly, jetstream: config?.jetstream } };
   }
 
   // No brain on the LAN and this project replicates config across devices →

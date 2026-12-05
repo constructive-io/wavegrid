@@ -6,6 +6,8 @@ export type {
   Fixture,
   FixtureKind,
   FixtureSpec,
+  JetstreamConfig,
+  JetstreamPlugConfig,
   Layout,
   LayoutKind,
   LayoutSpec,

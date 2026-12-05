@@ -78,6 +78,7 @@ import {
   type GenerateResult,
   generateSecrets,
   getIntegrationSecret,
+  getJetstreamLocalKey,
   getShellyPassword,
   hasSecret,
   type IntegrationSecretName,
@@ -86,6 +87,7 @@ import {
   requireSecret,
   type SecretName,
   setIntegrationSecrets,
+  setJetstreamLocalKey,
   setSecret,
   setShellyPassword
 } from './secrets';
@@ -156,6 +158,8 @@ export interface SettingsStore {
   setIntegrationSecrets(project: string, patch: Partial<Record<IntegrationSecretName, string | null>>): void;
   getShellyPassword(project: string, plugId: string): string | undefined;
   setShellyPassword(project: string, plugId: string, password: string): void;
+  getJetstreamLocalKey(project: string, plugId: string): string | undefined;
+  setJetstreamLocalKey(project: string, plugId: string, key: string): void;
   requiredSecrets(project: string): RequiredSecret[];
 
   // Users
@@ -271,6 +275,8 @@ export function openStore(opts: StoreOptions = {}): SettingsStore {
     setIntegrationSecrets: (project, patch) => setIntegrationSecrets(paths, project, patch),
     getShellyPassword: (project, plugId) => getShellyPassword(paths, project, plugId),
     setShellyPassword: (project, plugId, password) => setShellyPassword(paths, project, plugId, password),
+    getJetstreamLocalKey: (project, plugId) => getJetstreamLocalKey(paths, project, plugId),
+    setJetstreamLocalKey: (project, plugId, key) => setJetstreamLocalKey(paths, project, plugId, key),
     requiredSecrets: (project) => requiredSecrets(paths, project),
 
     listUsers: (project) => listUsernames(paths, project),

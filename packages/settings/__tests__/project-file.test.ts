@@ -115,6 +115,24 @@ describe('project files', () => {
     expect(saved).not.toContain('local-test-password');
   });
 
+  it('round-trips Jetstream configuration without exporting the Tuya key', () => {
+    const store = openStore({ baseDir: tmp('wg-pf-store-') });
+    const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');
+    const project = sampleFile();
+    const jetstream = { plugs: [{ id: 'foh', label: 'Front of house', host: 'plug.local',
+      enabled: true, transport: 'tuya' as const, deviceId: 'test-device', version: '3.4' as const }] };
+    project.config.jetstream = jetstream;
+    store.openProjectFile(file, project);
+    const key = 'test-key-notreal';
+    store.setJetstreamLocalKey('venue', 'foh', key);
+    expect(store.getJetstreamLocalKey('venue', 'foh')).toBe(key);
+    expect(store.getProjectConfig('venue')?.jetstream).toEqual(jetstream);
+    store.saveProjectFile('venue');
+    const saved = fs.readFileSync(file, 'utf8');
+    expect(JSON.parse(saved).config.jetstream).toEqual(jetstream);
+    expect(saved).not.toContain(key);
+  });
+
   it('opens a file into the store without secrets or users in it', () => {
     const store = openStore({ baseDir: tmp('wg-pf-store-') });
     const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');

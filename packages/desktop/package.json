@@ -36,6 +36,7 @@
     "@wavegrid/receiver": "workspace:*",
     "@wavegrid/server": "workspace:*",
     "@wavegrid/settings": "workspace:*",
+    "@wavegrid/jetstream-ui": "workspace:*",
     "@wavegrid/shelly-ui": "workspace:*",
     "@wavegrid/stations": "workspace:*",
     "@wavegrid/ui": "workspace:*",

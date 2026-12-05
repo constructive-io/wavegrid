@@ -1,4 +1,5 @@
 import { matchesShowWhen, type ShowWhen } from '@wavegrid/animations';
+import { type JetstreamStatusMessage, jetstreamTab } from '@wavegrid/jetstream-ui';
 import type { Layout } from '@wavegrid/layout/client';
 import type { PoolSettings } from '@wavegrid/pool';
 import { powerTab, type ShellyStatusMessage } from '@wavegrid/shelly-ui';
@@ -48,6 +49,7 @@ export interface ToolContentProps {
   onAnimSpeed: (v: number) => void;
   send: (msg: Record<string, unknown>) => void;
   shelly?: ShellyStatusMessage;
+  jetstream?: JetstreamStatusMessage;
   connected?: boolean;
   flags: ReturnType<typeof useFlagAnimation>;
   brightness: ReturnType<typeof useBrightnessAnimation>;
@@ -260,12 +262,13 @@ export const allTabs: TabDef[] = [
   }
 ];
 
-export function registryFor(plugins: UIPlugin[], shellyEnabled = false, adminToken?: string | null): TabDef[] {
+export function registryFor(plugins: UIPlugin[], shellyEnabled = false, adminToken?: string | null, jetstreamEnabled = false): TabDef[] {
   const definitions: TabDef[] = adminToken ? [{
     id: 'fbp-definitions', label: 'Definitions', showWhen: 'always',
     render: () => <FbpDefinitionsTab key={adminToken} token={adminToken} />
   }] : [];
-  return [...allTabs, ...definitions, ...(shellyEnabled ? [powerTab] : []), ...plugins.flatMap(plugin => plugin.tabs.map(tab => ({
+  const powerTabs = [...(shellyEnabled ? [powerTab] : []), ...(jetstreamEnabled ? [jetstreamTab] : [])];
+  return [...allTabs, ...definitions, ...powerTabs, ...plugins.flatMap(plugin => plugin.tabs.map(tab => ({
     id: tab.id, label: tab.label, showWhen: tab.showWhen, audioMode: tab.audio?.mode,
     render: ({ send, pattern, onPatternSelect, layout, looks, registerPluginPaint, hue, sat, bright, setHue, setSat, setBright }: ToolContentProps) => (
       <PluginTab key={tab.id} pluginId={plugin.id} tab={tab} presetsFile={plugin.presetsFile} send={send} pattern={pattern}

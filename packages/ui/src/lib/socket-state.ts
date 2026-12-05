@@ -1,4 +1,5 @@
 import { readTargetCatalog } from '@wavegrid/fixture-bindings';
+import { type JetstreamStatusMessage, parseJetstreamStatus } from '@wavegrid/jetstream-ui';
 import type { PoolSnapshot } from '@wavegrid/pool';
 import { parseShellyStatus, type ShellyStatusMessage } from '@wavegrid/shelly-ui';
 import { isStationMode, type StationMode, type StationProjection } from '@wavegrid/stations';
@@ -121,6 +122,7 @@ export interface SocketSnapshot {
   stationOpen?: boolean;
   aircraftLockout?: AircraftStatus;
   shelly?: ShellyStatusMessage;
+  jetstream?: JetstreamStatusMessage;
   orientation: Orientation;
   playlistState: PlaylistState | null;
   settings: Settings | null;
@@ -183,6 +185,10 @@ export function applySocketMessage(
   case 'shelly_status': {
     const shelly = parseShellyStatus(message);
     return shelly ? { ...snapshot, shelly, lastMessageAt: now } : snapshot;
+  }
+  case 'jetstream_status': {
+    const jetstream = parseJetstreamStatus(message);
+    return jetstream ? { ...snapshot, jetstream, lastMessageAt: now } : snapshot;
   }
   case 'station_layout':
     return { ...snapshot, stationLayout: message.layout as StationProjection, lastMessageAt: now };

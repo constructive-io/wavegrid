@@ -1,7 +1,8 @@
 import { aircraftExtension } from '@wavegrid/aircraft-lockout';
 import { type BrainExtensionContext, createBrainExtensionHost } from '@wavegrid/extensions';
 import type { BindingIndex } from '@wavegrid/fixture-bindings';
-import { type ResolvedConfig, resolveLayout, type ShellyConfig } from '@wavegrid/layout';
+import { jetstreamExtension, parseJetstreamConfig } from '@wavegrid/jetstream';
+import { type JetstreamConfig, type ResolvedConfig, resolveLayout, type ShellyConfig } from '@wavegrid/layout';
 import { AIRCRAFT_PRIVATE_KEY_FILE, loadPermitSigner } from '@wavegrid/lockout-permits';
 import { openStore } from '@wavegrid/settings';
 import { parseShellyConfig, shellyExtension } from '@wavegrid/shelly';
@@ -21,17 +22,28 @@ export function resolveShellyConfig(value: unknown): ShellyConfig {
   }
 }
 
+export function resolveJetstreamConfig(value: unknown): JetstreamConfig {
+  try {
+    return parseJetstreamConfig(value);
+  } catch {
+    console.warn('  ⚠ Jetstream control disabled: invalid jetstream configuration');
+    return { plugs: [] };
+  }
+}
+
 export function loadBrainExtensions(
   resolved: ResolvedConfig,
   ctx: BrainExtensionContext<ReturnType<typeof openStore>>,
   shelly = resolveShellyConfig(resolved.config.shelly),
-  bindings?: BindingIndex
+  bindings?: BindingIndex,
+  jetstream = resolveJetstreamConfig(resolved.config.jetstream)
 ) {
   const policy = resolved.config.aircraftLockout;
   const aircraftProject = policy === undefined ? null : ctx.getProject();
   return createBrainExtensionHost<WebSocket, ReturnType<typeof openStore>>([
     stationExtension(resolved.config.stations, resolved.layout, resolveLayout, bindings),
     shellyExtension(shelly),
+    jetstreamExtension(jetstream),
     aircraftExtension(policy, status => {
       console.log(`  ◈ ${new Date().toISOString()} Aircraft safety [${aircraftProject?.project ?? 'local'}]: ${status.airspace}` +
         (status.source ? ` (${status.source}, snapshot ${status.lastSnapshotAtMs ?? 'unknown'})` : '') +

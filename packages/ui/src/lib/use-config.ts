@@ -18,6 +18,7 @@ export interface GridConfig {
   gridColumns: number;
   plugins: UIPlugin[];
   shellyEnabled?: boolean;
+  jetstreamEnabled?: boolean;
 }
 
 /**
