@@ -11,7 +11,7 @@
     "test": "jest --passWithNoTests"
   },
   "dependencies": {
-    "@vim3d/core": "0.2.4",
+    "@vim3d/core": "0.2.5",
     "@vim3d/threejs": "0.2.4",
     "@wavegrid/fixture-bindings": "workspace:*",
     "@wavegrid/layout": "workspace:*",
