@@ -6,7 +6,12 @@ export default defineConfig({
   root: '.',
   publicDir: 'public',
   optimizeDeps: {
-    include: ['@wavegrid/vim3d > @vim3d/parser', '@vim3d/core', '@vim3d/threejs']
+    include: [
+      '@wavegrid/vim3d > @vim3d/parser',
+      '@vim3d/core',
+      '@vim3d/core > @vim3d/parser',
+      '@vim3d/threejs'
+    ]
   },
   build: {
     outDir: 'dist',
