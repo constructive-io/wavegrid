@@ -77,6 +77,7 @@
     #preview-details, #connection-status { color: #b5b5c8; font-size: 11px; margin-bottom: 6px; }
     #project-error, #live-error { color: #ffa0a0; margin-top: 6px; }
     #project-notice { color: #ffd68a; margin-top: 6px; }
+    #demo-frame { width: 100%; accent-color: #4a7cff; }
     #live-controls input {
       width: 100%; margin: 4px 0; padding: 5px 8px; border-radius: 6px;
       color: inherit; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.16);
@@ -180,7 +181,22 @@
       <p id="project-notice" role="status"></p>
     </div>
 
-    <details id="live-controls" class="section">
+    <div class="section">
+      <div class="section-title">Illuminate demos</div>
+      <div id="illuminate-demos" class="btn-row"></div>
+      <div id="demo-playback" hidden>
+        <div class="btn-row">
+          <button type="button" class="btn" id="demo-play">Play</button>
+          <button type="button" class="btn" id="demo-pause">Pause</button>
+          <button type="button" class="btn" id="demo-restart">Restart</button>
+        </div>
+        <label for="demo-frame">Frame</label>
+        <output id="demo-frame-number" for="demo-frame"></output>
+        <input type="range" id="demo-frame" min="0" max="119" step="1" value="0" />
+      </div>
+    </div>
+
+    <details id="live-controls" class="section" data-installation-control>
       <summary class="section-title">Connect live animation</summary>
       <form id="live-login" method="post">
         <input name="username" aria-label="Username" placeholder="Username" autocomplete="username" required />
@@ -191,13 +207,13 @@
       <p id="live-error" role="alert"></p>
     </details>
 
-    <div class="section">
+    <div class="section" data-installation-control>
       <div class="section-title">Camera</div>
       <button type="button" class="btn" id="split-view" aria-pressed="true">Split view</button>
       <div id="presets" class="btn-row"></div>
     </div>
 
-    <div class="section">
+    <div class="section" data-installation-control>
       <div class="section-title">Time of Day</div>
       <div class="btn-row">
         <button class="btn" data-tod="day">Day</button>
@@ -206,7 +222,7 @@
       </div>
     </div>
 
-    <div class="section">
+    <div class="section" data-installation-control>
       <div class="section-title">Controls</div>
       <div class="slider-row">
         <label>Brightness</label>
@@ -230,7 +246,7 @@
       </div>
     </div>
 
-    <div class="section">
+    <div class="section" data-installation-control>
       <div class="section-title">Debug</div>
       <button class="btn" id="debug-btn">Toggle Debug Overlay</button>
     </div>

@@ -1,4 +1,5 @@
 import { parseSceneContent } from '@wavegrid/scene';
+import { PerspectiveCamera, Scene } from 'three';
 
 import { mountSceneViewer } from '../src';
 import { previewParsedScene } from '../src/preview';
@@ -47,7 +48,7 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
   const context = new Proxy({}, {
     get: (_, key) => key === 'createRadialGradient' ? () => ({ addColorStop: jest.fn() }) : jest.fn()
   });
-  const requestFrame = jest.fn(() => 42);
+  const requestFrame = jest.fn((_draw: FrameRequestCallback) => 42);
   const cancelFrame = jest.fn();
   const disconnect = jest.fn();
   const globals = {
@@ -75,6 +76,21 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
     expect(viewer.presets[0].name).toBe('After');
     expect(container.appendChild).toHaveBeenCalledTimes(2);
     expect(requestFrame).toHaveBeenCalledTimes(1);
+
+    const playbackScene = new Scene();
+    const playbackCamera = new PerspectiveCamera();
+    viewer.setPlaybackView({ scene: playbackScene, camera: playbackCamera });
+    mockRender.mockClear();
+    requestFrame.mock.calls[0][0](16);
+    expect(mockRender).toHaveBeenCalledTimes(1);
+    expect(mockRender).toHaveBeenCalledWith(playbackScene, playbackCamera);
+    expect(playbackCamera.aspect).toBe(800 / 600);
+
+    viewer.setPlaybackView(undefined);
+    mockRender.mockClear();
+    requestFrame.mock.calls[1][0](32);
+    expect(mockRender).toHaveBeenCalled();
+    expect(mockRender).not.toHaveBeenCalledWith(playbackScene, playbackCamera);
 
     viewer.dispose();
     viewer.dispose();

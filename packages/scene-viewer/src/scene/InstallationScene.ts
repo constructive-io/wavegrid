@@ -56,6 +56,7 @@ export class InstallationScene {
   private debugGroup: THREE.Group | null = null;
   private ben: ReturnType<typeof createBenFigure>;
   private project: PreviewScene;
+  private playbackView?: { scene: THREE.Scene; camera: THREE.PerspectiveCamera };
   private readonly tabletRaycaster = new THREE.Raycaster();
   private readonly tabletTap = new TabletTap();
   private readonly beamRaycaster = new THREE.Raycaster();
@@ -167,6 +168,11 @@ export class InstallationScene {
     this.resizeViews();
   }
 
+  setPlaybackView(view: typeof this.playbackView): void {
+    this.playbackView = view;
+    this.orbitSurface.hidden = !!view || !this.panes.some(pane => pane.primary);
+  }
+
   setBeamHeight(height: number): void {
     this.laserArray.setBeamHeight(height);
   }
@@ -184,6 +190,7 @@ export class InstallationScene {
   }
 
   private pickView(clientX: number, clientY: number) {
+    if (this.playbackView) return;
     const bounds = this.renderer.domElement.getBoundingClientRect();
     const hit = pickPane(this.panes, clientX - bounds.left, clientY - bounds.top);
     if (!hit) return;
@@ -248,7 +255,7 @@ export class InstallationScene {
     ], width, height);
     this.secondaryCameras.clear();
     const primary = this.panes.find(pane => pane.primary);
-    this.orbitSurface.hidden = !primary;
+    this.orbitSurface.hidden = !!this.playbackView || !primary;
     if (primary) {
       const rect = primary.rect;
       this.orbitSurface.style.inset = `${rect.y}px auto auto ${rect.x}px`;
@@ -449,8 +456,18 @@ export class InstallationScene {
     if (this.animFrameId) return;
     const animate = () => {
       this.animFrameId = requestAnimationFrame(animate);
-      this.controls.update();
       if (!this.viewWidth || !this.viewHeight) return;
+      if (this.playbackView) {
+        const { scene, camera } = this.playbackView;
+        const aspect = this.viewWidth / this.viewHeight;
+        if (camera.aspect !== aspect) {
+          camera.aspect = aspect;
+          camera.updateProjectionMatrix();
+        }
+        this.renderer.render(scene, camera);
+        return;
+      }
+      this.controls.update();
       renderPanes(this.renderer, this.panes, this.viewWidth, this.viewHeight, pane => {
         if (pane.primary) this.composer.render();
         else {

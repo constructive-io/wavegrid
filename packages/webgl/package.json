@@ -11,18 +11,20 @@
     "test": "jest --passWithNoTests"
   },
   "dependencies": {
+    "@vim3d/core": "0.2.1",
+    "@vim3d/threejs": "0.2.1",
     "@wavegrid/fixture-bindings": "workspace:*",
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/scene": "workspace:*",
     "@wavegrid/scene-viewer": "workspace:*",
     "@wavegrid/tablet-controller": "workspace:*",
-    "@wavegrid/vim3d": "workspace:*"
+    "@wavegrid/vim3d": "workspace:*",
+    "three": "^0.170.0"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",
     "@types/three": "^0.170.0",
     "jest": "^29.7.0",
-    "three": "^0.170.0",
     "ts-jest": "^29.3.4",
     "typescript": "^5.9.3",
     "vite": "^6.3.5"
