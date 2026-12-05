@@ -50,6 +50,12 @@ test('reuses the lowest free automatic camera name after a rename', () => {
   expect(scene.camera?.map(({ name }) => name)).toEqual(['Cam1', 'Overview']);
 });
 
+test.each(['"ch(1)"', 'ch(1)', '"gain($F)"'])('preserves the literal Spec 1 object name %s', name => {
+  const scene = convert(`add cube\nname ${name}\ns ${name}\nposition 1 2 3\n`);
+  expect(scene.nodes).toHaveLength(1);
+  expect(scene.nodes[0]).toMatchObject({ name: name.replace(/"/g, ''), position: [1, 2, 3] });
+});
+
 test('instances an object under both parents with its final local transform', () => {
   const scene = convert(`vim3d 2
 add geo

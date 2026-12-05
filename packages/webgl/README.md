@@ -28,6 +28,10 @@ node packages/cli/dist/bin.js server --project 2026-12-civic-center
 
 Start an animation in the controller UI, then open **Connect live animation** in the viewer and sign in with your Wavegrid credentials. Vite proxies sign-in and the viewer connection to `http://127.0.0.1:3000` by default; set `WAVEGRID_VIEWER_SERVER` when starting Vite to target another Wavegrid server. If you serve the build outside Vite, proxy `/wavegrid-api/login` and `/wavegrid-api/logout` to the corresponding `/api/` routes and forward WebSocket upgrades from `/wavegrid-state` to the server root, including the query string. Use HTTPS for remote servers. The panel reports when live fixture state is available or the server fixture count does not match the preview.
 
+### Illuminate demos
+
+Use the **Illuminate demos** buttons for an offline preview of the three [bundled pieces](../../examples/illuminate). Vim3D Spec 2 runs in a worker; the viewer provides play, pause, restart, and frame scrubbing. Drag to orbit, scroll to zoom, or right-drag to pan without interrupting playback. Choose **Follow scene camera** to return to the authored shot at the current frame. Restart preserves your viewpoint; opening another demo starts on its authored camera. The demos do not drive hardware. The file picker continues to use the static importer for all local `.vim3d` files, even files with the same names. There is no version detection or filename-based routing.
+
 ## Scene
 
 - **Default 7×7 aluminum truss** with 49 beams
