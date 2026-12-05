@@ -21,6 +21,7 @@ export interface HttpAppOptions {
   /** Directory of the built UI (Vite `dist`). Static serving is skipped if unset/missing. */
   uiDir?: string | null;
   shellyEnabled?: boolean;
+  jetstreamEnabled?: boolean;
   /**
    * Called after sessions were revoked through the API, so the embedding server
    * can drop the sockets those sessions are still holding open instead of
@@ -316,6 +317,7 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
         numCannons: layout.count,
         gridColumns: layout.cols,
         ...(opts.shellyEnabled ? { shellyEnabled: true } : {}),
+        ...(opts.jetstreamEnabled ? { jetstreamEnabled: true } : {}),
         plugins
       });
       return;

@@ -35,6 +35,12 @@ describe('plugin tab registry', () => {
     expect(plugins[0].tabs[0].pattern).toBe('pattern.js');
     expect(plugins[1].tabs[0].pattern).toBe('other.js');
   });
+  it('registers Jetstream independently of Shelly', () => {
+    expect(registryFor([], true).map(tab => tab.id)).not.toContain('jetstream');
+    const ids = registryFor([], false, null, true).map(tab => tab.id);
+    expect(ids).toContain('jetstream');
+    expect(ids).not.toContain('power');
+  });
   it.each([
     ['grid-7x7', ['demo/all', 'second/tab']],
     ['interleaved-12x2', ['demo/all', 'demo/projectors', 'second/tab']],

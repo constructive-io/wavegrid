@@ -6,6 +6,7 @@ import { runDevicesAssign, runDevicesList, runDevicesRemove, runDevicesRename } 
 import { runDoctor } from './commands/doctor';
 import { runEnvExport } from './commands/env';
 import { runInit } from './commands/init';
+import { runJetstream } from './commands/jetstream';
 import { runKeysEnabled, runKeysList, runKeysNew, runKeysRemove } from './commands/keys';
 import { pickCommand, pickSubcommand, printSubcommands, type SubCommand } from './commands/menu';
 import { runOscSetup } from './commands/osc';
@@ -89,6 +90,8 @@ ${c.bold('Shelly')} — local smart plug control
   shelly status|on|off <id>     Read or set a configured plug directly from this machine
   shelly password <id>         Store WAVEGRID_SHELLY_PASSWORD for this project and plug
   shelly simulate [--gen 1|2|3] [--port 0]  Start a loopback fake (optional WAVEGRID_SHELLY_PASSWORD)
+  jetstream status|on|off|toggle <id>  Read or control a configured Jetstream plug directly
+  jetstream key <id>           Store WAVEGRID_JETSTREAM_LOCAL_KEY for this project and plug
 
 ${c.bold('Receiver options')}
   --server <ws-url>   Brain to connect to (e.g. ws://192.168.1.42:3333)
@@ -110,6 +113,7 @@ const COMMANDS: SubCommand[] = [
   { value: 'projects', description: 'Manage projects: list, create, use, config, secrets, users, env' },
   { value: 'stations', description: 'Manage project station fixture groups' },
   { value: 'shelly', description: 'Control or simulate smart plugs' },
+  { value: 'jetstream', description: 'Control Jetstream MSP150 smart plugs' },
   { value: 'settings', description: 'Global store: environment, initialize, clear all' },
   { value: 'start', description: 'Run the active project — server + UI + receiver (one laptop)' },
   { value: 'server', description: 'Run the brain only — server + UI + API + WebSocket (no receiver)' },
@@ -233,6 +237,7 @@ const KNOWN_COMMANDS = [
   'plugins',
   'stations',
   'shelly',
+  'jetstream',
   'init',
   'open',
   'start',
@@ -583,6 +588,9 @@ export async function run(argvInput: string[] = process.argv.slice(2)): Promise<
       break;
     case 'shelly':
       await runShelly(positionals.slice(1), flags);
+      break;
+    case 'jetstream':
+      await runJetstream(positionals.slice(1), flags);
       break;
     case 'devices':
       await dispatchDevices(positionals.slice(1), flags, prompter, nonInteractive);

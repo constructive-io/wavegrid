@@ -256,6 +256,8 @@ export class WebSocketInput extends EventEmitter implements InputAdapter {
             this.emit('command', msg);
           } else if (msg.type === 'shelly_execute') {
             this.emit('shelly_execute', msg);
+          } else if (msg.type === 'jetstream_execute') {
+            this.emit('jetstream_execute', msg);
           }
         } catch {
           // ignore malformed messages

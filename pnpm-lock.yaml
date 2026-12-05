@@ -191,6 +191,9 @@ importers:
       '@wavegrid/doctor':
         specifier: workspace:*
         version: link:../doctor/dist
+      '@wavegrid/jetstream':
+        specifier: workspace:*
+        version: link:../jetstream/dist
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist
@@ -264,6 +267,9 @@ importers:
       '@wavegrid/doctor':
         specifier: workspace:*
         version: link:../doctor/dist
+      '@wavegrid/jetstream-ui':
+        specifier: workspace:*
+        version: link:../jetstream-ui/dist
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist
@@ -509,6 +515,43 @@ importers:
         specifier: ^6.0.7
         version: 6.4.3(@types/node@25.9.3)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.49.2)(tsx@4.23.15)(yaml@2.9.0)
 
+  packages/jetstream:
+    dependencies:
+      '@wavegrid/extensions':
+        specifier: workspace:*
+        version: link:../extensions/dist
+      '@wavegrid/layout':
+        specifier: workspace:*
+        version: link:../layout/dist
+    devDependencies:
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
+  packages/jetstream-ui:
+    dependencies:
+      '@wavegrid/jetstream':
+        specifier: workspace:*
+        version: link:../jetstream/dist
+    devDependencies:
+      '@types/react':
+        specifier: ^19.1.8
+        version: 19.2.17
+      '@types/react-dom':
+        specifier: ^19.1.6
+        version: 19.2.3(@types/react@19.2.17)
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+      react:
+        specifier: ^19.1.0
+        version: 19.2.7
+      react-dom:
+        specifier: ^19.1.0
+        version: 19.2.7(react@19.2.7)
+    publishDirectory: dist
+
   packages/layout:
     dependencies:
       '@wavegrid/aircraft-lockout':
@@ -572,6 +615,9 @@ importers:
       '@wavegrid/animations':
         specifier: workspace:*
         version: link:../animations/dist
+      '@wavegrid/jetstream':
+        specifier: workspace:*
+        version: link:../jetstream/dist
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist
@@ -679,6 +725,9 @@ importers:
       '@wavegrid/fixture-bindings':
         specifier: workspace:*
         version: link:../fixture-bindings/dist
+      '@wavegrid/jetstream':
+        specifier: workspace:*
+        version: link:../jetstream/dist
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist
@@ -811,6 +860,9 @@ importers:
       '@wavegrid/fixture-bindings':
         specifier: workspace:*
         version: link:../fixture-bindings/dist
+      '@wavegrid/jetstream-ui':
+        specifier: workspace:*
+        version: link:../jetstream-ui/dist
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist

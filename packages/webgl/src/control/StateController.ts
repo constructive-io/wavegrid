@@ -18,6 +18,7 @@ export class StateController {
   state: InstallationState;
   liveFixtureCount: number | null = null;
   activeDevices?: ReadonlySet<string>;
+  private readonly activePlugs = new Map<string, Set<string>>();
   targetRefs: readonly string[] = [];
   private calibrationMode?: boolean;
   private listeners: StateChangeCallback[] = [];
@@ -79,6 +80,7 @@ export class StateController {
     this.targetRefs = [];
     this.calibrationMode = undefined;
     this.activeDevices = undefined;
+    this.activePlugs.clear();
     this.notify();
   }
 
@@ -110,12 +112,13 @@ export class StateController {
       this.resetLiveState();
       return;
     }
-    if (msg.type === 'shelly_status' && Array.isArray(msg.plugs)) {
+    if ((msg.type === 'shelly_status' || msg.type === 'jetstream_status') && Array.isArray(msg.plugs)) {
       const active = new Set<string>();
       for (const plug of msg.plugs) {
         if (typeof plug?.id === 'string' && plug.online === true && plug.on === true) active.add(plug.id);
       }
-      this.activeDevices = active;
+      this.activePlugs.set(msg.type, active);
+      this.activeDevices = new Set([...this.activePlugs.values()].flatMap(ids => [...ids]));
       this.notify();
       return;
     }

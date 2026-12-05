@@ -1,0 +1,35 @@
+{
+  "name": "@wavegrid/jetstream",
+  "version": "0.1.0",
+  "description": "Local Jetstream MSP150 smart plug control for WaveGrid",
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./esm/index.js",
+      "require": "./index.js"
+    }
+  },
+  "publishConfig": { "access": "public", "directory": "dist" },
+  "license": "SEE LICENSE IN LICENSE",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/wavegrid",
+    "directory": "packages/jetstream"
+  },
+  "scripts": {
+    "clean": "makage clean",
+    "build": "makage build",
+    "build:dev": "makage build --dev",
+    "prepack": "npm run build",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --fix",
+    "test": "jest --passWithNoTests"
+  },
+  "dependencies": {
+    "@wavegrid/extensions": "workspace:*",
+    "@wavegrid/layout": "workspace:*"
+  },
+  "devDependencies": { "makage": "^0.3.0" }
+}
