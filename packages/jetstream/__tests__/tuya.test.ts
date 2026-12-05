@@ -21,9 +21,15 @@ test('55AA CRC and HMAC trailers verify against independent vectors and reject d
   expect(decrypt(key, encrypt(key, data))).toEqual(data);
 });
 
-test.each<TuyaVersion>(['3.3', '3.4'])('reads and toggles an MSP150 via Tuya %s', async version => {
+test.each<{ version: TuyaVersion; customHeader: boolean }>([
+  { version: '3.3', customHeader: false },
+  { version: '3.4', customHeader: false },
+  { version: '3.3', customHeader: true },
+  { version: '3.4', customHeader: true }
+])('reads and toggles an MSP150 via Tuya $version (custom header: $customHeader)', async ({ version, customHeader }) => {
   const modern = version === '3.4';
   const header = Buffer.concat([Buffer.from(version), Buffer.alloc(12)]);
+  const responseHeader = customHeader ? Buffer.concat([Buffer.from(version), Buffer.alloc(12, 0xa5)]) : Buffer.alloc(0);
   let on = false;
   let serverFailure: unknown;
   const server = createServer(socket => {
@@ -36,6 +42,7 @@ test.each<TuyaVersion>(['3.3', '3.4'])('reads and toggles an MSP150 via Tuya %s'
         socket.write(Buffer.concat([data.subarray(7), nextFrame ?? Buffer.alloc(0)]));
       };
       const remote = Buffer.alloc(16, 2);
+      if (modern) remote.write('3.4');
       let nonce: Buffer;
       for await (const frame of readFrames(socket)) {
         const { command, sequence, data } = decodeFrame(frame, modern ? wireKey : undefined);
@@ -44,7 +51,7 @@ test.each<TuyaVersion>(['3.3', '3.4'])('reads and toggles an MSP150 via Tuya %s'
           reply(sequence, cmd.handshakeResponse, Buffer.concat([remote, hmac(key, nonce)]));
         } else if (command === cmd.handshakeFinish) {
           expect(decrypt(key, data)).toEqual(hmac(key, remote));
-          wireKey = encrypt(key, Buffer.from(nonce.map(byte => byte ^ 2)), false);
+          wireKey = encrypt(key, Buffer.from(nonce.map((byte, index) => byte ^ remote[index])), false);
         } else if (command === cmd.control || command === cmd.controlNew) {
           const plain = modern ? decrypt(wireKey, data) : decrypt(wireKey, data.subarray(15));
           expect(modern ? plain.subarray(0, 15) : data.subarray(0, 15)).toEqual(header);
@@ -57,7 +64,9 @@ test.each<TuyaVersion>(['3.3', '3.4'])('reads and toggles an MSP150 via Tuya %s'
           expect(JSON.parse(decrypt(wireKey, data).toString())).toMatchObject(modern ? {} : { gwId: 'fake-device' });
           const dps = { 1: on, 18: 250, 19: 450, 20: 1204 };
           const json = Buffer.from(JSON.stringify(modern ? { data: { dps } } : { dps }));
-          const report = encodeFrame(sequence, command, Buffer.concat([Buffer.alloc(4), encrypt(wireKey, json)]),
+          const payload = modern ? encrypt(wireKey, Buffer.concat([responseHeader, json])) :
+            Buffer.concat([responseHeader, encrypt(wireKey, json)]);
+          const report = encodeFrame(sequence, command, Buffer.concat([Buffer.alloc(4), payload]),
             modern ? wireKey : undefined);
           reply(sequence, 9, undefined, report);
         }

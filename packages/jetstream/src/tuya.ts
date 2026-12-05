@@ -20,7 +20,8 @@ export interface TuyaLanOptions {
 }
 
 function stripHeader(data: Buffer, header: Buffer): Buffer {
-  return data.subarray(0, header.length).equals(header) ? data.subarray(header.length) : data;
+  return data.length >= header.length && data.subarray(0, 3).equals(header.subarray(0, 3)) ?
+    data.subarray(header.length) : data;
 }
 
 function divide(value: unknown, factor: number): number | undefined {
@@ -72,7 +73,11 @@ export class TuyaLanTransport implements JetstreamTransport {
           if (allowEmpty) return data;
           continue;
         }
-        return modern ? stripHeader(decrypt(key, data), header) : decrypt(key, stripHeader(data, header));
+        if (modern) {
+          const plaintext = decrypt(key, data);
+          return frame.command === cmd.handshakeResponse ? plaintext : stripHeader(plaintext, header);
+        }
+        return decrypt(key, data.length % 16 === 0 ? data : stripHeader(data, header));
       }
     };
 
