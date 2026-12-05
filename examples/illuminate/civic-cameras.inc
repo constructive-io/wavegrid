@@ -12,8 +12,8 @@ fovy 46
 
 add camera
 name BubbleCloseup
-position 4 1.8 4
-camera lookat 0.202 0.6 1.45
+position 5.4 2.4 1.5
+camera lookat 0.202 1.45 0
 fovy 38
 
 add light

@@ -68,4 +68,4 @@ define bubble N X Y Z
 end
 bubble bubble-1 0.202 0.21 1.45
 bubble bubble-2 0.202 0.21 -1.45
-bubble bubble-3 0.200795 0.21 10.8784781
+bubble bubble-3 0.202 0.21 1.45
