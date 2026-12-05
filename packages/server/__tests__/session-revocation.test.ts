@@ -67,9 +67,6 @@ describe('session revocation', () => {
     process.env.WAVEGRID_PROJECT = 'demo';
     process.env.WG_STATE_DIR = state;
     process.env.WG_JWT_SECRET = 'revoke-test-secret';
-    // The heartbeat carries the revocation sweep; keep it short so the
-    // out-of-process case doesn't wait out a show-tuned 15s.
-    process.env.WG_HEARTBEAT_MS = '50';
     delete process.env.WAVEGRID_LAYOUT;
     delete process.env.WAVEGRID_MODE;
     delete process.env.LIGHT_MAP_CONFIG;
@@ -84,7 +81,7 @@ describe('session revocation', () => {
     s.addUser('demo', 'alice', 'alicepw');
     s.addUser('demo', 'bob', 'bobpw');
 
-    handle = startServer(loadWavegridConfig(), { uiDir: null, advertise: false });
+    handle = startServer(loadWavegridConfig(), { uiDir: null, advertise: false, sessionSweepIntervalMs: 50 });
     await handle.ready;
     const addr = handle.server.address();
     port = typeof addr === 'object' && addr ? addr.port : 0;

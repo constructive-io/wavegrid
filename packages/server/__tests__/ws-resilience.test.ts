@@ -38,7 +38,6 @@ describe('WebSocket hub resilience', () => {
     process.env.WAVEGRID_PROJECT = 'demo';
     process.env.WG_STATE_DIR = stateDir;
     process.env.WG_JWT_SECRET = 'test-secret';
-    process.env.WG_HEARTBEAT_MS = '40';
     delete process.env.WAVEGRID_LAYOUT;
     delete process.env.WAVEGRID_MODE;
 
@@ -46,7 +45,7 @@ describe('WebSocket hub resilience', () => {
     store.createProject('demo', { layout: { preset: 'grid-7x7' }, server: { host: '127.0.0.1', port: 0 } });
     store.setActiveProject('demo');
 
-    handle = startServer(loadWavegridConfig(), { uiDir: null, advertise: false });
+    handle = startServer(loadWavegridConfig(), { uiDir: null, advertise: false, sessionSweepIntervalMs: 40 });
     await handle.ready;
     const address = handle.server.address();
     port = typeof address === 'object' && address ? address.port : 0;
