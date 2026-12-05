@@ -169,3 +169,23 @@ test('restores without unused host extensions and preserves their empty folders 
   );
   expect(toCombinedStorageGraph(value(fromCombinedStorageGraph(graph, options)))).toEqual(graph);
 });
+
+test('canonicalizes definition graphs recursively before serializing or hashing', async () => {
+  if (!globalThis.crypto) Object.defineProperty(globalThis, 'crypto', { value: webcrypto });
+  const nodes = [
+    { name: 'a', type: 'graphProp', props: [{ name: 'default', value: [2, 1] }, { name: 'propName', value: 'list' }] },
+    { name: 'b', type: 'graphOutput' }
+  ];
+  const definition = (graph: Graph) => ({ context: 'media', category: 'test', name: 'composite', graph });
+  const wrap = (inner: Node[]): Graph => ({
+    nodes: [], edges: [], definitions: [definition({
+      nodes: [], edges: [], definitions: [definition({ nodes: inner, edges: [] })]
+    })]
+  });
+  const original = wrap(nodes);
+  const reordered = wrap(reverseNodes(nodes));
+  expect(serializeStorageGraph(reordered)).toBe(serializeStorageGraph(original));
+  expect(await hashStorageGraph(reordered)).toBe(await hashStorageGraph(original));
+  expect(await hashStorageGraph(wrap([{ ...nodes[0], props: [{ name: 'default', value: [1, 2] }] }, nodes[1]])))
+    .not.toBe(await hashStorageGraph(original));
+});
