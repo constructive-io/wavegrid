@@ -7,21 +7,13 @@ type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonl
 
 export type StorageFragment = DeepReadonly<Pick<Graph, 'nodes' | 'edges' | 'definitions'>> & { readonly context: string };
 
-function canonicalInput(graph: DeepReadonly<Graph>): StorageGraph {
-  const definitions = graph.definitions?.map(definition => definition.graph ? {
-    ...definition,
-    graph: JSON.parse(serializeStorageGraph(definition.graph))
-  } : definition);
-  // Vim3D's serializer accepts canonical FBP data; its public signature narrows the context to 'vim3d'.
-  return { ...graph, definitions } as StorageGraph;
-}
-
 export function serializeStorageGraph(graph: DeepReadonly<Graph>): string {
-  return serializeVim3dStorageGraph(canonicalInput(graph));
+  // Vim3D's serializer accepts canonical FBP data; its public signature narrows the context to 'vim3d'.
+  return serializeVim3dStorageGraph(graph as StorageGraph);
 }
 
 export function hashStorageGraph(graph: DeepReadonly<Graph>): Promise<string> {
-  return hashVim3dStorageGraph(canonicalInput(graph));
+  return hashVim3dStorageGraph(graph as StorageGraph);
 }
 
 export function composeStorageGraphs(name: string, ...fragments: StorageFragment[]): Graph {
