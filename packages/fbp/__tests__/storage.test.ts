@@ -1,4 +1,4 @@
-import { findDefinition, type Graph, setParam } from '@fbp/spec';
+import { checkTypes, findDefinition, type Graph, setParam } from '@fbp/spec';
 import schema from '@fbp/spec/graph.schema.json';
 import type { SceneFileV1 } from '@wavegrid/scene';
 import type { ProjectFile } from '@wavegrid/settings';
@@ -74,6 +74,8 @@ test('stores shared asset definitions and derives editable form fields from prom
   const input = { project: { ...project, lightMaps: [firstMap, { ...firstMap, name: 'another', physicalLights: [0, 1] }] }, cards };
   const graph = JSON.parse(JSON.stringify(toStorageGraph(input))) as Graph;
   if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));
+  expect(checkTypes(graph)).toEqual([]);
+  expect(graph.definitions?.filter(def => def.graph).every(def => def.graph!.definitions === undefined)).toBe(true);
   const rig = graph.nodes.find(node => node.name === 'rig')!.nodes!;
   const pluginNodes = graph.nodes.find(node => node.name === 'plugins')!.nodes!;
   const maps = rig.filter(node => node.type === 'wavegrid:light-map');
@@ -173,13 +175,116 @@ test('round-trips authored project and scene data through valid FBP JSON', () =>
   const rig = graph.nodes.find(node => node.name === 'rig')!;
   const out = graph.nodes.find(node => node.name === 'out')!;
   expect(rig.nodes).toContainEqual(expect.objectContaining({
-    name: 'layout-output', type: 'graphOutput', props: [{ name: 'dataType', value: 'object' }, { name: 'portName', value: 'layout' }]
+    name: 'layout-output', type: 'core:graphOutput', props: [{ name: 'dataType', value: 'object' }, { name: 'portName', value: 'layout' }]
   }));
   expect(out.nodes).toContainEqual(expect.objectContaining({
-    name: 'layout-input', type: 'graphInput', props: [{ name: 'dataType', value: 'object' }, { name: 'portName', value: 'layout' }]
+    name: 'layout-input', type: 'core:graphInput', props: [{ name: 'dataType', value: 'object' }, { name: 'portName', value: 'layout' }]
   }));
   expect(rig.edges).toEqual([{ src: { node: 'rig-config', port: 'layout' }, dst: { node: 'layout-output', port: 'value' } }]);
   expect(out.edges).toEqual([{ src: { node: 'layout-input', port: 'value' }, dst: { node: 'output-config', port: 'layout' } }]);
+});
+
+test('reads FBP 1.x sections and bare boundaries without mutating storage', () => {
+  const input = { project, scene };
+  const modern = toStorageGraph(input);
+  const legacy = JSON.parse(JSON.stringify(modern)) as Graph;
+  legacy.definitions!.push({ context: 'wavegrid', category: 'wavegrid', name: 'section', props: [] });
+  for (const root of legacy.nodes) {
+    root.type = 'wavegrid:section';
+    for (const child of root.nodes ?? []) {
+      if (child.type.startsWith('core:')) child.type = child.type.slice(5);
+    }
+  }
+  for (const definition of legacy.definitions!) {
+    for (const child of definition.graph?.nodes ?? []) {
+      if (child.type.startsWith('core:')) child.type = child.type.slice(5);
+    }
+  }
+  const before = JSON.stringify(legacy);
+  expect(validate(legacy)).toBe(false);
+  expect(fromStorageGraph(legacy)).toStrictEqual(input);
+  expect(toStorageGraph(fromStorageGraph(legacy))).toEqual(modern);
+  expect(JSON.stringify(legacy)).toBe(before);
+});
+
+test('loads Wavegrid data without hoisting definitions from foreign scopes', () => {
+  const input = { project, scene };
+  const stored = toStorageGraph(input);
+  const lightMap = stored.definitions!.find(definition => definition.name === 'light-map')!;
+  stored.definitions = stored.definitions!.filter(definition => definition !== lightMap);
+  stored.definitions.push({
+    context: 'wavegrid', category: 'test', name: 'wrapper',
+    graph: { nodes: [], edges: [], definitions: [lightMap] }
+  });
+  stored.definitions!.push(...['media', 'vim3d'].map((context, index) => ({
+    context, category: 'test', name: 'wrapper',
+    graph: {
+      nodes: [{ name: 'asset', type: 'test:asset' }], edges: [],
+      definitions: [{ context: 'shared', category: 'test', name: 'asset', description: String(index) }]
+    }
+  })));
+  expect(fromStorageGraph(stored)).toStrictEqual(input);
+});
+
+test('loads a Wavegrid light map whose definition is stored under a foreign definition', () => {
+  const input = { project, scene };
+  const stored = toStorageGraph(input);
+  const lightMap = stored.definitions!.find(definition => definition.name === 'light-map')!;
+  stored.definitions = stored.definitions!.filter(definition => definition !== lightMap);
+  stored.definitions.push({
+    context: 'media', category: 'test', name: 'wrapper',
+    graph: { nodes: [], edges: [], definitions: [lightMap] }
+  });
+  expect(fromStorageGraph(stored)).toStrictEqual(input);
+  stored.definitions.push({ ...lightMap, description: 'A conflicting light map' });
+  expect(() => fromStorageGraph(stored)).toThrow('Duplicate definition "wavegrid:wavegrid:light-map"');
+});
+
+test.each([
+  ['legacy', 'current'], ['current', 'legacy'], ['legacy', 'legacy'], ['current', 'current']
+])('deduplicates a %s root definition and an equivalent %s nested copy', (rootVersion, nestedVersion) => {
+  const input = { project, scene };
+  const stored = toStorageGraph(input);
+  const current = stored.definitions!.find(definition => definition.name === 'light-map')!;
+  function copy(version: string, reorder = false) {
+    const definition = JSON.parse(JSON.stringify(current)) as typeof current;
+    if (version === 'legacy') {
+      for (const node of definition.graph!.nodes) {
+        if (node.type.startsWith('core:')) node.type = node.type.slice(5);
+      }
+    }
+    if (reorder) {
+      definition.graph!.nodes.reverse().forEach(node => node.props?.reverse());
+      definition.graph!.edges.reverse();
+      definition.props?.reverse();
+    }
+    return definition;
+  }
+  const root = copy(rootVersion);
+  const nested = copy(nestedVersion, true);
+  stored.definitions = stored.definitions!.map(definition => definition === current ? root : definition);
+  stored.definitions.push({
+    context: 'media', category: 'test', name: 'wrapper',
+    graph: { nodes: [], edges: [], definitions: [nested] }
+  });
+  const before = JSON.stringify(stored);
+  expect(fromStorageGraph(stored)).toStrictEqual(input);
+  expect(JSON.stringify(stored)).toBe(before);
+  nested.props!.find(prop => prop.name === 'name')!.default = 'Different map';
+  expect(() => fromStorageGraph(stored)).toThrow('Duplicate definition "wavegrid:wavegrid:light-map"');
+});
+
+test.each([
+  ['wavegrid', 'light-map', 'Missing definition for Wavegrid light map "light-map-0".'],
+  ['wavegrid-plugin-test', 'pulse', 'Invalid Wavegrid card "card-0".']
+])('does not substitute a foreign definition for missing %s:%s', (category, name, message) => {
+  const cards: PluginCardStorage[] = [{ pluginId: 'test', pluginPath: 'plugins/test', tabId: 'main', card: {
+    id: 'pulse', title: 'Pulse', controls: [{ type: 'toggle', param: 'enabled', default: true }]
+  } }];
+  const stored = toStorageGraph({ project, scene, cards });
+  stored.definitions = stored.definitions!.map(definition =>
+    definition.category === category && definition.name === name ? { ...definition, context: 'media' } : definition);
+  expect(() => fromStorageGraph(stored)).toThrow(message);
 });
 
 test('canonicalizes unordered keys and graph order but does not reorder authored arrays', () => {
