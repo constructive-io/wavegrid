@@ -9,11 +9,13 @@
   "exports": {
     "./plugin-controls": {
       "types": "./plugin-controls.d.ts",
+      "node": "./plugin-controls.js",
       "import": "./esm/plugin-controls.js",
       "require": "./plugin-controls.js"
     },
     ".": {
       "types": "./index.d.ts",
+      "node": "./index.js",
       "import": "./esm/index.js",
       "require": "./index.js"
     }
