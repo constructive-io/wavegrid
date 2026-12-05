@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { compileScene, evaluateFrame } from '@vim3d/core';
 import { Vim3DThreeScene } from '@vim3d/threejs';
 import { parseVim3dScene } from '@wavegrid/vim3d';
 import { Mesh, MeshPhongMaterial } from 'three';
@@ -19,6 +20,14 @@ const files = Object.fromEntries(readdirSync(assetRoot)
 const wave = illuminateDemos[1];
 
 const authoredCameras = ['/obj/Tour', '/obj/Overview', '/obj/BubbleCloseup'];
+
+test('core evaluates a quoted expression-like object name as a literal path', () => {
+  const compiled = compileScene({ path: 'literal.vim3d', text: 'add cube\nname "ch(1)"\n' });
+  if ('diagnostics' in compiled) throw new Error(JSON.stringify(compiled.diagnostics));
+  const frame = evaluateFrame(compiled.value, 0);
+  if ('diagnostics' in frame) throw new Error(JSON.stringify(frame.diagnostics));
+  expect(frame.value.objects).toContainEqual(expect.objectContaining({ path: '/obj/ch(1)', kind: 'geo' }));
+});
 
 test.each(illuminateDemos)('$entry evaluates all 120 frames with 30 fixtures, 30 heads and 10 outlets', demo => {
   const playback = evaluateDemoFrames({ demo, files });
@@ -82,8 +91,15 @@ test('reads the view camera from the scene rather than from the demo button', ()
   expect(evaluateDemoFrames({ demo: wave, files: { [wave.entry]: text } }).camera).toBe('/obj/Alternate');
 });
 
-test('the walkthrough spring eases the aim between the rail shots', () => {
+test('the walkthrough springs ease travel and aim between rail shots', () => {
   const { frames } = evaluateDemoFrames({ demo: illuminateDemos[0], files });
+  const cameraAt = (frame: number) =>
+    frames[frame].objects.find(object => object.path === '/obj/Tour')!.worldMatrix[14];
+  expect(cameraAt(39)).toBe(-27);
+  expect(cameraAt(40)).toBeGreaterThan(-27);
+  expect(cameraAt(40)).toBeLessThan(-23);
+  expect(cameraAt(79)).toBeCloseTo(-1, 1);
+  expect(cameraAt(119)).toBeCloseTo(27, 1);
   const targetAt = (frame: number) =>
     frames[frame].objects.find(object => object.path === '/obj/TourTarget')!.worldMatrix[14];
   expect(targetAt(39)).toBe(-6);
