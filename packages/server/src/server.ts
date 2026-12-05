@@ -10,6 +10,9 @@ import {
   quantize,
   sameHsb
 } from '@wavegrid/pool';
+import {
+  BRAIN_AUTH_CHALLENGE, BRAIN_AUTH_PROOF, type BrainAuthenticator, isBrainChallenge, loadBrainAuthenticator
+} from '@wavegrid/receiver-auth';
 import { isValidScope, openStore, WAVEGRID_RUNTIME_VERSION } from '@wavegrid/settings';
 import * as fs from 'fs';
 import http from 'http';
@@ -59,6 +62,7 @@ export interface ServerHandle {
 }
 
 export interface StartServerOptions {
+  brainAuthenticator?: BrainAuthenticator;
   /** Built UI assets to serve on this port. Defaults to the resolved @wavegrid/ui dist. */
   uiDir?: string | null;
   /** Poll for externally revoked sessions independently of WebSocket liveness. Defaults to the heartbeat cadence. */
@@ -82,6 +86,7 @@ export function startServer(
   resolved: ResolvedConfig = loadWavegridConfig(),
   opts: StartServerOptions = {}
 ): ServerHandle {
+  const brainAuthenticator = opts.brainAuthenticator ?? loadBrainAuthenticator();
   const layout: Layout = resolved.layout;
   const NUM_CANNONS = layout.count;
   const GRID_COLUMNS = layout.cols;
@@ -332,6 +337,20 @@ const server = http.createServer((req, res) => {
 });
 
 const wss = new WebSocketServer({ noServer: true });
+if (brainAuthenticator) {
+  wss.on('headers', (headers, req) => {
+    const challenge = req.headers[BRAIN_AUTH_CHALLENGE];
+    if (isBrainChallenge(challenge)) {
+      try {
+        const proof = brainAuthenticator.prove(challenge);
+        http.validateHeaderValue(BRAIN_AUTH_PROOF, proof);
+        headers.push(`${BRAIN_AUTH_PROOF}: ${proof}`);
+      } catch {
+        // A required receiver will reject an upgrade without proof.
+      }
+    }
+  });
+}
 const liveness = new Map<WebSocket, LivenessState>();
 const projectLink = resolved.config.scene === undefined ? null : resolveSyncTarget();
 const bindings = loadFixtureBindings(layout, resolved.config.bindings, resolved.config.scene,

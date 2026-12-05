@@ -32,6 +32,14 @@ pnpm build
 - **`server.ts`** — HTTP + WebSocket server. Ticks at 60fps, broadcasts only when state changes.
 - **`ui.ts`** — Embedded HTML/CSS/JS client with touch-friendly grid controls.
 
+## Receiver authentication
+
+Set `WG_BRAIN_AUTH=required` and provision the dedicated secret on the brain
+and receiver to make the brain prove its identity during the WebSocket
+upgrade. The server still authorizes the receiver with its existing receiver
+key. See the [receiver deployment instructions](../receiver/README.md#authenticate-a-remote-brain)
+for TLS and secret configuration.
+
 ## Smooth Transitions
 
 All state changes go through a low-pass filter. When you change a scene or adjust a slider, the grid **flows** to the new state over ~1.5 seconds rather than jumping instantly. This ensures the physical laser array will never produce jarring transitions.

@@ -1,0 +1,28 @@
+{
+  "name": "@wavegrid/receiver-auth",
+  "version": "0.1.0",
+  "description": "Pluggable brain authentication for Wavegrid receivers",
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "license": "SEE LICENSE IN LICENSE",
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/wavegrid",
+    "directory": "packages/receiver-auth"
+  },
+  "scripts": {
+    "clean": "makage clean",
+    "build": "makage build",
+    "build:dev": "makage build --dev",
+    "prepack": "npm run build",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --fix"
+  },
+  "devDependencies": {
+    "makage": "^0.3.0"
+  }
+}
