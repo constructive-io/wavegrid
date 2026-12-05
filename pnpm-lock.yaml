@@ -846,11 +846,11 @@ importers:
   packages/webgl:
     dependencies:
       '@vim3d/core':
-        specifier: 0.2.1
-        version: 0.2.1
+        specifier: 0.2.2
+        version: 0.2.2
       '@vim3d/threejs':
-        specifier: 0.2.1
-        version: 0.2.1(three@0.170.0)
+        specifier: 0.2.2
+        version: 0.2.2(three@0.170.0)
       '@wavegrid/fixture-bindings':
         specifier: workspace:*
         version: link:../fixture-bindings/dist
@@ -4456,10 +4456,10 @@ packages:
     peerDependencies:
       react: '>= 16.8.0'
 
-  '@vim3d/core@0.2.1':
+  '@vim3d/core@0.2.2':
     resolution:
       {
-        integrity: sha512-VOp90hOBEdnTye9UmPFY+9A9LDeGuzv0QfY49hqN7XirnB3R8rqnq1Vehtm1m8dm2+IXB4FydcIJuwAZuHVJ4w==,
+        integrity: sha512-Yj99DF7Mj8TgT20o89n2RaeG8h4RIwUqY0EMVfrLipCr7k/uS6nDAIKPPu1AMsadvP9UZwNfVgAx7bJK/fCRXA==,
       }
 
   '@vim3d/parser@0.2.0':
@@ -4468,16 +4468,16 @@ packages:
         integrity: sha512-up45LhD54BPVII4IZDPax3QfMrL5i3nStblHJqJqMWv4eG+sWBeKFvcMyP0EZwDUvO6R3CQk0kn16Pcf2pvOHw==,
       }
 
-  '@vim3d/parser@0.2.1':
+  '@vim3d/parser@0.2.2':
     resolution:
       {
-        integrity: sha512-9CDXg+ohsWhIt/EUH/HI152L/5jvta7qA3HCb/NeG61TA5n51vWP1jH+M+a+EnZe1PtUcEP74zVqaMAxeAQK6A==,
+        integrity: sha512-TtcZzdVRzuyPIY4AeEbqVoiZNoJghbg8LZh3cIgH74sAwoqSwCpYeH50L/YuDLrV7QvAItNmiqMpDosMM3OMBw==,
       }
 
-  '@vim3d/threejs@0.2.1':
+  '@vim3d/threejs@0.2.2':
     resolution:
       {
-        integrity: sha512-QpOLRHk65hDH6ykDFym9GBrMMkmlGFv4OuW3CVSlY69BMUdWXdhEtODij0nVjlGhq3wZ6UIyV7qhdb7QVt+EQg==,
+        integrity: sha512-epWeZXWze7WbNZyD+2csqwrHz0OXPFmYbMgLiiyb2d04cmUj+o45Vh3XgVPKp3dSfBGIbA2DXoTpzOkW2WUr3A==,
       }
     peerDependencies:
       three: '>=0.170.0 <1.0.0'
@@ -14544,17 +14544,17 @@ snapshots:
       '@use-gesture/core': 10.3.1
       react: 19.2.7
 
-  '@vim3d/core@0.2.1':
+  '@vim3d/core@0.2.2':
     dependencies:
-      '@vim3d/parser': 0.2.1
+      '@vim3d/parser': 0.2.2
 
   '@vim3d/parser@0.2.0': {}
 
-  '@vim3d/parser@0.2.1': {}
+  '@vim3d/parser@0.2.2': {}
 
-  '@vim3d/threejs@0.2.1(three@0.170.0)':
+  '@vim3d/threejs@0.2.2(three@0.170.0)':
     dependencies:
-      '@vim3d/core': 0.2.1
+      '@vim3d/core': 0.2.2
       three: 0.170.0
 
   '@vitejs/plugin-react@4.7.0(vite@5.4.21(@types/node@25.9.3)(lightningcss@1.32.0)(terser@5.49.2))':

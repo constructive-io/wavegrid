@@ -87,10 +87,10 @@ export function bindIlluminatePlayback(panel: HTMLElement, viewer: Pick<SceneVie
       next.dispose();
       throw error;
     }
-    const camera = next.getCamera(demo.camera);
+    const camera = next.getCamera(frames.camera);
     if (!camera) {
       next.dispose();
-      throw new Error(`${demo.entry}: renderer could not find camera ${demo.camera}.`);
+      throw new Error(`${demo.entry}: renderer could not find camera ${frames.camera}.`);
     }
     clear();
     renderScene = next;
