@@ -10,6 +10,7 @@ export {
   type ProjectPlugin,
   type ProjectPluginRef,
   readProjectPluginFile,
+  storedPluginSnapshots,
   WAVEGRID_RUNTIME_VERSION
 } from './plugins';
 export { openStore, type SettingsStore, type StoreOptions } from './store';

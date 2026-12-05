@@ -673,6 +673,9 @@ importers:
       '@wavegrid/extensions':
         specifier: workspace:*
         version: link:../extensions/dist
+      '@wavegrid/fbp':
+        specifier: workspace:*
+        version: link:../fbp/dist
       '@wavegrid/fixture-bindings':
         specifier: workspace:*
         version: link:../fixture-bindings/dist
@@ -826,6 +829,9 @@ importers:
       '@wavegrid/tablet-controller':
         specifier: workspace:*
         version: link:../tablet-controller/dist
+      blocks-renderer:
+        specifier: ^0.4.8
+        version: 0.4.8(react@19.2.7)
       react:
         specifier: ^19.1.0
         version: 19.2.7

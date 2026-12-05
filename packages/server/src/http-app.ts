@@ -14,6 +14,7 @@ import { extname, join, normalize, resolve } from 'path';
 
 import { appendAircraftAudit } from './aircraft-audit';
 import { aircraftSecrets } from './aircraft-secrets';
+import { projectDefinitions } from './fbp-definitions';
 import { signJwt, verifyJwt } from './jwt';
 
 export interface HttpAppOptions {
@@ -434,6 +435,18 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
     }
 
     // ── Admin-only session + user management (role-gated) ───────────
+    if (pathname === '/api/admin/fbp-definitions' && method === 'GET') {
+      const caller = requireAdmin(req, url, res);
+      if (!caller) return;
+      res.setHeader('Cache-Control', 'no-store');
+      try {
+        sendJson(res, 200, projectDefinitions(openStore(), caller.project));
+      } catch {
+        sendJson(res, 500, { error: 'Could not read the current project definitions.' });
+      }
+      return;
+    }
+
     if (pathname === '/api/admin/aircraft-lockout' && (method === 'GET' || method === 'PATCH')) {
       const caller = requireAdmin(req, url, res);
       if (!caller) return;

@@ -55,7 +55,10 @@ All referenced files must exist inside the plugin folder. Use additional tab
 files for additional interfaces; tab IDs are namespaced as `<pluginId>/<tabId>`.
 
 `tab.json` has `id`, `label`, optional `pattern` override, optional `view`,
-optional `showWhen`, and `cards: [{ "title": "Color", "controls": [...] }]`.
+optional `showWhen`, and `cards: [{ "id": "color", "title": "Color", "controls": [...] }]`.
+A card's optional `id` uses the same characters as the plugin ID and gives the
+card a stable FBP definition identity. Reuse an ID across tabs only for the same
+card schema; IDs must be unique within each tab. Older cards can omit the ID.
 Cards support slider, toggle, select, color and start/stop button controls.
 Non-button controls declare a unique `param` and a typed `default`; sliders
 also need finite `min` and `max`. Changing controls starts or updates the pattern.
