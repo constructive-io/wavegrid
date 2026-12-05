@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/scene",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Wavegrid scene file schema and validation",
   "main": "index.js",
   "module": "esm/index.js",

@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.3.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/fbp@0.2.0...@wavegrid/fbp@0.3.0) (2026-12-05)
+
+### Features
+
+- **jetstream:** control MSP150 plugs in WaveGrid ([6e84697](https://github.com/constructive-io/wavegrid/commit/6e846973dfabf7781f2d90beb9c4bc994ef27353))
+
 # 0.2.0 (2026-12-05)
 
 ### Features

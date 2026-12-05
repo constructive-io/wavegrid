@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/jetstream",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local Jetstream MSP150 smart plug control for WaveGrid",
   "main": "index.js",
   "module": "esm/index.js",
@@ -12,7 +12,10 @@
       "require": "./index.js"
     }
   },
-  "publishConfig": { "access": "public", "directory": "dist" },
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
   "license": "SEE LICENSE IN LICENSE",
   "repository": {
     "type": "git",
@@ -31,5 +34,7 @@
     "@wavegrid/extensions": "workspace:*",
     "@wavegrid/layout": "workspace:*"
   },
-  "devDependencies": { "makage": "^0.3.0" }
+  "devDependencies": {
+    "makage": "^0.3.0"
+  }
 }
