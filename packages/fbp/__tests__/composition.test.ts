@@ -62,11 +62,21 @@ function reverseNodes(nodes: Node[]): Node[] {
   }));
 }
 
+function useLegacyVim3dTypes(graph: Graph): Graph {
+  function legacy(node: Node): Node {
+    return {
+      ...node,
+      type: /^core:(subnet|graphInput|graphOutput)$/.test(node.type) ? node.type.slice(5) : node.type,
+      ...(node.nodes && { nodes: node.nodes.map(legacy) })
+    };
+  }
+  return { ...graph, nodes: graph.nodes.map(node => node.context === 'vim3d' ? legacy(node) : node) };
+}
+
 test('one graph restores both source documents and the compiled Vim3D scene', () => {
   const vim3d = compile();
   const graph = JSON.parse(serializeStorageGraph(toCombinedStorageGraph({ project, scene, vim3d }))) as Graph;
-  const wavegrid = selectStorageGraph(graph, 'wavegrid');
-  if (!validate(wavegrid)) throw new Error(JSON.stringify(validate.errors));
+  if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));
   expect(graph).not.toHaveProperty('version');
   expect(graph.nodes.map(({ name }) => name)).toEqual(['@scene', 'audio', 'ch', 'geo', 'obj', 'out', 'plugins', 'rig', 'show']);
   expect(graph.edges.map(({ src, dst }) => [src.node, dst.node])).toEqual([
@@ -80,18 +90,21 @@ test('one graph restores both source documents and the compiled Vim3D scene', ()
   expect(serializeStorageGraph(toCombinedStorageGraph(decoded))).toBe(serializeStorageGraph(graph));
 });
 
-test('Vim3D 0.2.5 still emits bare boundary types rejected by FBP 2.0', () => {
+test('Vim3D emits FBP 2.0 structural types and the combined reader still accepts bare types', () => {
   const vim3d = compile();
   const native = toVim3dStorageGraph(vim3d);
+  if (!validate(native)) throw new Error(JSON.stringify(validate.errors));
   expect(native.nodes.find(node => node.name === 'ch')).toMatchObject({
-    type: 'subnet', nodes: expect.arrayContaining([expect.objectContaining({ type: 'graphOutput' })])
+    type: 'core:subnet', nodes: expect.arrayContaining([expect.objectContaining({ type: 'core:graphOutput' })])
   });
-  for (const graph of [native, toCombinedStorageGraph({ project, vim3d })]) {
-    expect(validate(graph)).toBe(false);
-    expect(validate.errors).toContainEqual(expect.objectContaining({
-      instancePath: expect.stringMatching(/^\/nodes\/\d+\/type$/), keyword: 'pattern'
-    }));
-  }
+  expect(native.nodes.find(node => node.name === 'obj')).toMatchObject({
+    type: 'core:subnet', nodes: expect.arrayContaining([expect.objectContaining({ type: 'core:graphInput' })])
+  });
+  const modern = toCombinedStorageGraph({ project, scene, vim3d });
+  const legacy = useLegacyVim3dTypes(modern);
+  expect(validate(legacy)).toBe(false);
+  const restored = value(fromCombinedStorageGraph(legacy));
+  expect(toCombinedStorageGraph(restored)).toEqual(modern);
 });
 
 test('canonical bytes and SHA-256 ignore graph reordering and Vim3D view state', async () => {
@@ -123,6 +136,7 @@ test('combined graphs keep asset definitions at the root and hash them independe
   } }];
   const withMaps = { ...project, lightMaps: [{ name: 'house', numCannons: 2, gridColumns: 2, physicalLights: [1, 0] }] };
   const graph = toCombinedStorageGraph({ project: withMaps, cards, vim3d: compile() });
+  if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));
   const digest = await hashStorageGraph(graph);
   const definitions = graph.definitions!;
   expect(definitions.filter(def => def.context === 'wavegrid' && def.graph)).toHaveLength(2);
@@ -169,7 +183,7 @@ test('a blank Vim3D scene keeps all four roots, including unused contexts', () =
   expect(fragment.nodes.map(({ name }) => name)).toEqual(['@scene', 'audio', 'ch', 'geo', 'obj']);
   for (const name of ['audio', 'ch', 'geo']) {
     expect(fragment.nodes.find(node => node.name === name)).toEqual({
-      name, type: 'subnet', context: 'vim3d', nodes: [], edges: []
+      name, type: 'core:subnet', context: 'vim3d', nodes: [], edges: []
     });
   }
   expect(fragment.nodes.find(node => node.name === 'obj')?.nodes).toEqual([
@@ -218,12 +232,13 @@ test('restores without unused host extensions and retains their empty lists for 
   const options = { contexts: [media, reporter] };
   const vim3d = value(compileScene({ path: 'output.vim3d', text: 'node /reporter/watch reporter:watch' }, options));
   const graph = toCombinedStorageGraph({ project, vim3d });
-  expect(graph.nodes).toContainEqual({ name: 'media', type: 'subnet', context: 'vim3d', nodes: [], edges: [] });
+  expect(graph.nodes).toContainEqual({ name: 'media', type: 'core:subnet', context: 'vim3d', nodes: [], edges: [] });
   const restored = value(fromCombinedStorageGraph(graph, { contexts: [reporter] }));
   const frame = value(evaluateFrame(restored.vim3d, 0));
   expect(frame.contexts?.media).toEqual([]);
   expect(frame.contexts?.reporter[0].outputs).toEqual({ hasMedia: true });
   expect(toCombinedStorageGraph(restored)).toEqual(graph);
+  expect(toCombinedStorageGraph(value(fromCombinedStorageGraph(useLegacyVim3dTypes(graph), { contexts: [reporter] })))).toEqual(graph);
   expect(toCombinedStorageGraph(value(fromCombinedStorageGraph(graph, options)))).toEqual(graph);
 });
 

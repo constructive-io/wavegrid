@@ -74,9 +74,8 @@ Vim3D's transient view state is not stored. The hash is a SHA-256 digest of
 the canonical JSON (requires Web Crypto); changing declaration order does not
 change it, but changing authored content does.
 
-Vim3D 0.2.5 still reads and writes the old bare structural types. The combined
-codec keeps that fragment in Vim3D's native format to preserve round trips;
-the full combined graph does not validate against the FBP 2.0 schema yet.
+Vim3D 0.3.0 writes FBP 2.0 structural types and still reads older Vim3D
+fragments with bare structural types.
 
 `composeStorageGraphs(name, ...fragments)` takes FBP fragments with a named
 context and distinct roots, and `selectStorageGraph(graph, context)` extracts
@@ -84,6 +83,6 @@ the roots, definitions and internal links for a context. Root `context` tags
 identify the owning fragment. This composes storage; it does not create or
 execute dataflow between product contexts.
 
-Tests validate standalone graphs and the Wavegrid part of combined graphs
+Tests validate standalone and combined graphs
 against the Draft 7 schema published at `@fbp/spec/graph.schema.json` in
 `@fbp/spec@2.0.0`.

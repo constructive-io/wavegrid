@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@fbp/spec": "2.0.0",
-    "@vim3d/core": "0.2.5",
+    "@vim3d/core": "0.3.0",
     "@wavegrid/scene": "workspace:*",
     "@wavegrid/settings": "workspace:*",
     "json-schema-to-blocks": "0.5.7"
