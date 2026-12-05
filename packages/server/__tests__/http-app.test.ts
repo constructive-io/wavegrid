@@ -1,5 +1,6 @@
 import type { AircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
-import { loadWavegridConfig } from '@wavegrid/layout';
+import { bindingLayoutKey } from '@wavegrid/fixture-bindings';
+import { loadWavegridConfig, resolveLayout } from '@wavegrid/layout';
 import { openStore } from '@wavegrid/settings';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
 import * as http from 'http';
@@ -98,6 +99,31 @@ describe('createHttpApp', () => {
       });
     } finally {
       store.deleteLightMap('demo', 'Stage left');
+    }
+  });
+
+  it('serves FBP forms when a layout change leaves stale fixture bindings', async () => {
+    const store = openStore();
+    const previous = store.getProjectConfig('demo')!;
+    const bindings = {
+      layout: bindingLayoutKey(resolveLayout(previous.layout!)),
+      targets: [{ ref: 'stage', fixtures: 0 }]
+    };
+    store.saveProjectConfig('demo', { ...previous, layout: { kind: 'ring', count: 2 }, bindings });
+    store.saveLightMap('demo', 'Stage left', { numCannons: 2, gridColumns: 2, physicalLights: [1, 0] });
+    try {
+      const admin = await login('admin', 'secretpw');
+      const response = await fetch(`${base}/api/admin/fbp-definitions`, {
+        headers: { Authorization: `Bearer ${admin.token}` }
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ definitions: [{
+        type: 'wavegrid:light-map', instances: [{ title: 'Stage left', form: { values: { physicalLights: [1, 0] } } }]
+      }] });
+      expect(store.getProjectConfig('demo')?.bindings).toEqual(bindings);
+    } finally {
+      store.deleteLightMap('demo', 'Stage left');
+      store.saveProjectConfig('demo', previous);
     }
   });
 

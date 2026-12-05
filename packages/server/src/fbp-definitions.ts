@@ -40,7 +40,9 @@ export function projectDefinitions(store: SettingsStore, projectId: string): Def
   const { snapshots, errors } = storedPluginSnapshots(store.paths, projectId);
   const cards: PluginCardStorage[] = snapshots.flatMap(({ path, plugin }) => plugin.tabs.flatMap(tab =>
     tab.cards.map(card => ({ pluginPath: path, tabId: tab.id, card }))));
-  const graph = toStorageGraph({ project, scene, cards });
+  const config = { ...project.config };
+  delete config.bindings;
+  const graph = toStorageGraph({ project: { ...project, config }, scene, cards });
   type StorageNode = typeof graph.nodes[number];
   function* walk(nodes: StorageNode[], scope = ''): Generator<{ node: StorageNode; path: string }> {
     for (const node of nodes) {
