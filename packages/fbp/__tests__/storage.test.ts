@@ -4,7 +4,7 @@ import type { SceneFileV1 } from '@wavegrid/scene';
 import type { ProjectFile } from '@wavegrid/settings';
 import Ajv from 'ajv';
 
-import { fromStorageGraph, toStorageGraph } from '../src';
+import { fromStorageGraph, type PluginCardStorage, storageAssetForm, toStorageGraph } from '../src';
 
 const project: ProjectFile = {
   wavegrid: 'project', version: 1, name: 'test-rig', description: 'test installation',
@@ -39,6 +39,42 @@ const scene: SceneFileV1 = {
 
 // The upstream schema describes semantic FBP rules in a custom annotation.
 const validate = new Ajv({ keywords: ['x-spec-rules'] }).compile(schema);
+
+test('stores shared asset definitions and derives editable form fields from promoted parameters', () => {
+  const card: PluginCardStorage['card'] = { title: 'Color', controls: [
+    { type: 'slider', param: 'title', label: 'Level', min: 0.1, max: 1, step: 0.2, default: 0.3 },
+    { type: 'select', param: 'mode', options: [{ label: 'On', value: true }, { label: 'One', value: 1 }], default: true },
+    { type: 'button', action: 'start', label: 'Start' }
+  ] };
+  const cards = [{ pluginPath: 'plugins/test', tabId: 'one', card }, { pluginPath: 'plugins/test', tabId: 'two', card }];
+  const firstMap = project.lightMaps![0];
+  const input = { project: { ...project, lightMaps: [firstMap, { ...firstMap, name: 'another', physicalLights: [0, 1] }] }, cards };
+  const graph = JSON.parse(JSON.stringify(toStorageGraph(input))) as Graph;
+  if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));
+  const rig = graph.nodes.find(node => node.name === 'rig')!.nodes!;
+  const pluginNodes = graph.nodes.find(node => node.name === 'plugins')!.nodes!;
+  const maps = rig.filter(node => node.type === 'wavegrid:light-map');
+  const instances = pluginNodes.filter(node => node.type.startsWith('wavegrid:plugin-card-'));
+  expect(maps).toHaveLength(2);
+  expect(instances).toHaveLength(2);
+  expect(instances[0].type).toBe(instances[1].type);
+  expect(graph.definitions?.filter(def => def.graph)).toHaveLength(2);
+  expect(instances.every(node => !node.nodes)).toBe(true);
+  expect(storageAssetForm(graph, maps[1])?.values).toMatchObject({ physicalLights: [0, 1] });
+  expect(storageAssetForm(graph, { ...instances[0], name: 'unrelated' })).toMatchObject({
+    schema: { properties: { title: { minimum: 0.1, maximum: 1 }, mode: { enum: [true, 1] } } },
+    layout: { sections: [{ title: 'Color', rows: [['title'], ['mode']] }] },
+    values: { title: 0.3, mode: true },
+    document: { page: { type: 'Page', children: [{ type: 'Form', children: [
+      { type: 'NumberInput', key: 'title', props: { step: 0.2 } },
+      { type: 'Select', key: 'mode', props: { options: [{ label: 'On', value: true }, { label: 'One', value: 1 }] } }
+    ] }] } }
+  });
+  expect(fromStorageGraph(graph)).toStrictEqual(input);
+  instances[0].props!.push({ name: 'title', value: 0.7 });
+  expect(fromStorageGraph(graph).cards?.[0].card.controls[0]).toMatchObject({ default: 0.7 });
+  expect(fromStorageGraph(graph).cards?.[1].card.controls[0]).toMatchObject({ default: 0.3 });
+});
 
 test('round-trips authored project and scene data through valid FBP JSON', () => {
   const graph = JSON.parse(JSON.stringify(toStorageGraph({ project, scene }))) as Graph;

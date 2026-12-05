@@ -1,6 +1,6 @@
 # @wavegrid/fbp
 
-`toStorageGraph({ project, scene? })` converts Wavegrid v1 `.wavegrid` and optional
+`toStorageGraph({ project, scene?, cards? })` converts Wavegrid v1 `.wavegrid` and optional
 `.scene.json` documents to the minimal [FBP storage graph](https://github.com/constructive-io/fbp/tree/main/packages/spec).
 `fromStorageGraph(graph)` reads the Wavegrid sections back without evaluating the
 graph. Other roots (for example Vim3D's `/obj`) are not part of the returned documents.
@@ -11,7 +11,7 @@ This does not change existing project or scene readers, open asset paths, or sta
 | `/rig` | Project metadata and settings, logical layout, light maps, device plan, and optional authored scene |
 | `/out` | OSC, Shelly and lockout settings |
 | `/show` | Authored Looks |
-| `/plugins` | Relative plugin references |
+| `/plugins` | Relative plugin references and optional authored plugin cards |
 
 When an explicit layout and unified routing are present, a root `layout` edge
 connects the `/rig` output and `/out` input via FBP boundary nodes. Properties hold
@@ -20,6 +20,25 @@ order. Authored array order (fixtures, views, geometry, and map entries) is pres
 Authored cameras are scene content; the selected preview camera, selection and
 playhead are not. The codec accepts authored documents, not project-export bundles,
 the private settings store, or server restart snapshots.
+
+## Stored assets and generated forms
+
+Light maps are instances of one `wavegrid:light-map` definition. Pass cards as
+`{ pluginPath, tabId, card }` records from validated plugin manifests; the
+`.wavegrid` document contains only plugin paths, and the codec does not read
+manifest files. Cards with the same promoted parameter schema share a stored
+definition. The definition table lives at the graph root; the instances keep
+authored list order when decoded. Older graphs with inline light maps still
+load. Start/stop buttons round-trip as card metadata, not as form parameters.
+
+`storageAssetForm(graph, instance)` returns the generated Blocks form document,
+its JSON Schema and panel layout, and the instance values. The form is derived
+from promoted parameters, not stored in place of the graph. This package does
+not render the form or change the existing plugin controls in the app.
+
+FBP 1.5.0 and Vim3D still use bare names for reserved boundary types. The
+authored Wavegrid asset types are category-qualified; reserved types remain
+unchanged for compatibility with those versions.
 
 ## Combine with Vim3D
 
@@ -52,4 +71,4 @@ identify the owning fragment. This composes storage; it does not create or
 execute dataflow between product contexts.
 
 Tests validate both standalone and combined graphs against the Draft 7 schema
-published at `@fbp/spec/graph.schema.json` in `@fbp/spec@1.3.1`.
+published at `@fbp/spec/graph.schema.json` in `@fbp/spec@1.5.0`.

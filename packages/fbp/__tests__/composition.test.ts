@@ -101,6 +101,28 @@ test('canonical bytes and SHA-256 ignore graph reordering and Vim3D view state',
   expect(await hashStorageGraph(toCombinedStorageGraph({ project: { ...project, looks: [] }, vim3d: compile() }))).not.toBe(digest);
 });
 
+test('combined graphs keep asset definitions at the root and hash them independently of declaration order', async () => {
+  if (!globalThis.crypto) Object.defineProperty(globalThis, 'crypto', { value: webcrypto });
+  const cards = [{ pluginPath: 'plugins/demo', tabId: 'main', card: {
+    title: 'Pattern', controls: [{ type: 'toggle' as const, param: 'enabled', default: false }]
+  } }];
+  const withMaps = { ...project, lightMaps: [{ name: 'house', numCannons: 2, gridColumns: 2, physicalLights: [1, 0] }] };
+  const graph = toCombinedStorageGraph({ project: withMaps, cards, vim3d: compile() });
+  const digest = await hashStorageGraph(graph);
+  const definitions = graph.definitions!;
+  expect(definitions.filter(def => def.context === 'wavegrid' && def.graph)).toHaveLength(2);
+  for (const def of definitions) {
+    if (!def.graph || def.context !== 'wavegrid') continue;
+    expect(def.graph).not.toHaveProperty('definitions');
+    def.graph.nodes = reverseNodes(def.graph.nodes);
+    def.props?.reverse();
+  }
+  graph.nodes = reverseNodes(graph.nodes);
+  definitions.reverse();
+  expect(await hashStorageGraph(graph)).toBe(digest);
+  expect(value(fromCombinedStorageGraph(graph))).toMatchObject({ project: withMaps, cards });
+});
+
 test('a separate provider owns its roots, and colliding root names are rejected', () => {
   const waveAndVim = toCombinedStorageGraph({ project, vim3d: compile() });
   const additional = { context: 'media', nodes: [{ name: 'assets', type: 'subnet', nodes: [] }], edges: [] };
