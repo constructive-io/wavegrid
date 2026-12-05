@@ -23,7 +23,6 @@ test('the brain extension host isolates station painting from other fixtures and
     process.env.WAVEGRID_PROJECT = 'demo';
     process.env.WG_JWT_SECRET = 'station-test-secret';
     process.env.WG_RECEIVER_KEY = 'station-test-receiver';
-    process.env.WG_HEARTBEAT_MS = '50';
 
     const layout = { preset: 'interleaved-12x2' };
     const fixtures = resolveLayout(layout).fixtures;
@@ -50,7 +49,7 @@ test('the brain extension host isolates station painting from other fixtures and
     store.addUser('demo', 'operator', 'test-password');
     const north = store.mintAccessKey('demo', 'north-key', 'operator', 'north').passphrase;
     const south = store.mintAccessKey('demo', 'south-key', 'operator', 'south').passphrase;
-    handle = startServer(loadWavegridConfig({ overrides: config }), { uiDir: null });
+    handle = startServer(loadWavegridConfig({ overrides: config }), { uiDir: null, sessionSweepIntervalMs: 50 });
     await handle.ready;
     const address = handle.server.address();
     if (typeof address !== 'object' || !address) throw new Error('Expected an ephemeral TCP port');
