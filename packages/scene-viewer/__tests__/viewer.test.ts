@@ -1,5 +1,6 @@
 import { parseSceneContent } from '@wavegrid/scene';
 import { PerspectiveCamera, Scene } from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import { mountSceneViewer } from '../src';
 import { previewParsedScene } from '../src/preview';
@@ -79,18 +80,39 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
 
     const playbackScene = new Scene();
     const playbackCamera = new PerspectiveCamera();
-    viewer.setPlaybackView({ scene: playbackScene, camera: playbackCamera });
+    playbackCamera.position.set(12, 5, 8);
+    playbackCamera.lookAt(0, 1, 0);
+    const onExplore = jest.fn();
+    viewer.setPlaybackView({ scene: playbackScene, camera: playbackCamera, onExplore });
     mockRender.mockClear();
     requestFrame.mock.calls[0][0](16);
     expect(mockRender).toHaveBeenCalledTimes(1);
     expect(mockRender).toHaveBeenCalledWith(playbackScene, playbackCamera);
     expect(playbackCamera.aspect).toBe(800 / 600);
 
+    const [, orbit] = jest.mocked(OrbitControls).mock.results.map(result => result.value);
+    const [, beginOrbit] = orbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'start');
+    beginOrbit();
+    expect(onExplore).toHaveBeenCalledTimes(1);
+    requestFrame.mock.lastCall![0](20);
+    const explorationCamera = mockRender.mock.lastCall![1] as PerspectiveCamera;
+    expect(explorationCamera).not.toBe(playbackCamera);
+    expect(explorationCamera.position.toArray()).toEqual([12, 5, 8]);
+    playbackCamera.position.set(7, 3, 4);
+    requestFrame.mock.lastCall![0](24);
+    expect(mockRender).toHaveBeenLastCalledWith(playbackScene, explorationCamera);
+    expect(explorationCamera.position.toArray()).toEqual([12, 5, 8]);
+
+    viewer.followPlaybackCamera();
+    requestFrame.mock.lastCall![0](28);
+    expect(mockRender).toHaveBeenLastCalledWith(playbackScene, playbackCamera);
+
     viewer.setPlaybackView(undefined);
     mockRender.mockClear();
-    requestFrame.mock.calls[1][0](32);
+    requestFrame.mock.lastCall![0](32);
     expect(mockRender).toHaveBeenCalled();
     expect(mockRender).not.toHaveBeenCalledWith(playbackScene, playbackCamera);
+    expect(orbit.dispose).toHaveBeenCalledTimes(1);
 
     viewer.dispose();
     viewer.dispose();

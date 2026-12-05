@@ -30,7 +30,7 @@ Start an animation in the controller UI, then open **Connect live animation** in
 
 ### Illuminate demos
 
-Use the **Illuminate demos** buttons for an offline preview of the three [bundled pieces](../../examples/illuminate). Vim3D Spec 2 runs in a worker; the viewer provides play, pause, restart, and frame scrubbing with the authored camera. The demos do not drive hardware. The file picker continues to use the static importer for all local `.vim3d` files, even files with the same names. There is no version detection or filename-based routing.
+Use the **Illuminate demos** buttons for an offline preview of the three [bundled pieces](../../examples/illuminate). Vim3D Spec 2 runs in a worker; the viewer provides play, pause, restart, and frame scrubbing. Drag to orbit, scroll to zoom, or right-drag to pan without interrupting playback. Choose **Follow scene camera** to return to the authored shot at the current frame. Restart preserves your viewpoint; opening another demo starts on its authored camera. The demos do not drive hardware. The file picker continues to use the static importer for all local `.vim3d` files, even files with the same names. There is no version detection or filename-based routing.
 
 ## Scene
 

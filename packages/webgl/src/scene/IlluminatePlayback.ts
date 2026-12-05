@@ -6,10 +6,11 @@ import type { DemoFrames } from './DemoFrames';
 import { DemoPlayer } from './DemoPlayer';
 import type { IlluminateDemo } from './IlluminateDemos';
 
-export function bindIlluminatePlayback(panel: HTMLElement, viewer: Pick<SceneViewer, 'setPlaybackView'>) {
+export function bindIlluminatePlayback(panel: HTMLElement, viewer: Pick<SceneViewer, 'setPlaybackView' | 'followPlaybackCamera'>) {
   const playButton = panel.querySelector<HTMLButtonElement>('#demo-play')!;
   const pauseButton = panel.querySelector<HTMLButtonElement>('#demo-pause')!;
   const restartButton = panel.querySelector<HTMLButtonElement>('#demo-restart')!;
+  const followButton = panel.querySelector<HTMLButtonElement>('#demo-follow')!;
   const scrubber = panel.querySelector<HTMLInputElement>('#demo-frame')!;
   const frameLabel = panel.querySelector<HTMLOutputElement>('#demo-frame-number')!;
   let player: DemoPlayer | undefined;
@@ -51,6 +52,10 @@ export function bindIlluminatePlayback(panel: HTMLElement, viewer: Pick<SceneVie
     updateButtons();
     scheduleTick();
   };
+  followButton.onclick = () => {
+    viewer.followPlaybackCamera();
+    followButton.disabled = true;
+  };
   scrubber.oninput = () => {
     player?.seek(scrubber.valueAsNumber);
     stopTick();
@@ -90,7 +95,8 @@ export function bindIlluminatePlayback(panel: HTMLElement, viewer: Pick<SceneVie
     clear();
     renderScene = next;
     player = nextPlayer;
-    viewer.setPlaybackView({ scene: next.scene, camera });
+    followButton.disabled = true;
+    viewer.setPlaybackView({ scene: next.scene, camera, onExplore: () => { followButton.disabled = false; } });
     panel.hidden = false;
     updateButtons();
   }
