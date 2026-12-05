@@ -183,7 +183,14 @@ function resolveDistTag(version, explicitTag) {
 
   if (!prerelease) return 'latest';
   const channel = prerelease.split('.')[0];
-  return /^[A-Za-z][0-9A-Za-z-]*$/.test(channel) ? channel : 'next';
+  if (
+    channel === 'latest' ||
+    /^v\d/i.test(channel) ||
+    !/^[A-Za-z][0-9A-Za-z-]*$/.test(channel)
+  ) {
+    return 'next';
+  }
+  return channel;
 }
 
 function parseArgs(argv) {

@@ -128,6 +128,8 @@ test('resolveDistTag keeps prereleases off the latest dist-tag', () => {
   assert.equal(resolveDistTag('0.2.0-beta.1', null), 'beta');
   assert.equal(resolveDistTag('1.0.0-rc.2', null), 'rc');
   assert.equal(resolveDistTag('0.2.0-0', null), 'next');
+  assert.equal(resolveDistTag('1.2.0-latest.1', null), 'next');
+  assert.equal(resolveDistTag('1.2.0-v1.0', null), 'next');
   assert.equal(resolveDistTag('0.2.0-beta.1', 'canary'), 'canary');
   assert.throws(() => resolveDistTag('0.2.0-beta.1', 'latest'), /prerelease/);
 });
