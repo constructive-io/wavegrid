@@ -1,0 +1,130 @@
+import { webcrypto } from 'node:crypto';
+
+import type { Graph, Node } from '@fbp/spec';
+import schema from '@fbp/spec/graph.schema.json';
+import {
+  compileScene, evaluateFrame, type Result, serializeStorageGraph as serializeVim3dStorageGraph,
+  toStorageGraph as toVim3dStorageGraph
+} from '@vim3d/core';
+import type { SceneFileV1 } from '@wavegrid/scene';
+import type { ProjectFile } from '@wavegrid/settings';
+import Ajv from 'ajv';
+
+import {
+  composeStorageGraphs, fromCombinedStorageGraph, hashStorageGraph, selectStorageGraph, serializeStorageGraph,
+  toCombinedStorageGraph
+} from '../src';
+
+const validate = new Ajv({ keywords: ['x-spec-rules'] }).compile(schema);
+
+const project: ProjectFile = {
+  wavegrid: 'project', version: 1, name: 'combined',
+  config: {
+    layout: { kind: 'ring', count: 2 },
+    scene: 'rig.scene.json',
+    osc: {
+      routing: {
+        targets: { left: { type: 'beyond', host: 'example.invalid', port: 9876 } },
+        cannons: [{ logical: 0, target: 'left' }, { logical: 1, target: 'left' }]
+      }
+    }
+  },
+  looks: [{ id: 'saved', name: 'Saved', params: { stops: [2, 1] } }],
+  plugins: [{ path: 'plugins/demo' }]
+};
+
+const scene: SceneFileV1 = {
+  wavegrid: 'scene', version: 1, name: 'authored layout',
+  layout: { kind: 'fixtures', fixtures: [{ x: 1, y: 0, label: 'Z' }, { x: 0, y: 0, label: 'A' }] },
+  fixturePositions: [[1, 0, 0], [0, 0, 0]]
+};
+
+function value<T>(result: Result<T>): T {
+  if ('diagnostics' in result) throw new Error(JSON.stringify(result.diagnostics));
+  return result.value;
+}
+
+function compile(view = '') {
+  return value(compileScene({ path: 'show.vim3d', text: [
+    'add channel', 'name ramp', 'expr /ch/ramp "2"',
+    'add geo', 'name hero', 'expr /obj/hero/ty "ch(\'/ch/ramp/value\')"',
+    'node /geo/box geo:box', 'connect /geo/box/geometry /obj/hero/geometry',
+    'node /audio/mic audio:mic', view
+  ].join('\n') }));
+}
+
+function reverseNodes(nodes: Node[]): Node[] {
+  return [...nodes].reverse().map(node => ({
+    ...node,
+    props: node.props && [...node.props].reverse(),
+    nodes: node.nodes && reverseNodes(node.nodes),
+    edges: node.edges && [...node.edges].reverse()
+  }));
+}
+
+test('one valid graph restores both source documents and the compiled Vim3D scene', () => {
+  const vim3d = compile();
+  const graph = JSON.parse(serializeStorageGraph(toCombinedStorageGraph({ project, scene, vim3d }))) as Graph;
+  if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));
+  expect(graph).not.toHaveProperty('version');
+  expect(graph.nodes.map(({ name }) => name)).toEqual(['@scene', 'audio', 'ch', 'geo', 'obj', 'out', 'plugins', 'rig', 'show']);
+  expect(graph.edges.map(({ src, dst }) => [src.node, dst.node])).toEqual([
+    ['ch', 'obj'], ['geo', 'obj'], ['rig', 'out']
+  ]);
+  const decoded = value(fromCombinedStorageGraph(graph));
+  expect(decoded.project).toStrictEqual(project);
+  expect(decoded.scene).toStrictEqual(scene);
+  expect(value(evaluateFrame(decoded.vim3d, 0))).toEqual(value(evaluateFrame(vim3d, 0)));
+  expect(serializeVim3dStorageGraph(toVim3dStorageGraph(decoded.vim3d))).toBe(serializeVim3dStorageGraph(toVim3dStorageGraph(vim3d)));
+  expect(serializeStorageGraph(toCombinedStorageGraph(decoded))).toBe(serializeStorageGraph(graph));
+});
+
+test('canonical bytes and SHA-256 ignore graph reordering and Vim3D view state', async () => {
+  if (!globalThis.crypto) Object.defineProperty(globalThis, 'crypto', { value: webcrypto });
+  const graph = toCombinedStorageGraph({ project, vim3d: compile() });
+  const reorderedGraph: Graph = {
+    ...graph,
+    nodes: reverseNodes(graph.nodes),
+    edges: [...graph.edges].reverse(),
+    definitions: graph.definitions && [...graph.definitions].reverse().map(definition => ({
+      ...definition,
+      inputs: definition.inputs && [...definition.inputs].reverse(),
+      outputs: definition.outputs && [...definition.outputs].reverse(),
+      props: definition.props && [...definition.props].reverse()
+    }))
+  };
+  const digest = await hashStorageGraph(graph);
+  expect(digest).toMatch(/^[a-f0-9]{64}$/);
+  expect(serializeStorageGraph(reorderedGraph)).toBe(serializeStorageGraph(graph));
+  expect(await hashStorageGraph(reorderedGraph)).toBe(digest);
+  expect(await hashStorageGraph(toCombinedStorageGraph({ project, vim3d: compile('view camera Cam0') }))).toBe(digest);
+  expect(await hashStorageGraph(toCombinedStorageGraph({ project: { ...project, looks: [] }, vim3d: compile() }))).not.toBe(digest);
+});
+
+test('a separate provider owns its roots, and colliding root names are rejected', () => {
+  const waveAndVim = toCombinedStorageGraph({ project, vim3d: compile() });
+  const additional = { context: 'media', nodes: [{ name: 'assets', type: 'subnet', nodes: [] }], edges: [] };
+  const fragments = ['wavegrid', 'vim3d'].map(context => ({ ...selectStorageGraph(waveAndVim, context), context }));
+  const combined = composeStorageGraphs(project.name, ...fragments, additional);
+  expect(selectStorageGraph(combined, 'media').nodes.map(({ name }) => name)).toEqual(['assets']);
+  expect(value(fromCombinedStorageGraph(combined)).project).toStrictEqual(project);
+  expect(() => composeStorageGraphs(project.name, ...fragments, {
+    ...additional, nodes: [{ name: 'obj', type: 'subnet' }]
+  })).toThrow('Duplicate FBP root "/obj"');
+});
+
+test('a blank Vim3D scene keeps all four roots, including unused contexts', () => {
+  const vim3d = value(compileScene({ path: 'blank.vim3d', text: '' }));
+  const graph = toCombinedStorageGraph({ project, vim3d });
+  const fragment = selectStorageGraph(graph, 'vim3d');
+  expect(fragment.nodes.map(({ name }) => name)).toEqual(['@scene', 'audio', 'ch', 'geo', 'obj']);
+  for (const name of ['audio', 'ch', 'geo']) {
+    expect(fragment.nodes.find(node => node.name === name)).toEqual({
+      name, type: 'subnet', context: 'vim3d', nodes: [], edges: []
+    });
+  }
+  expect(fragment.nodes.find(node => node.name === 'obj')?.nodes).toEqual([
+    expect.objectContaining({ name: 'Cam0' })
+  ]);
+  expect(serializeStorageGraph(toCombinedStorageGraph(value(fromCombinedStorageGraph(graph))))).toBe(serializeStorageGraph(graph));
+});

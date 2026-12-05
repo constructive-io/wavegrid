@@ -1,6 +1,15 @@
 import type { Edge, Graph, Node, NodeDefinition, PropValue } from '@fbp/spec';
+import {
+  type CompiledScene, type CompileOptions, fromStorageGraph as fromVim3dStorageGraph, type Result, type StorageGraph,
+  toStorageGraph as toVim3dStorageGraph
+} from '@vim3d/core';
 import { parseSceneFile, type SceneFileV1 } from '@wavegrid/scene';
 import { parseProjectFile, type ProjectFile } from '@wavegrid/settings';
+
+import { composeStorageGraphs, selectStorageGraph } from './composition';
+
+export type { StorageFragment } from './composition';
+export { composeStorageGraphs, hashStorageGraph, selectStorageGraph, serializeStorageGraph } from './composition';
 
 export interface WavegridStorage {
   project: ProjectFile;
@@ -184,4 +193,31 @@ export function fromStorageGraph(graph: Graph): WavegridStorage {
   });
   if (project.devices !== undefined) project.devices = portableDevices(project.devices);
   return { project, ...(sceneFields && { scene: portableScene(sceneFields as SceneFileV1) }) };
+}
+
+export interface CombinedStorage extends WavegridStorage {
+  vim3d: CompiledScene;
+}
+
+const VIM3D_ROOTS = ['obj', 'ch', 'geo', 'audio'];
+
+export function toCombinedStorageGraph({ vim3d, ...wavegrid }: CombinedStorage): Graph {
+  const vim3dGraph = toVim3dStorageGraph(vim3d);
+  const missingRoots = VIM3D_ROOTS.filter(name => !vim3dGraph.nodes.some(node => node.name === name));
+  return composeStorageGraphs(
+    wavegrid.project.name,
+    { ...toStorageGraph(wavegrid), context: 'wavegrid' },
+    { ...vim3dGraph, nodes: [...vim3dGraph.nodes, ...missingRoots.map(name => ({ name, type: 'subnet', nodes: [], edges: [] }))] }
+  );
+}
+
+export function fromCombinedStorageGraph(graph: Graph, options?: Pick<CompileOptions, 'contexts'>): Result<CombinedStorage> {
+  const wavegrid = fromStorageGraph(selectStorageGraph(graph, 'wavegrid'));
+  const fragment = selectStorageGraph(graph, 'vim3d');
+  const vim3d = fromVim3dStorageGraph({
+    ...fragment,
+    context: 'vim3d',
+    definitions: (fragment.definitions ?? []) as StorageGraph['definitions']
+  }, options);
+  return 'diagnostics' in vim3d ? vim3d : { value: { ...wavegrid, vim3d: vim3d.value } };
 }

@@ -21,5 +21,33 @@ Authored cameras are scene content; the selected preview camera, selection and
 playhead are not. The codec accepts authored documents, not project-export bundles,
 the private settings store, or server restart snapshots.
 
-Tests use the unmodified MIT-licensed upstream [Draft 7 schema at 88e2ba3](https://github.com/constructive-io/fbp/blob/88e2ba3/packages/spec/graph.schema.json)
-because the published `@fbp/spec@1.3.0` tarball does not ship it.
+## Combine with Vim3D
+
+```ts
+import {
+  fromCombinedStorageGraph, hashStorageGraph, serializeStorageGraph, toCombinedStorageGraph
+} from '@wavegrid/fbp';
+
+const graph = toCombinedStorageGraph({ project, scene, vim3d: compiledScene });
+const json = serializeStorageGraph(graph);
+const hash = await hashStorageGraph(graph);
+const restored = fromCombinedStorageGraph(JSON.parse(json));
+```
+
+Pass a scene created by Vim3D core's `compileScene` or `fromStorageGraph`.
+The combined graph includes the Wavegrid roots, Vim3D's `/@scene` settings node,
+and `/obj`, `/ch`, `/geo`, and `/audio` even when empty. Used Vim3D extension
+contexts are included too. Supply the same host extension definitions
+through `fromCombinedStorageGraph(graph, { contexts })` if the scene uses them.
+Vim3D's transient view state is not stored. The hash is a SHA-256 digest of
+the canonical JSON (requires Web Crypto); changing declaration order does not
+change it, but changing authored content does.
+
+`composeStorageGraphs(name, ...fragments)` takes FBP fragments with a named
+context and distinct roots, and `selectStorageGraph(graph, context)` extracts
+the roots, definitions and internal links for a context. Root `context` tags
+identify the owning fragment. This composes storage; it does not create or
+execute dataflow between product contexts.
+
+Tests validate both standalone and combined graphs against the Draft 7 schema
+published at `@fbp/spec/graph.schema.json` in `@fbp/spec@1.3.1`.
