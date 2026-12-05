@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/ui",
-  "version": "1.6.2",
+  "version": "1.7.0",
   "type": "module",
   "description": "Wavegrid control UI — a static Vite SPA served by @wavegrid/server on one origin",
   "license": "SEE LICENSE IN LICENSE",
@@ -25,10 +25,10 @@
   "dependencies": {
     "@wavegrid/animations": "workspace:*",
     "@wavegrid/fixture-bindings": "workspace:*",
+    "@wavegrid/jetstream-ui": "workspace:*",
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/pool": "workspace:*",
     "@wavegrid/settings": "workspace:*",
-    "@wavegrid/jetstream-ui": "workspace:*",
     "@wavegrid/shelly-ui": "workspace:*",
     "@wavegrid/stations": "workspace:*",
     "@wavegrid/tablet-controller": "workspace:*",

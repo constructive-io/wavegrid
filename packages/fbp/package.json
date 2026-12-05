@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/fbp",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Wavegrid project and scene interchange using FBP storage graphs",
   "main": "index.js",
   "module": "esm/index.js",

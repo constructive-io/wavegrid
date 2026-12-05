@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.7.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/server@1.6.2...@wavegrid/server@1.7.0) (2026-12-05)
+
+### Features
+
+- **jetstream:** control MSP150 plugs in WaveGrid ([6e84697](https://github.com/constructive-io/wavegrid/commit/6e846973dfabf7781f2d90beb9c4bc994ef27353))
+
 ## [1.6.2](https://github.com/constructive-io/wavegrid/compare/@wavegrid/server@1.6.1...@wavegrid/server@1.6.2) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/server
