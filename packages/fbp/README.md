@@ -39,6 +39,8 @@ The combined graph includes the Wavegrid roots, Vim3D's `/@scene` settings node,
 and `/obj`, `/ch`, `/geo`, and `/audio` even when empty. Used Vim3D extension
 contexts are included too. Supply the same host extension definitions
 through `fromCombinedStorageGraph(graph, { contexts })` if the scene uses them.
+An extension whose root name is already used by Wavegrid is stored with a
+`vim3d:` prefix and restored under its original Vim3D path.
 Vim3D's transient view state is not stored. The hash is a SHA-256 digest of
 the canonical JSON (requires Web Crypto); changing declaration order does not
 change it, but changing authored content does.

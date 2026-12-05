@@ -3,7 +3,7 @@ import { webcrypto } from 'node:crypto';
 import type { Graph, Node } from '@fbp/spec';
 import schema from '@fbp/spec/graph.schema.json';
 import {
-  compileScene, evaluateFrame, type Result, serializeStorageGraph as serializeVim3dStorageGraph,
+  compileScene, evaluateFrame, type ExtensionContextDefinition, type Result, serializeStorageGraph as serializeVim3dStorageGraph,
   toStorageGraph as toVim3dStorageGraph
 } from '@vim3d/core';
 import type { SceneFileV1 } from '@wavegrid/scene';
@@ -127,4 +127,29 @@ test('a blank Vim3D scene keeps all four roots, including unused contexts', () =
     expect.objectContaining({ name: 'Cam0' })
   ]);
   expect(serializeStorageGraph(toCombinedStorageGraph(value(fromCombinedStorageGraph(graph))))).toBe(serializeStorageGraph(graph));
+});
+
+test('namespaces a colliding Vim3D extension root and its root edges without changing the scene', () => {
+  const show: ExtensionContextDefinition = {
+    name: 'show', stage: 'evaluate',
+    nodeTypes: [{
+      type: 'cue:test', props: [], inputs: [{ name: 'level', type: 'number' }], outputs: [],
+      evaluate: () => ({})
+    }]
+  };
+  const options = { contexts: [show] };
+  const vim3d = value(compileScene({ path: 'cues.vim3d', text: [
+    'add channel', 'name ramp', 'expr /ch/ramp "2"',
+    'node /show/cue cue:test', 'connect /ch/ramp/value /show/cue/level'
+  ].join('\n') }, options));
+  const graph = toCombinedStorageGraph({ project, vim3d });
+  expect(graph.nodes).toEqual(expect.arrayContaining([
+    expect.objectContaining({ name: 'show', context: 'wavegrid' }),
+    expect.objectContaining({ name: 'vim3d:show', context: 'vim3d' })
+  ]));
+  expect(graph.edges).toContainEqual({
+    src: { node: 'ch', port: 'ramp/value' }, dst: { node: 'vim3d:show', port: 'ch/ramp/value' }
+  });
+  const restored = value(fromCombinedStorageGraph(graph, options));
+  expect(serializeVim3dStorageGraph(toVim3dStorageGraph(restored.vim3d))).toBe(serializeVim3dStorageGraph(toVim3dStorageGraph(vim3d)));
 });

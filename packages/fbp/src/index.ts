@@ -200,24 +200,43 @@ export interface CombinedStorage extends WavegridStorage {
 }
 
 const VIM3D_ROOTS = ['obj', 'ch', 'geo', 'audio'];
+const WAVEGRID_ROOTS = new Set(['rig', 'out', 'show', 'plugins']);
+const VIM3D_ROOT_PREFIX = 'vim3d:';
+
+function renameVim3dRoots(graph: StorageGraph, rename: (name: string) => string): StorageGraph {
+  return {
+    ...graph,
+    nodes: graph.nodes.map(node => ({ ...node, name: rename(node.name) })),
+    edges: graph.edges.map(({ src, dst }) => ({
+      src: { ...src, node: rename(src.node) },
+      dst: { ...dst, node: rename(dst.node) }
+    }))
+  };
+}
 
 export function toCombinedStorageGraph({ vim3d, ...wavegrid }: CombinedStorage): Graph {
   const vim3dGraph = toVim3dStorageGraph(vim3d);
   const missingRoots = VIM3D_ROOTS.filter(name => !vim3dGraph.nodes.some(node => node.name === name));
+  const vim3dFragment = renameVim3dRoots(
+    { ...vim3dGraph, nodes: [...vim3dGraph.nodes, ...missingRoots.map(name => ({ name, type: 'subnet', nodes: [], edges: [] }))] },
+    name => WAVEGRID_ROOTS.has(name) ? VIM3D_ROOT_PREFIX + name : name
+  );
   return composeStorageGraphs(
     wavegrid.project.name,
     { ...toStorageGraph(wavegrid), context: 'wavegrid' },
-    { ...vim3dGraph, nodes: [...vim3dGraph.nodes, ...missingRoots.map(name => ({ name, type: 'subnet', nodes: [], edges: [] }))] }
+    vim3dFragment
   );
 }
 
 export function fromCombinedStorageGraph(graph: Graph, options?: Pick<CompileOptions, 'contexts'>): Result<CombinedStorage> {
   const wavegrid = fromStorageGraph(selectStorageGraph(graph, 'wavegrid'));
   const fragment = selectStorageGraph(graph, 'vim3d');
-  const vim3d = fromVim3dStorageGraph({
+  const vim3dGraph = renameVim3dRoots({
     ...fragment,
     context: 'vim3d',
     definitions: (fragment.definitions ?? []) as StorageGraph['definitions']
-  }, options);
+  }, name => name.startsWith(VIM3D_ROOT_PREFIX) && WAVEGRID_ROOTS.has(name.slice(VIM3D_ROOT_PREFIX.length))
+    ? name.slice(VIM3D_ROOT_PREFIX.length) : name);
+  const vim3d = fromVim3dStorageGraph(vim3dGraph, options);
   return 'diagnostics' in vim3d ? vim3d : { value: { ...wavegrid, vim3d: vim3d.value } };
 }
