@@ -228,6 +228,28 @@ export function toCombinedStorageGraph({ vim3d, ...wavegrid }: CombinedStorage):
   );
 }
 
+function allowMissingEmptyVim3dContexts(graph: StorageGraph, options: Pick<CompileOptions, 'contexts'> | undefined): StorageGraph {
+  const required = new Set([
+    ...VIM3D_ROOTS, ...graph.edges.flatMap(({ src, dst }) => [src.node, dst.node]),
+    ...options?.contexts?.map(({ name }) => name) ?? []
+  ]);
+  const empty = new Set(graph.nodes.filter(node => node.type === 'subnet' && !required.has(node.name)
+    && node.nodes?.length === 0 && node.edges?.length === 0).map(({ name }) => name));
+  if (!empty.size) return graph;
+  return {
+    ...graph,
+    nodes: graph.nodes.map(node => node.name !== '@scene' ? node : {
+      ...node,
+      props: node.props?.map(prop => {
+        // Vim3D 0.2.4 lists host registrations in the settings node's /data property.
+        const data = prop.value;
+        if (prop.name !== '/data' || !object(data) || !Array.isArray(data.contexts)) return prop;
+        return { ...prop, value: { ...data, contexts: data.contexts.filter(name => !empty.has(name)) } };
+      })
+    })
+  };
+}
+
 export function fromCombinedStorageGraph(graph: Graph, options?: Pick<CompileOptions, 'contexts'>): Result<CombinedStorage> {
   const wavegrid = fromStorageGraph(selectStorageGraph(graph, 'wavegrid'));
   const fragment = selectStorageGraph(graph, 'vim3d');
@@ -237,6 +259,6 @@ export function fromCombinedStorageGraph(graph: Graph, options?: Pick<CompileOpt
     definitions: (fragment.definitions ?? []) as StorageGraph['definitions']
   }, name => name.startsWith(VIM3D_ROOT_PREFIX) && WAVEGRID_ROOTS.has(name.slice(VIM3D_ROOT_PREFIX.length))
     ? name.slice(VIM3D_ROOT_PREFIX.length) : name);
-  const vim3d = fromVim3dStorageGraph(vim3dGraph, options);
+  const vim3d = fromVim3dStorageGraph(allowMissingEmptyVim3dContexts(vim3dGraph, options), options);
   return 'diagnostics' in vim3d ? vim3d : { value: { ...wavegrid, vim3d: vim3d.value } };
 }

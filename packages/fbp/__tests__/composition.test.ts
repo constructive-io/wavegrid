@@ -152,4 +152,20 @@ test('namespaces a colliding Vim3D extension root and its root edges without cha
   });
   const restored = value(fromCombinedStorageGraph(graph, options));
   expect(serializeVim3dStorageGraph(toVim3dStorageGraph(restored.vim3d))).toBe(serializeVim3dStorageGraph(toVim3dStorageGraph(vim3d)));
+  expect(fromCombinedStorageGraph(graph)).toMatchObject({
+    diagnostics: [{ code: 'invalid-storage-graph', message: 'Missing host context /show' }]
+  });
+});
+
+test('restores without unused host extensions and preserves their empty folders when the host is supplied', () => {
+  const options = { contexts: [{ name: 'media', stage: 'evaluate' as const, nodeTypes: [] }] };
+  const source = { path: 'blank.vim3d', text: '' };
+  const vim3d = value(compileScene(source, options));
+  const graph = toCombinedStorageGraph({ project, vim3d });
+  expect(graph.nodes).toContainEqual({ name: 'media', type: 'subnet', context: 'vim3d', nodes: [], edges: [] });
+  const restored = value(fromCombinedStorageGraph(graph));
+  expect(serializeVim3dStorageGraph(toVim3dStorageGraph(restored.vim3d))).toBe(
+    serializeVim3dStorageGraph(toVim3dStorageGraph(value(compileScene(source))))
+  );
+  expect(toCombinedStorageGraph(value(fromCombinedStorageGraph(graph, options)))).toEqual(graph);
 });
