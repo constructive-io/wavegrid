@@ -41,11 +41,16 @@ export class TasmotaHttpTransport implements JetstreamTransport {
   }
 
   private status(data: Record<string, unknown>): JetstreamStatus {
+    // Status.Power is the relay bitmask: older firmware emits a number, newer firmware a binary string.
+    const power = record(data.Status).Power;
     const state = record(data.StatusSTS);
     const relay = state.POWER ?? state.POWER1;
-    if (relay !== 'ON' && relay !== 'OFF') throw new Error('Tasmota response missing relay state');
+    const on = typeof power === 'number' && Number.isSafeInteger(power) && power >= 0 ? power % 2 === 1 :
+      typeof power === 'string' && /^[01]+$/.test(power) ? power.endsWith('1') :
+        relay === 'ON' ? true : relay === 'OFF' ? false : undefined;
+    if (on === undefined) throw new Error('Tasmota response missing relay state');
     const energy = record(record(data.StatusSNS).ENERGY);
-    return { on: relay === 'ON', watts: finite(energy.Power), volts: finite(energy.Voltage),
+    return { on, watts: finite(energy.Power), volts: finite(energy.Voltage),
       amps: finite(energy.Current), kWh: finite(energy.Total) };
   }
 }
