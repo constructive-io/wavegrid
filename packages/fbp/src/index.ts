@@ -1,6 +1,15 @@
 import type { Edge, Graph, Node, NodeDefinition, PropValue } from '@fbp/spec';
+import {
+  BUILTIN_CONTEXTS, type CompiledScene, type CompileOptions, fromStorageGraph as fromVim3dStorageGraph, type Result, type StorageGraph,
+  toStorageGraph as toVim3dStorageGraph
+} from '@vim3d/core';
 import { parseSceneFile, type SceneFileV1 } from '@wavegrid/scene';
 import { parseProjectFile, type ProjectFile } from '@wavegrid/settings';
+
+import { composeStorageGraphs, selectStorageGraph } from './composition';
+
+export type { StorageFragment } from './composition';
+export { composeStorageGraphs, hashStorageGraph, selectStorageGraph, serializeStorageGraph } from './composition';
 
 export interface WavegridStorage {
   project: ProjectFile;
@@ -184,4 +193,67 @@ export function fromStorageGraph(graph: Graph): WavegridStorage {
   });
   if (project.devices !== undefined) project.devices = portableDevices(project.devices);
   return { project, ...(sceneFields && { scene: portableScene(sceneFields as SceneFileV1) }) };
+}
+
+export interface CombinedStorage extends WavegridStorage {
+  vim3d: CompiledScene;
+}
+
+const VIM3D_ROOTS = ['obj', 'ch', 'geo', 'audio'];
+const WAVEGRID_ROOTS = new Set(['rig', 'out', 'show', 'plugins']);
+const VIM3D_ROOT_PREFIX = 'vim3d:';
+
+function renameVim3dRoots(graph: StorageGraph, rename: (name: string) => string): StorageGraph {
+  return {
+    ...graph,
+    nodes: graph.nodes.map(node => ({ ...node, name: rename(node.name) })),
+    edges: graph.edges.map(({ src, dst }) => ({
+      src: { ...src, node: rename(src.node) },
+      dst: { ...dst, node: rename(dst.node) }
+    }))
+  };
+}
+
+export function toCombinedStorageGraph({ vim3d, ...wavegrid }: CombinedStorage): Graph {
+  const vim3dGraph = toVim3dStorageGraph(vim3d);
+  const missingRoots = VIM3D_ROOTS.filter(name => !vim3dGraph.nodes.some(node => node.name === name));
+  const vim3dFragment = renameVim3dRoots(
+    { ...vim3dGraph, nodes: [...vim3dGraph.nodes, ...missingRoots.map(name => ({ name, type: 'subnet', nodes: [], edges: [] }))] },
+    name => WAVEGRID_ROOTS.has(name) ? VIM3D_ROOT_PREFIX + name : name
+  );
+  return composeStorageGraphs(
+    wavegrid.project.name,
+    { ...toStorageGraph(wavegrid), context: 'wavegrid' },
+    vim3dFragment
+  );
+}
+
+function withEmptyVim3dContexts(graph: StorageGraph, options?: Pick<CompileOptions, 'contexts'>): Pick<CompileOptions, 'contexts'> {
+  const contexts = [...options?.contexts ?? []];
+  const occupied = new Set([
+    ...[...BUILTIN_CONTEXTS, ...contexts].map(({ name }) => name),
+    ...graph.edges.flatMap(({ src, dst }) => [src.node, dst.node])
+  ]);
+  for (const node of graph.nodes) {
+    if (node.type === 'subnet' && !occupied.has(node.name) && /^[a-z][a-z0-9_-]*$/.test(node.name)
+      && node.nodes?.length === 0 && node.edges?.length === 0) {
+      // An inert registration keeps the empty list visible to output plugins.
+      contexts.push({ name: node.name, stage: 'evaluate', nodeTypes: [] });
+      occupied.add(node.name);
+    }
+  }
+  return { contexts };
+}
+
+export function fromCombinedStorageGraph(graph: Graph, options?: Pick<CompileOptions, 'contexts'>): Result<CombinedStorage> {
+  const wavegrid = fromStorageGraph(selectStorageGraph(graph, 'wavegrid'));
+  const fragment = selectStorageGraph(graph, 'vim3d');
+  const vim3dGraph = renameVim3dRoots({
+    ...fragment,
+    context: 'vim3d',
+    definitions: (fragment.definitions ?? []) as StorageGraph['definitions']
+  }, name => name.startsWith(VIM3D_ROOT_PREFIX) && WAVEGRID_ROOTS.has(name.slice(VIM3D_ROOT_PREFIX.length))
+    ? name.slice(VIM3D_ROOT_PREFIX.length) : name);
+  const vim3d = fromVim3dStorageGraph(vim3dGraph, withEmptyVim3dContexts(vim3dGraph, options));
+  return 'diagnostics' in vim3d ? vim3d : { value: { ...wavegrid, vim3d: vim3d.value } };
 }

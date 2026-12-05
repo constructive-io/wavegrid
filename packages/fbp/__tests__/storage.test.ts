@@ -1,10 +1,10 @@
 import type { Graph } from '@fbp/spec';
+import schema from '@fbp/spec/graph.schema.json';
 import type { SceneFileV1 } from '@wavegrid/scene';
 import type { ProjectFile } from '@wavegrid/settings';
 import Ajv from 'ajv';
 
 import { fromStorageGraph, toStorageGraph } from '../src';
-import schema from './graph.schema.json';
 
 const project: ProjectFile = {
   wavegrid: 'project', version: 1, name: 'test-rig', description: 'test installation',
