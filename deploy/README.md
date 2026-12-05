@@ -22,6 +22,20 @@ browser derives its WebSocket URL from the page origin.
 > `wavegrid server` on the host and `wavegrid receiver` on each laptop). This
 > PM2/Traefik stack remains for the existing cloud show.
 
+## npm releases
+
+Publish new package names from a clean, up-to-date `main` with Node 22 and
+pnpm 10. Run `pnpm install --frozen-lockfile` and `pnpm build`, then use
+`pnpm exec lerna publish --no-push` locally. Push the release commit and tags
+only after npm publishing succeeds so the tag-triggered workflow does not
+race the manual publish.
+
+Once each package exists, configure its npm Trusted Publisher for
+`constructive-io/wavegrid`, workflow `publish.yml`, with no environment name.
+For a future multi-package release, push the release commit to `main` and
+dispatch **Publish npm packages** there to publish in dependency order. GitHub
+can skip tag workflows when more than three tags are pushed at once.
+
 ## Machine 1 — cloud server (Linux, at CLOUD_IP)
 
 Runs the **server** under PM2 (which also serves the UI) so it stays up

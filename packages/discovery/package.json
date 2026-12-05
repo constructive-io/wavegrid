@@ -9,6 +9,7 @@
   "exports": {
     ".": {
       "types": "./index.d.ts",
+      "node": "./index.js",
       "import": "./esm/index.js",
       "require": "./index.js"
     }

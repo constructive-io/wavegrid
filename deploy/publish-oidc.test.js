@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
 const path = require('path');
 
 const {
@@ -31,6 +32,20 @@ test('validatePublishablePackages passes for current workspace packages', () => 
   const packages = loadWorkspacePackages(rootDir);
   const errors = validatePublishablePackages(packages);
   assert.deepEqual(errors, []);
+});
+
+test('built publish directories expose their package exports to Node imports', () => {
+  const rootDir = path.resolve(__dirname, '..');
+  for (const { name, relDir, pkg } of loadWorkspacePackages(rootDir)) {
+    if (pkg.private || !pkg.exports) continue;
+    const cwd = path.join(rootDir, relDir, pkg.publishConfig.directory);
+    const specifiers = Object.keys(pkg.exports).map((key) => name + key.slice(1));
+    execFileSync(process.execPath, [
+      '--input-type=module',
+      '-e',
+      `await Promise.all(${JSON.stringify(specifiers)}.map((specifier) => import(specifier)))`,
+    ], { cwd });
+  }
 });
 
 test('validatePublishablePackages flags missing repository, directory, license, or private access', () => {
