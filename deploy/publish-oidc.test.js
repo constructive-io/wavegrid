@@ -7,6 +7,7 @@ const path = require('path');
 const {
   loadWorkspacePackages,
   validatePublishablePackages,
+  findMissingWorkspaceDeps,
   topologicalSort,
   parseTagName,
   parseArgs,
@@ -80,6 +81,32 @@ test('topologicalSort orders internal workspace dependencies before dependents',
     sorted.map((p) => p.name),
     ['@wavegrid/layout', '@wavegrid/scene', '@wavegrid/vim3d']
   );
+});
+
+test('findMissingWorkspaceDeps detects internal deps not yet published on npm', () => {
+  const layout = {
+    name: '@wavegrid/layout',
+    version: '1.5.0',
+    pkg: {
+      dependencies: {
+        '@wavegrid/fixture-bindings': 'workspace:*',
+        '@wavegrid/stations': 'workspace:*',
+      },
+    },
+  };
+  const byName = new Map([
+    [layout.name, layout],
+    ['@wavegrid/fixture-bindings', { name: '@wavegrid/fixture-bindings', version: '0.1.0', pkg: {} }],
+    ['@wavegrid/stations', { name: '@wavegrid/stations', version: '1.2.0', pkg: {} }],
+  ]);
+  const available = new Map([
+    ['@wavegrid/fixture-bindings', new Set()],
+    ['@wavegrid/stations', new Set(['1.2.0'])],
+  ]);
+
+  assert.deepEqual(findMissingWorkspaceDeps(layout, byName, available), [
+    '@wavegrid/fixture-bindings@0.1.0',
+  ]);
 });
 
 test('parseTagName parses scoped lerna release tags and rejects malformed tags', () => {

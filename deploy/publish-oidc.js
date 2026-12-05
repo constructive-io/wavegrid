@@ -78,6 +78,31 @@ function validatePublishablePackages(packages, options = {}) {
   return errors;
 }
 
+function getInternalWorkspaceDeps(entry, byName) {
+  const deps = [];
+  const seen = new Set();
+  for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
+    for (const depName of Object.keys(entry.pkg[field] || {})) {
+      if (depName !== entry.name && byName.has(depName) && !seen.has(depName)) {
+        seen.add(depName);
+        deps.push(byName.get(depName));
+      }
+    }
+  }
+  return deps;
+}
+
+function findMissingWorkspaceDeps(entry, byName, availableVersionsByName) {
+  const missing = [];
+  for (const dep of getInternalWorkspaceDeps(entry, byName)) {
+    const available = availableVersionsByName.get(dep.name);
+    if (!available || !available.has(dep.version)) {
+      missing.push(`${dep.name}@${dep.version}`);
+    }
+  }
+  return missing;
+}
+
 function topologicalSort(packages) {
   const byName = new Map(packages.map((p) => [p.name, p]));
   const inDegree = new Map();
@@ -89,16 +114,8 @@ function topologicalSort(packages) {
   }
 
   for (const p of packages) {
-    const depSet = new Set();
-    for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']) {
-      for (const depName of Object.keys(p.pkg[field] || {})) {
-        if (depName !== p.name && byName.has(depName)) {
-          depSet.add(depName);
-        }
-      }
-    }
-    for (const depName of depSet) {
-      dependents.get(depName).push(p.name);
+    for (const dep of getInternalWorkspaceDeps(p, byName)) {
+      dependents.get(dep.name).push(p.name);
       inDegree.set(p.name, inDegree.get(p.name) + 1);
     }
   }
@@ -271,10 +288,23 @@ async function main() {
     selected = topologicalSort(publishable);
   }
 
+  const workspaceByName = new Map(allPackages.map((p) => [p.name, p]));
+  const statusCache = new Map();
+  const availableVersionsByName = new Map();
+
+  async function getPackageStatus(pkgName) {
+    if (!statusCache.has(pkgName)) {
+      const st = await fetchNpmPackageStatus(pkgName, opts.registry);
+      statusCache.set(pkgName, st);
+      availableVersionsByName.set(pkgName, new Set(st.versions));
+    }
+    return statusCache.get(pkgName);
+  }
+
   const summaryRows = [];
 
   for (const pkg of selected) {
-    const status = await fetchNpmPackageStatus(pkg.name, opts.registry);
+    const status = await getPackageStatus(pkg.name);
 
     if (status.exists && status.versions.has(pkg.version)) {
       console.log(`SKIP  ${pkg.name}@${pkg.version} (already published on npm)`);
@@ -288,6 +318,25 @@ async function main() {
       );
       summaryRows.push({ name: pkg.name, version: pkg.version, status: 'skipped (not yet on npm)' });
       continue;
+    }
+
+    // Ensure every internal workspace dependency is already available on npm
+    // (or was published earlier in this run) so we never publish an uninstallable release.
+    for (const dep of getInternalWorkspaceDeps(pkg, workspaceByName)) {
+      await getPackageStatus(dep.name);
+    }
+    const missingDeps = findMissingWorkspaceDeps(pkg, workspaceByName, availableVersionsByName);
+    if (missingDeps.length > 0) {
+      const reason = `missing workspace dep(s) on npm: ${missingDeps.join(', ')}`;
+      if (opts.skipUnregistered) {
+        console.log(`SKIP  ${pkg.name}@${pkg.version} (${reason})`);
+        summaryRows.push({ name: pkg.name, version: pkg.version, status: `skipped (${reason})` });
+        continue;
+      }
+      if (!opts.dryRun) {
+        throw new Error(`Refusing to publish ${pkg.name}@${pkg.version}: ${reason}`);
+      }
+      console.warn(`WARN  ${pkg.name}@${pkg.version} (${reason})`);
     }
 
     const args = [
@@ -311,6 +360,7 @@ async function main() {
 
     console.log(`${opts.dryRun ? 'DRY  ' : 'PUB  '} ${pkg.name}@${pkg.version} (tag=${opts.tag})`);
     execFileSync('pnpm', args, { cwd: rootDir, stdio: 'inherit', env });
+    availableVersionsByName.get(pkg.name).add(pkg.version);
     summaryRows.push({
       name: pkg.name,
       version: pkg.version,
@@ -333,6 +383,8 @@ module.exports = {
   normalizeRepoUrl,
   loadWorkspacePackages,
   validatePublishablePackages,
+  getInternalWorkspaceDeps,
+  findMissingWorkspaceDeps,
   topologicalSort,
   parseTagName,
   parseArgs,
