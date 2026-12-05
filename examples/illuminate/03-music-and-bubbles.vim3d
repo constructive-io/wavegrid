@@ -4,12 +4,22 @@ include civic-common.inc
 load channel music-features.json
 name Music
 
-expr /obj/head-F3-3/diffr "0.12 + 0.85 * ch('/ch/Music/bass')"
-expr /obj/head-F3-4/diffr "0.12 + 0.85 * ch('/ch/Music/bass')"
-expr /obj/head-F3-3/diffg "0.35 + 0.55 * ch('/ch/Music/loudness')"
-expr /obj/head-F3-4/diffg "0.35 + 0.55 * ch('/ch/Music/loudness')"
-expr /obj/head-F3-3/diffb "0.65 + 0.35 * ch('/ch/Music/onset')"
-expr /obj/head-F3-4/diffb "0.65 + 0.35 * ch('/ch/Music/onset')"
+node /ch/BassEnvelope ch:lag
+set lagUp 0.08
+set lagDown 0.16
+connect /ch/Music/bass /ch/BassEnvelope/value
+
+define music_head HEAD
+  expr /obj/$HEAD/diffr "fit01(ch('/ch/BassEnvelope'), 0.12, 0.97)"
+  expr /obj/$HEAD/diffg "fit01(ch('/ch/Music/loudness'), 0.35, 0.90)"
+  expr /obj/$HEAD/diffb "fit01(ch('/ch/Music/onset'), 0.65, 1)"
+  range /obj/$HEAD/diffr 0 1
+  range /obj/$HEAD/diffg 0 1
+  range /obj/$HEAD/diffb 0 1
+end
+
+music_head head-F3-3
+music_head head-F3-4
 
 define lift N START
   expr /obj/$N/ty "0.21 + 0.8 * max(0, $T - $START)"
@@ -26,5 +36,7 @@ at 15 s "f3-b outlet"
 at 15 diffuse 0.35 0.85 1 1
 at 75 s "f3-a outlet"
 at 75 diffuse 0.67 0.71 0.76 1
+
+view camera BubbleCloseup
 at 75 s "f3-b outlet"
 at 75 diffuse 0.67 0.71 0.76 1

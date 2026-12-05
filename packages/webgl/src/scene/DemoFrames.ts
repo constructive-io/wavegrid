@@ -8,6 +8,7 @@ export interface DemoFrameRequest {
 }
 
 export interface DemoFrames {
+  camera: string;
   fps: number;
   frames: FrameSnapshot[];
 }
@@ -25,12 +26,14 @@ function formatDiagnostics(diagnostics: readonly Diagnostic[], entry: string): E
   ).join('\n'));
 }
 
-export function evaluateDemoFrames({ demo: { entry, camera }, files }: DemoFrameRequest): DemoFrames {
+export function evaluateDemoFrames({ demo: { entry }, files }: DemoFrameRequest): DemoFrames {
   const readFile = (path: string) => Object.prototype.hasOwnProperty.call(files, path) ? files[path] : null;
   const text = readFile(entry);
   if (text === null) throw new Error(`${entry}: missing bundled entry.`);
   const compiled = compileScene({ path: entry, text }, { readFile, frameCount: DEMO_FRAME_COUNT });
   if ('diagnostics' in compiled) throw formatDiagnostics(compiled.diagnostics, entry);
+  const camera = compiled.value.view?.camera;
+  if (!camera) throw new Error(`${entry}: demo must select a view camera.`);
   const { nodes, edges } = compiled.value.graph;
   if (nodes.length + edges.length > MAX_GRAPH_ENTRIES) {
     throw new Error(`${entry}: demo exceeds the evaluation graph budget.`);
@@ -59,5 +62,5 @@ export function evaluateDemoFrames({ demo: { entry, camera }, files }: DemoFrame
       return object;
     }) });
   }
-  return { fps: compiled.value.fps, frames };
+  return { camera, fps: compiled.value.fps, frames };
 }
