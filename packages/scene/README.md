@@ -15,6 +15,23 @@ A `.scene.json` file describes a browser preview, not a running installation. It
 }
 ```
 
+## Composing a preview
+
+`composeScene({ id, scene }, overlays)` combines already parsed scenes into
+one preview. The first layer owns the name, fixture layout and placement,
+camera views, environment, and device power bindings. Overlays contribute
+geometry only, with an optional local `transform` (`position`, `rotation`,
+`scale`). Each layer becomes a group named by its unique id (letters, digits,
+underscores or hyphens); named descendants become `<id>:<name>`. Fixture
+labels and the owner's external power IDs are not renamed. The result has
+the same parsed scene type as the owner, and the inputs are not modified.
+
+```ts
+const preview = composeScene({ id: 'installation', scene: installation }, [
+  { id: 'prop', scene: importedVim3d, transform: { position: [3, 0, 2] } }
+]);
+```
+
 ## Version 1 fields and Vim3D mapping
 
 Wavegrid world vectors are `[x, y, z]` in metres, Y up; node rotations are local XYZ Euler radians. Colors are packed 24-bit sRGB integers. Project `.wavegrid` files still use their existing source and schema.

@@ -1,3 +1,4 @@
+export { composeScene, type SceneLayer, type SceneOverlay } from './compose-scene';
 export { parseSceneContent, parseSceneFile } from './scene-file';
 export {
   fixturesByFrame,
