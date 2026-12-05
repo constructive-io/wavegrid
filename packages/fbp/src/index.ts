@@ -290,7 +290,6 @@ export interface CombinedStorage extends WavegridStorage {
 const VIM3D_ROOTS = ['obj', 'ch', 'geo', 'audio'];
 const WAVEGRID_ROOTS = new Set(['rig', 'out', 'show', 'plugins']);
 const VIM3D_ROOT_PREFIX = 'vim3d:';
-const VIM3D_SUBNET = 'subnet';
 
 function renameVim3dRoots(graph: StorageGraph, rename: (name: string) => string): StorageGraph {
   return {
@@ -307,7 +306,7 @@ export function toCombinedStorageGraph({ vim3d, ...wavegrid }: CombinedStorage):
   const vim3dGraph = toVim3dStorageGraph(vim3d);
   const missingRoots = VIM3D_ROOTS.filter(name => !vim3dGraph.nodes.some(node => node.name === name));
   const vim3dFragment = renameVim3dRoots(
-    { ...vim3dGraph, nodes: [...vim3dGraph.nodes, ...missingRoots.map(name => ({ name, type: VIM3D_SUBNET, nodes: [], edges: [] }))] },
+    { ...vim3dGraph, nodes: [...vim3dGraph.nodes, ...missingRoots.map(name => ({ name, type: SUBNET, nodes: [], edges: [] }))] },
     name => WAVEGRID_ROOTS.has(name) ? VIM3D_ROOT_PREFIX + name : name
   );
   return composeStorageGraphs(
@@ -324,7 +323,7 @@ function withEmptyVim3dContexts(graph: StorageGraph, options?: Pick<CompileOptio
     ...graph.edges.flatMap(({ src, dst }) => [src.node, dst.node])
   ]);
   for (const node of graph.nodes) {
-    if (node.type === VIM3D_SUBNET && !occupied.has(node.name) && /^[a-z][a-z0-9_-]*$/.test(node.name)
+    if ((node.type === SUBNET || node.type === 'subnet') && !occupied.has(node.name) && /^[a-z][a-z0-9_-]*$/.test(node.name)
       && node.nodes?.length === 0 && node.edges?.length === 0) {
       // An inert registration keeps the empty list visible to output plugins.
       contexts.push({ name: node.name, stage: 'evaluate', nodeTypes: [] });
