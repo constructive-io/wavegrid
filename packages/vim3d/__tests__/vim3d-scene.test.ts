@@ -56,7 +56,7 @@ test.each(['"ch(1)"', 'ch(1)', '"gain($F)"'])('preserves the literal Spec 1 obje
   expect(scene.nodes[0]).toMatchObject({ name: name.replace(/"/g, ''), position: [1, 2, 3] });
 });
 
-test.skip('selects an unquoted literal /obj/ name in Spec 1 (known parser 0.2.4 regression)', () => {
+test('selects an unquoted literal /obj/ name in Spec 1', () => {
   const scene = convert('add cube\nname /obj/Deck\ns /obj/Deck\nposition 1 2 3\n');
   expect(scene.nodes[0]).toMatchObject({ name: '/obj/Deck', position: [1, 2, 3] });
 });
