@@ -2,7 +2,7 @@ import type { AircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
 import { bindingLayoutKey } from '@wavegrid/fixture-bindings';
 import { loadWavegridConfig, resolveLayout } from '@wavegrid/layout';
 import { openStore } from '@wavegrid/settings';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import * as http from 'http';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -124,6 +124,44 @@ describe('createHttpApp', () => {
     } finally {
       store.deleteLightMap('demo', 'Stage left');
       store.saveProjectConfig('demo', previous);
+    }
+  });
+
+  it('shows available definitions and warns when a reused card id has a conflicting schema', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'wg-fbp-conflict-'));
+    const plugin = join(folder, 'pulse');
+    const project = 'card-conflict';
+    const store = openStore();
+    const previousProject = process.env.WAVEGRID_PROJECT;
+    try {
+      mkdirSync(plugin);
+      writeFileSync(join(plugin, 'plugin.json'), JSON.stringify({
+        id: 'pulse', name: 'Pulse', version: '1.0.0', apiVersion: 1, tabs: ['first.json', 'second.json']
+      }));
+      for (const [tab, param] of [['first', 'enabled'], ['second', 'running']]) {
+        writeFileSync(join(plugin, `${tab}.json`), JSON.stringify({
+          id: tab, label: tab, cards: [{ id: 'shared', title: 'Pulse', controls: [{ type: 'toggle', param, default: true }] }]
+        }));
+      }
+      store.openProjectFile(join(folder, 'test.wavegrid'), {
+        wavegrid: 'project', version: 1, name: project, config: {}, plugins: [{ path: 'pulse' }]
+      });
+      store.saveLightMap(project, 'Stage left', { numCannons: 2, gridColumns: 2, physicalLights: [1, 0] });
+      store.addUser(project, 'admin', 'secretpw');
+      process.env.WAVEGRID_PROJECT = project;
+      const admin = await login('admin', 'secretpw');
+      const response = await fetch(`${base}/api/admin/fbp-definitions`, {
+        headers: { Authorization: `Bearer ${admin.token}` }
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ pluginsUnavailable: true, definitions: [
+        { type: 'wavegrid:light-map', instances: [{ title: 'Stage left' }] },
+        { type: 'wavegrid-plugin-pulse:shared', instances: [{ source: 'pulse · first', form: { values: { enabled: true } } }] }
+      ] });
+    } finally {
+      process.env.WAVEGRID_PROJECT = previousProject;
+      if (store.hasProject(project)) store.deleteProject(project);
+      rmSync(folder, { recursive: true, force: true });
     }
   });
 

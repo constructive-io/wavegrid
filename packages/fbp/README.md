@@ -31,6 +31,9 @@ manifest files. A card with an authored `id` uses type
 the same authored identity share one root definition and can have different
 parameter values, but must have the same parameter schema. Field changes do not
 rename the type. Instance order is preserved on decode.
+Conflicting schemas throw by default. A read-only consumer can pass
+`{ onCardConflict(type) { ... } }` as the second argument to keep the first
+schema for that identity and skip later incompatible instances.
 
 For older manifests without card IDs, omit `pluginId` from the record: the codec
 uses a separate legacy type based on the plugin path, tab, title and control

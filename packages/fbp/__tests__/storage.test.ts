@@ -127,6 +127,19 @@ test('card definition identity comes from the plugin and card ids, not field con
   expect(fromStorageGraph(reordered).cards).toEqual([other, card, otherPlugin, perInstanceDefault]);
 });
 
+test('button placement does not change a shared card parameter schema', () => {
+  const toggle = { type: 'toggle' as const, param: 'enabled', default: true };
+  const start = { type: 'button' as const, label: 'Start', action: 'start' as const };
+  const entry = { pluginId: 'test', pluginPath: 'plugins/test' };
+  const cards = [
+    { ...entry, tabId: 'main', card: { id: 'pulse', title: 'Pulse', controls: [toggle, start] } },
+    { ...entry, tabId: 'other', card: { id: 'pulse', title: 'Pulse', controls: [start, toggle] } }
+  ];
+  const graph = toStorageGraph({ project, cards });
+  expect(graph.definitions?.filter(def => def.category === 'wavegrid-plugin-test')).toHaveLength(1);
+  expect(fromStorageGraph(graph).cards).toEqual(cards);
+});
+
 test.each(['plugin-card-0', 'plugin-card-' + 'a'.repeat(64)])('reads and renders legacy card type wavegrid:%s', name => {
   const card: PluginCardStorage = { pluginPath: 'plugins/test', tabId: 'main', card: {
     title: 'Pulse', controls: [{ type: 'toggle', param: 'enabled', default: true }]

@@ -102,12 +102,14 @@ function portableScene(scene: SceneFileV1): SceneFileV1 {
   return { ...portableFields(content), ...(camera !== undefined && { camera }) } as SceneFileV1;
 }
 
-export function toStorageGraph({ project, scene, cards }: WavegridStorage): Graph {
+export function toStorageGraph(
+  { project, scene, cards }: WavegridStorage, options?: { onCardConflict?: (type: string) => void }
+): Graph {
   const { version, name, description, config: source, devices, lightMaps, looks, plugins, ...extra } = parseProjectFile(project);
   const config = portableConfig(source);
   const rigConfig = fieldsWithout(config, ...OUTPUT_FIELDS);
   const outputConfig = Object.fromEntries(OUTPUT_FIELDS.map(key => [key, config[key]]));
-  const { definitions: assetDefinitions, maps, cardNodes } = encodeAssets(lightMaps ?? undefined, cards);
+  const { definitions: assetDefinitions, maps, cardNodes } = encodeAssets(lightMaps ?? undefined, cards, options?.onCardConflict);
   const activeMap = lightMaps?.findIndex(map => map.name === source.activeLightMap) ?? -1;
   if (activeMap >= 0) rigConfig.activeLightMap = relativeRef('/rig', { path: `/rig/${maps[activeMap].name}`, prop: 'name' });
   for (const asset of [...maps, ...cardNodes]) {

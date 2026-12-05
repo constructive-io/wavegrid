@@ -85,7 +85,9 @@ function isCard(node: Node): boolean {
   return node.type.startsWith(CARD_CATEGORY_PREFIX) || node.type.startsWith(`${LEGACY_CARD_CATEGORY}:`) || LEGACY_CARD_TYPE.test(node.type);
 }
 
-export function encodeAssets(lightMaps?: ProjectFileLightMap[], cards?: PluginCardStorage[]) {
+export function encodeAssets(
+  lightMaps?: ProjectFileLightMap[], cards?: PluginCardStorage[], onCardConflict?: (type: string) => void
+) {
   const definitions: NodeDefinition[] = [];
   const maps = lightMaps?.map((map, index) => instance(`light-map-${index}`, LIGHT_MAP, { ...map })) ?? [];
   if (maps.length) {
@@ -94,10 +96,11 @@ export function encodeAssets(lightMaps?: ProjectFileLightMap[], cards?: PluginCa
     definitions.push(converted.definition);
   }
   const cardTypes = new Map<string, { fields: PropDef[]; signature: string }>();
-  const cardNodes = cards?.map((entry, index) => {
+  const cardNodes = cards?.flatMap((entry, index) => {
     const { pluginPath, tabId, card } = entry;
     const type = cardType(entry);
-    const fields = card.controls.flatMap((control, order) => control.type === 'button' ? [] : [controlField(control, card.title, order)]);
+    const fields = card.controls.filter((control): control is ParamControl => control.type !== 'button')
+      .map((control, order) => controlField(control, card.title, order));
     const controls = card.controls.map(control => {
       if (control.type === 'button') return control;
       const { default: _default, ...authored } = control;
@@ -105,7 +108,11 @@ export function encodeAssets(lightMaps?: ProjectFileLightMap[], cards?: PluginCa
     });
     const signature = JSON.stringify(fields.map(field => ({ ...field, default: undefined })));
     const existing = cardTypes.get(type);
-    if (existing && signature !== existing.signature) throw new Error(`Inconsistent parameter schemas for plugin card "${type}".`);
+    if (existing && signature !== existing.signature) {
+      if (!onCardConflict) throw new Error(`Inconsistent parameter schemas for plugin card "${type}".`);
+      onCardConflict(type);
+      return [];
+    }
     const overrides = existing ? Object.fromEntries(fields
       .filter((field, i) => field.default !== existing.fields[i].default)
       .map(field => [field.name, field.default])) : {};

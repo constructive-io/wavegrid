@@ -42,7 +42,10 @@ export function projectDefinitions(store: SettingsStore, projectId: string): Def
     tab.cards.map(card => ({ ...(card.id === undefined ? {} : { pluginId: plugin.id }), pluginPath: path, tabId: tab.id, card }))));
   const config = { ...project.config };
   delete config.bindings;
-  const graph = toStorageGraph({ project: { ...project, config }, scene, cards });
+  let pluginsUnavailable = errors.length > 0;
+  const graph = toStorageGraph({ project: { ...project, config }, scene, cards }, {
+    onCardConflict: () => { pluginsUnavailable = true; }
+  });
   type StorageNode = typeof graph.nodes[number];
   function* walk(nodes: StorageNode[], scope = ''): Generator<{ node: StorageNode; path: string }> {
     for (const node of nodes) {
@@ -68,5 +71,5 @@ export function projectDefinitions(store: SettingsStore, projectId: string): Def
       });
     return { context: def.context, type, instances };
   });
-  return { project: project.name, scene: scene?.name, sceneUnavailable, pluginsUnavailable: errors.length > 0, definitions };
+  return { project: project.name, scene: scene?.name, sceneUnavailable, pluginsUnavailable, definitions };
 }
