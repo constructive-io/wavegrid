@@ -4,7 +4,7 @@ import type { SceneFileV1 } from '@wavegrid/scene';
 import type { ProjectFile } from '@wavegrid/settings';
 import Ajv from 'ajv';
 
-import { fromStorageGraph, type PluginCardStorage, storageAssetForm, toStorageGraph } from '../src';
+import { fromStorageGraph, type PluginCardStorage, serializeStorageGraph, storageAssetForm, toStorageGraph } from '../src';
 
 const project: ProjectFile = {
   wavegrid: 'project', version: 1, name: 'test-rig', description: 'test installation',
@@ -49,6 +49,16 @@ test('renaming a light map through its promoted parameter preserves active selec
   const decoded = fromStorageGraph(edited).project;
   expect(decoded.config.activeLightMap).toBe('Stage left');
   expect(decoded.lightMaps).toEqual([{ ...project.lightMaps![0], name: 'Stage left' }]);
+});
+
+test('decodes an escaped light-map parameter in the project and generated form', () => {
+  const graph = toStorageGraph({ project });
+  const map = graph.nodes.find(node => node.name === 'rig')!.nodes!.find(node => node.type === 'wavegrid:light-map')!;
+  const nameParam = findDefinition(graph, map)!.props!.find(prop => prop.name === 'name')!;
+  const edited = setParam(graph, `/rig/${map.name}`, nameParam, { literal: 'Stage left' });
+  const editedMap = edited.nodes.find(node => node.name === 'rig')!.nodes!.find(node => node.name === map.name)!;
+  expect(storageAssetForm(edited, editedMap)?.values.name).toBe('Stage left');
+  expect(fromStorageGraph(edited).project.config.activeLightMap).toBe('Stage left');
 });
 
 test('the light-map form rejects names that cannot be stored in a Wavegrid project', () => {
@@ -182,6 +192,59 @@ test('round-trips authored project and scene data through valid FBP JSON', () =>
   }));
   expect(rig.edges).toEqual([{ src: { node: 'rig-config', port: 'layout' }, dst: { node: 'layout-output', port: 'value' } }]);
   expect(out.edges).toEqual([{ src: { node: 'layout-input', port: 'value' }, dst: { node: 'output-config', port: 'layout' } }]);
+});
+
+test('escapes FBP-shaped author data but preserves unmarked legacy properties', () => {
+  const input = {
+    project: {
+      ...project,
+      config: {
+        ...project.config,
+        literalExtension: { literal: { literal: 1 } },
+        refExtension: { ref: './light-map-0.name' },
+        nestedExtension: { nested: { literal: 2 } }
+      }
+    }
+  };
+  const graph = JSON.parse(JSON.stringify(toStorageGraph(input))) as Graph;
+  if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));
+  const rig = graph.nodes.find(node => node.name === 'rig')!.nodes!;
+  const settings = rig.find(node => node.name === 'rig-config')!;
+  expect(settings.props).toEqual(expect.arrayContaining([
+    { name: 'literalExtension', value: { literal: input.project.config.literalExtension } },
+    { name: 'refExtension', value: { literal: input.project.config.refExtension } },
+    { name: 'nestedExtension', value: input.project.config.nestedExtension },
+    { name: 'activeLightMap', value: { ref: './light-map-0.name' } }
+  ]));
+  expect(fromStorageGraph(graph)).toStrictEqual(input);
+
+  const metadata = rig.find(node => node.name === 'project')!;
+  metadata.props = metadata.props!.filter(prop => prop.name !== 'propEncoding');
+  settings.props!.find(prop => prop.name === 'literalExtension')!.value = input.project.config.literalExtension;
+  settings.props!.find(prop => prop.name === 'refExtension')!.value = input.project.config.refExtension;
+  expect(fromStorageGraph(graph)).toStrictEqual(input);
+});
+
+test('escapes authored prop values after dropping undefined object keys', () => {
+  const lightMap = {
+    ...project.lightMaps![0],
+    extension: { literal: [1, 2], omitted: undefined }
+  };
+  const input = {
+    project: {
+      ...project,
+      config: {
+        ...project.config,
+        literalExtension: { literal: 'project data', omitted: undefined },
+        refExtension: { ref: './light-map-0.name', omitted: undefined }
+      },
+      lightMaps: [lightMap]
+    }
+  };
+  const graph = JSON.parse(serializeStorageGraph(toStorageGraph(input))) as Graph;
+  expect(fromStorageGraph(graph).project).toStrictEqual(JSON.parse(JSON.stringify(input.project)));
+  const props = graph.nodes.find(node => node.name === 'rig')!.nodes!.find(node => node.name === 'rig-config')!.props;
+  expect(props).toContainEqual({ name: 'refExtension', value: { literal: { ref: './light-map-0.name' } } });
 });
 
 test('reads FBP 1.x sections and bare boundaries without mutating storage', () => {
