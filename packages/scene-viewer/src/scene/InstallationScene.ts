@@ -184,8 +184,12 @@ export class InstallationScene {
     const orbit = new OrbitControls(this.explorationCamera, this.orbitSurface);
     orbit.enableDamping = true;
     orbit.dampingFactor = 0.05;
+    let syncingOrbit = false;
     orbit.addEventListener('start', () => {
       if (!this.followingPlayback) return;
+      syncingOrbit = true;
+      orbit.enableDamping = false;
+      orbit.update();
       const authored = view.camera;
       const camera = this.explorationCamera;
       camera.position.copy(authored.position);
@@ -197,9 +201,12 @@ export class InstallationScene {
       const forward = authored.getWorldDirection(new THREE.Vector3());
       const distance = Math.max(2, -camera.position.dot(forward));
       orbit.target.copy(camera.position).addScaledVector(forward, distance);
-      orbit.enableDamping = false;
       orbit.update();
       orbit.enableDamping = true;
+      syncingOrbit = false;
+    });
+    orbit.addEventListener('change', () => {
+      if (syncingOrbit || !this.followingPlayback) return;
       this.followingPlayback = false;
       view.onExplore?.();
     });

@@ -92,7 +92,14 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
 
     const [, orbit] = jest.mocked(OrbitControls).mock.results.map(result => result.value);
     const [, beginOrbit] = orbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'start');
+    const [, moveOrbit] = orbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'change');
+    orbit.update.mockImplementation(moveOrbit);
     beginOrbit();
+    expect(onExplore).not.toHaveBeenCalled();
+    requestFrame.mock.lastCall![0](18);
+    expect(mockRender).toHaveBeenLastCalledWith(playbackScene, playbackCamera);
+
+    moveOrbit();
     expect(onExplore).toHaveBeenCalledTimes(1);
     requestFrame.mock.lastCall![0](20);
     const explorationCamera = mockRender.mock.lastCall![1] as PerspectiveCamera;
