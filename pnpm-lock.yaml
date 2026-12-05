@@ -427,8 +427,8 @@ importers:
         specifier: 1.3.1
         version: 1.3.1
       '@vim3d/core':
-        specifier: 0.2.4
-        version: 0.2.4
+        specifier: 0.2.5
+        version: 0.2.5
       '@wavegrid/scene':
         specifier: workspace:*
         version: link:../scene/dist
@@ -869,8 +869,8 @@ importers:
   packages/webgl:
     dependencies:
       '@vim3d/core':
-        specifier: 0.2.4
-        version: 0.2.4
+        specifier: 0.2.5
+        version: 0.2.5
       '@vim3d/threejs':
         specifier: 0.2.4
         version: 0.2.4(three@0.170.0)
@@ -4482,8 +4482,8 @@ packages:
     peerDependencies:
       react: '>= 16.8.0'
 
-  '@vim3d/core@0.2.4':
-    resolution: {integrity: sha512-SwaJ0R04cpiQtlvTdL5Ogs/wYcTHicyureMhFezwMp3LX6EYRulKlXAx3ExMPcCOkieA0ULqoBA58BLyxM0bRg==}
+  '@vim3d/core@0.2.5':
+    resolution: {integrity: sha512-PEc7UgaJDuY3JkxbI6iivjfUlCptYaH6fMrgjQxDCD9NTL5cfr7dVcwb+JSy2XbS+ZwQfF9ygefVzETv5TDEQg==}
 
   '@vim3d/parser@0.2.4':
     resolution: {integrity: sha512-W54MWhkM/YeFm34RH9BW0UBNSFzkH+pE5qbjx49m3LYZrT4qERrdf+pnNr4e7Jewrycm3+gkBLUxuyuhsZLyDw==}
@@ -14565,7 +14565,7 @@ snapshots:
       '@use-gesture/core': 10.3.1
       react: 19.2.7
 
-  '@vim3d/core@0.2.4':
+  '@vim3d/core@0.2.5':
     dependencies:
       '@vim3d/parser': 0.2.4
 
@@ -14573,7 +14573,7 @@ snapshots:
 
   '@vim3d/threejs@0.2.4(three@0.170.0)':
     dependencies:
-      '@vim3d/core': 0.2.4
+      '@vim3d/core': 0.2.5
       three: 0.170.0
 
   '@vitejs/plugin-react@4.7.0(vite@5.4.21(@types/node@25.9.3)(lightningcss@1.32.0)(terser@5.49.2))':
