@@ -1,5 +1,5 @@
 import { parseSceneContent } from '@wavegrid/scene';
-import { BoxGeometry, Mesh, PerspectiveCamera, Scene } from 'three';
+import { BoxGeometry, Mesh, PerspectiveCamera, Scene, Spherical, Vector3 } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import { mountSceneViewer } from '../src';
@@ -181,10 +181,34 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
     expect(steepOrbit.target.toArray()).toEqual(focus.toArray());
     const towardFocus = focus.clone().sub(explorationCamera.position).normalize();
     expect(explorationCamera.getWorldDirection(towardFocus.clone()).dot(towardFocus)).toBeCloseTo(1);
+    const floorOffset = new Spherical().setFromVector3(explorationCamera.position.clone().sub(focus));
+    floorOffset.phi += 0.1;
+    explorationCamera.position.setFromSpherical(floorOffset).add(focus);
+    expect(explorationCamera.position.y).toBeLessThan(0);
+    changeSteepOrbit();
+    expect(explorationCamera.position.y).toBe(0);
+    expect(steepOrbit.target.toArray()).toEqual(focus.toArray());
     explorationCamera.position.sub(focus).multiplyScalar(0.5).add(focus);
     changeSteepOrbit();
     expect(steepOrbit.target.toArray()).toEqual(focus.toArray());
     expect(onExplore).toHaveBeenCalledTimes(1);
+
+    viewer.setPlaybackView(undefined);
+    viewer.goToPreset('After');
+    beginStaticOrbit();
+    const offset = staticCamera.position.clone().sub(staticOrbit.target);
+    const pan = new Vector3(3, -3, 0);
+    staticCamera.position.add(pan);
+    staticOrbit.target.add(pan);
+    changeStaticOrbit();
+    expect(staticCamera.position.toArray()).toEqual([4, 0, 3]);
+    expect(staticOrbit.target.toArray()).toEqual([3, -2, 0]);
+    expect(staticCamera.position.clone().sub(staticOrbit.target).toArray()).toEqual(offset.toArray());
+    staticCamera.position.y -= 1;
+    staticOrbit.target.y -= 1;
+    changeStaticOrbit();
+    expect(staticCamera.position.toArray()).toEqual([4, 0, 3]);
+    expect(staticOrbit.target.toArray()).toEqual([3, -2, 0]);
 
     viewer.dispose();
     viewer.dispose();

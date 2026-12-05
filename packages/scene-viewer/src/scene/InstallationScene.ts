@@ -68,6 +68,7 @@ export class InstallationScene {
   private readonly explorationCamera = new THREE.PerspectiveCamera();
   private followingPlayback = true;
   private readonly orbitOptions: typeof DEFAULT_ORBIT;
+  private readonly orbitTargetHeights = new WeakMap<OrbitControls, number>();
   private readonly tabletRaycaster = new THREE.Raycaster();
   private readonly tabletTap = new TabletTap();
   private readonly beamRaycaster = new THREE.Raycaster();
@@ -237,6 +238,7 @@ export class InstallationScene {
     orbit.update();
     camera.updateMatrixWorld(true);
     this.limitPolarAngle(orbit, camera, true);
+    this.orbitTargetHeights.set(orbit, orbit.target.y);
   }
 
   private limitPolarAngle(orbit: OrbitControls, camera: THREE.PerspectiveCamera, preservePose = false): void {
@@ -253,10 +255,16 @@ export class InstallationScene {
 
   private constrainOrbit(orbit: OrbitControls, camera: THREE.PerspectiveCamera): void {
     if (camera.position.y < this.orbitOptions.floorY) {
+      const previousTargetY = this.orbitTargetHeights.get(orbit) ?? orbit.target.y;
+      const downwardPan = Math.max(0, previousTargetY - orbit.target.y);
+      if (downwardPan > 0) {
+        orbit.target.y += Math.min(downwardPan, this.orbitOptions.floorY - camera.position.y);
+      }
       camera.position.y = this.orbitOptions.floorY;
       camera.lookAt(orbit.target);
       camera.updateMatrixWorld(true);
     }
+    this.orbitTargetHeights.set(orbit, orbit.target.y);
     this.limitPolarAngle(orbit, camera);
   }
 
