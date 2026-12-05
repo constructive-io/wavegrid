@@ -43,5 +43,5 @@ export function loadBrainAuthenticator(env: NodeJS.ProcessEnv = process.env): Br
     throw new Error('Set exactly one of WG_BRAIN_AUTH_SECRET or WG_BRAIN_AUTH_SECRET_FILE');
   }
 
-  return createHmacBrainAuthenticator(file ? readFileSync(file, 'utf8').trimEnd() : secret!);
+  return createHmacBrainAuthenticator((file ? readFileSync(file, 'utf8') : secret!).trimEnd());
 }

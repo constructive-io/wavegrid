@@ -1,11 +1,12 @@
 import { loadWavegridConfig } from '@wavegrid/layout';
 import { Receiver, WebSocketInput } from '@wavegrid/receiver';
 import {
-  BRAIN_AUTH_CHALLENGE, BRAIN_AUTH_PROOF, createBrainChallenge, createHmacBrainAuthenticator, isBrainChallenge
+  BRAIN_AUTH_CHALLENGE, BRAIN_AUTH_PROOF, createBrainChallenge, createHmacBrainAuthenticator, isBrainChallenge,
+  loadBrainAuthenticator
 } from '@wavegrid/receiver-auth';
 import { execFileSync } from 'child_process';
 import { once } from 'events';
-import { mkdtempSync, readFileSync, rmSync } from 'fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { createServer } from 'https';
 import { connect } from 'net';
 import { tmpdir } from 'os';
@@ -144,5 +145,17 @@ describe('brain authentication over WebSocket', () => {
 
   it('rejects a plaintext upstream in required mode', () => {
     expect(() => new WebSocketInput({ url: 'ws://127.0.0.1', brainAuthenticator: auth })).toThrow('require a wss://');
+  });
+
+  it('produces matching proofs from newline-terminated environment and file secrets', () => {
+    const value = `${secret}\n`;
+    const file = join(root, 'brain-secret');
+    writeFileSync(file, value);
+    const fromEnv = loadBrainAuthenticator({ WG_BRAIN_AUTH: 'required', WG_BRAIN_AUTH_SECRET: value });
+    const fromFile = loadBrainAuthenticator({ WG_BRAIN_AUTH: 'required', WG_BRAIN_AUTH_SECRET_FILE: file });
+    const challenge = createBrainChallenge();
+    const expected = auth.prove(challenge);
+    expect(fromEnv?.prove(challenge)).toBe(expected);
+    expect(fromFile?.prove(challenge)).toBe(expected);
   });
 });
