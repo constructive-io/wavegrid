@@ -1,7 +1,7 @@
 import type { ParsedSceneContent, ParsedSceneFile } from '@wavegrid/scene';
+import { previewParsedScene } from '@wavegrid/scene-viewer/preview';
 import type { Vim3dSceneOptions } from '@wavegrid/vim3d';
 
-import { previewParsedScene } from './SceneFile';
 import type { SceneSource } from './SceneSource';
 
 export interface Vim3dRequest {

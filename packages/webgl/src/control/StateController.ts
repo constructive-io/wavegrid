@@ -1,7 +1,6 @@
 import { readTargetCatalog } from '@wavegrid/fixture-bindings';
 import type { Layout } from '@wavegrid/layout/client';
-
-import { type BeamState, createDefaultBeams, createDefaultState, hsbToRgb, type InstallationConfig, type InstallationState, type TimeOfDay } from '../installation/BeamState';
+import { type BeamState, createDefaultBeams, createDefaultState, hsbToRgb, type InstallationConfig, type InstallationState, type TimeOfDay } from '@wavegrid/scene-viewer/preview';
 
 function sameCoordinate(actual: unknown, expected: number): boolean {
   return typeof actual === 'number' && Number.isFinite(actual) &&

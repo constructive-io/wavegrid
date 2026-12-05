@@ -1,11 +1,11 @@
+import { DEFAULT_PROJECT, getBeamFixtures } from '@wavegrid/scene-viewer/preview';
 import { Box3, Mesh, MeshStandardMaterial, PerspectiveCamera, Vector3 } from 'three';
 import { liveSocketUrl } from '../src/control/MessageReceiver';
 import { StateController } from '../src/control/StateController';
-import { getBeamFixtures } from '../src/installation/BeamState';
-import { LaserArray } from '../src/installation/LaserArray';
-import { DEFAULT_PROJECT, resolvePreviewProject } from '../src/installation/ProjectLayout';
-import { createSceneModels } from '../src/scene/SceneModels';
-import { getSiteCameraPresets } from '../src/ui/CameraPresets';
+import { LaserArray } from '../../scene-viewer/src/installation/LaserArray';
+import { createSceneModels } from '../../scene-viewer/src/scene/SceneModels';
+import { getSiteCameraPresets } from '../../scene-viewer/src/ui/CameraPresets';
+import { resolvePreviewProject } from '../src/installation/ProjectLayout';
 
 const point = (eastM: number, northM: number) => ({ eastM, northM });
 const footprint = (eastM: number, northM: number, width: number, depth: number) => ({
