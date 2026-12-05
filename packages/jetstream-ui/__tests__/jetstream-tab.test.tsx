@@ -22,3 +22,19 @@ test('renders touch controls and available meter values, without revealing confi
   expect(offline.match(/disabled=""/g)).toHaveLength(3);
   expect(offline).not.toContain('120.3 V');
 });
+
+test.each([true, false])('gives only the selected relay button an emerald highlight when on=%s', on => {
+  const html = renderToStaticMarkup(jetstreamTab.render({
+    jetstream: { type: 'jetstream_status', plugs: [{ id: 'plug', label: 'Plug', on, online: true, busy: false, transport: 'tasmota' }] },
+    connected: true,
+    send: jest.fn()
+  }));
+  const button = (label: string, pressed: boolean) =>
+    html.match(new RegExp(`class="([^"]+)" aria-label="Plug ${label}" aria-pressed="${pressed}"`))?.[1].split(' ');
+  const active = button(on ? 'on' : 'off', true);
+  const inactive = button(on ? 'off' : 'on', false);
+  expect(active).toContain('bg-emerald-500/20');
+  expect(active).not.toContain('bg-white/5');
+  expect(inactive).toContain('bg-white/5');
+  expect(inactive).not.toContain('bg-emerald-500/20');
+});

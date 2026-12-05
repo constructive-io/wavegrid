@@ -9,7 +9,7 @@ interface JetstreamTabProps {
 }
 
 const meter = [['watts', 'W'], ['volts', 'V'], ['amps', 'A'], ['kWh', 'kWh']] as const;
-const button = 'min-h-12 rounded-xl border border-white/15 bg-white/5 px-3 py-2 font-semibold disabled:opacity-45';
+const button = 'min-h-12 rounded-xl border border-white/15 px-3 py-2 font-semibold disabled:opacity-45';
 
 function Measurements({ plug }: { plug: JetstreamPlugStatus }) {
   const values = meter.flatMap(([key, unit]) => plug[key] === undefined ? [] : [`${plug[key]} ${unit}`]);
@@ -31,7 +31,7 @@ export function JetstreamTab({ jetstream, connected, send }: JetstreamTabProps) 
           <div className="grid grid-cols-2 gap-2">
             {([true, false] as const).map(on => (
               <button key={String(on)} type="button" disabled={!connected || plug.busy || !plug.online}
-                className={`${button} ${connected && plug.on === on ? 'bg-emerald-500/20' : ''}`}
+                className={`${button} ${connected && plug.on === on ? 'bg-emerald-500/20' : 'bg-white/5'}`}
                 aria-label={`${plug.label} ${on ? 'on' : 'off'}`} aria-pressed={connected && plug.on === on}
                 onClick={() => send({ type: 'jetstream_control', id: plug.id, action: 'set', on })}>
                 {on ? 'On' : 'Off'}
@@ -42,7 +42,7 @@ export function JetstreamTab({ jetstream, connected, send }: JetstreamTabProps) 
             <summary className="min-h-12 cursor-pointer py-3 font-medium">Advanced</summary>
             <p className="pb-2 text-sm text-text-2">{plug.transport === 'tuya' ? `Tuya LAN ${plug.version ?? '3.3'} · Local key managed in WaveGrid secrets` :
               'Tasmota HTTP · No key required'}</p>
-            <button type="button" className={`${button} mb-3`} disabled={!connected || plug.busy} onClick={() =>
+            <button type="button" className={`${button} mb-3 bg-white/5`} disabled={!connected || plug.busy} onClick={() =>
               send({ type: 'jetstream_control', id: plug.id, action: 'refresh' })}>Refresh</button>
           </details>
         </article>
