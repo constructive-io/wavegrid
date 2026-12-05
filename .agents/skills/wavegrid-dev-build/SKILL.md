@@ -7,7 +7,14 @@ description: Build, test, lint and run Wavegrid from a source checkout — monor
 
 ## Setup
 
-Node ≥ 18.17 (shows use Node 24 LTS), pnpm 9 (`npm i -g pnpm@9.15.4`).
+Use Node 22 and pnpm 10 to match CI. On the Devin VM, put the installed Node
+22 first in `PATH` so the default toolchain does not rewrite `pnpm-lock.yaml`:
+
+```sh
+export PATH="$HOME/.nvm/versions/node/v22.23.5/bin:$PATH"
+corepack enable --install-directory "$HOME/.nvm/versions/node/v22.23.5/bin"
+corepack prepare pnpm@10 --activate
+```
 
 ```sh
 pnpm install
