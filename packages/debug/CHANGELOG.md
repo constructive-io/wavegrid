@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.1.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/debug@1.0.2...@wavegrid/debug@1.1.0) (2026-12-05)
+
+**Note:** Version bump only for package @wavegrid/debug
+
 ## [1.0.2](https://github.com/constructive-io/wavegrid/compare/@wavegrid/debug@1.0.1...@wavegrid/debug@1.0.2) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/debug
