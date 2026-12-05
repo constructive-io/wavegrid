@@ -61,6 +61,8 @@ export interface ServerHandle {
 export interface StartServerOptions {
   /** Built UI assets to serve on this port. Defaults to the resolved @wavegrid/ui dist. */
   uiDir?: string | null;
+  /** Poll for externally revoked sessions independently of WebSocket liveness. Defaults to the heartbeat cadence. */
+  sessionSweepIntervalMs?: number;
   /**
    * Advertise this brain on the LAN via mDNS (`_wavegrid._tcp`) so receivers can
    * discover it without an explicit `--server`. The CLI supplies the project +
@@ -1360,6 +1362,8 @@ const tickTimer = setInterval(() => {
 
 const heartbeatMs = Number(process.env.WG_HEARTBEAT_MS);
 const heartbeatIntervalMs = Number.isFinite(heartbeatMs) && heartbeatMs > 0 ? heartbeatMs : 15_000;
+const sessionSweepTimer = opts.sessionSweepIntervalMs === undefined ? undefined
+  : setInterval(disconnectRevokedSessions, opts.sessionSweepIntervalMs);
 const heartbeatTimer = setInterval(() => {
   sweepLiveness(
     liveness,
@@ -1367,7 +1371,7 @@ const heartbeatTimer = setInterval(() => {
     dropClient
   );
 
-  disconnectRevokedSessions();
+  if (!sessionSweepTimer) disconnectRevokedSessions();
 }, heartbeatIntervalMs);
 
 let advertiseHandle: AdvertiseHandle | null = null;
@@ -1421,6 +1425,7 @@ const stop = () => {
   patternEngine.stop();
   clearInterval(tickTimer);
   clearInterval(heartbeatTimer);
+  clearInterval(sessionSweepTimer);
   if (advertiseHandle) advertiseHandle.stop();
   wss.close();
   server.close();
