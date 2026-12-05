@@ -55,7 +55,7 @@ test('the light-map form rejects names that cannot be stored in a Wavegrid proje
   const graph = toStorageGraph({ project });
   const map = graph.nodes.find(node => node.name === 'rig')!.nodes!.find(node => node.type === 'wavegrid:light-map')!;
   const form = storageAssetForm(graph, map)!;
-  const validateForm = new Ajv().compile(form.schema);
+  const validateForm = new Ajv({ keywords: ['x-ui'] }).compile(form.schema);
   expect(validateForm({ ...form.values, name: 'Stage (left)' })).toBe(false);
   expect(validateForm({ ...form.values, name: 'Stage left_1.2-A' })).toBe(true);
 });
