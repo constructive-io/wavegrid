@@ -34,7 +34,8 @@ export interface LightMapSummary {
   active: boolean;
 }
 
-const NAME_RE = /^[a-zA-Z0-9][a-zA-Z0-9._ -]*$/;
+export const LIGHT_MAP_NAME_PATTERN = '^[a-zA-Z0-9][a-zA-Z0-9._ -]*$';
+const NAME_RE = new RegExp(LIGHT_MAP_NAME_PATTERN);
 
 export function isLightMapName(name: unknown): name is string {
   return typeof name === 'string' && NAME_RE.test(name);

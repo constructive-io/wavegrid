@@ -51,6 +51,15 @@ test('renaming a light map through its promoted parameter preserves active selec
   expect(decoded.lightMaps).toEqual([{ ...project.lightMaps![0], name: 'Stage left' }]);
 });
 
+test('the light-map form rejects names that cannot be stored in a Wavegrid project', () => {
+  const graph = toStorageGraph({ project });
+  const map = graph.nodes.find(node => node.name === 'rig')!.nodes!.find(node => node.type === 'wavegrid:light-map')!;
+  const form = storageAssetForm(graph, map)!;
+  const validateForm = new Ajv().compile(form.schema);
+  expect(validateForm({ ...form.values, name: 'Stage (left)' })).toBe(false);
+  expect(validateForm({ ...form.values, name: 'Stage left_1.2-A' })).toBe(true);
+});
+
 test('stores shared asset definitions and derives editable form fields from promoted parameters', () => {
   const card: PluginCardStorage['card'] = { title: 'Color', controls: [
     { type: 'slider', param: 'title', label: 'Level', min: 0.1, max: 1, step: 0.2, default: 0.3 },

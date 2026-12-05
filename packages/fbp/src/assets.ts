@@ -2,7 +2,7 @@ import {
   defineSubnet, findDefinition, type Graph, type Node, type NodeDefinition, paramsLayout, paramsSchema,
   paramValues, promoteParam,   type PropDef, SUBNET
 } from '@fbp/spec';
-import type { PluginTab, ProjectFileLightMap } from '@wavegrid/settings';
+import { LIGHT_MAP_NAME_PATTERN, type PluginTab, type ProjectFileLightMap } from '@wavegrid/settings';
 import { schemaToDocument } from 'json-schema-to-blocks';
 
 type Card = PluginTab['cards'][number];
@@ -21,7 +21,7 @@ const LIGHT_MAP = 'wavegrid:light-map';
 const CARD_PREFIX = 'wavegrid:plugin-card-';
 const FIELDS = 'wavegrid:asset-fields';
 const LIGHT_MAP_FIELDS: PropDef[] = [
-  { name: 'name', type: 'string', label: 'Name', order: 0, required: true },
+  { name: 'name', type: 'string', label: 'Name', order: 0, schema: { pattern: LIGHT_MAP_NAME_PATTERN }, required: true },
   { name: 'numCannons', type: 'integer', label: 'Fixtures', order: 1, schema: { minimum: 1 }, required: true },
   { name: 'gridColumns', type: 'number', label: 'Grid columns', order: 2, required: true },
   { name: 'physicalLights', type: 'array', label: 'Physical order', order: 3, schema: { items: { type: 'integer' } }, required: true }
