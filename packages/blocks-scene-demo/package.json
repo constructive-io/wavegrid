@@ -1,0 +1,31 @@
+{
+  "name": "@wavegrid/blocks-scene-demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone Blocks and Wavegrid scene composition demo",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src tests vite.config.ts --fix",
+    "test": "tsx --test tests/*.test.ts"
+  },
+  "dependencies": {
+    "@wavegrid/blocks-scene": "workspace:*",
+    "@wavegrid/scene": "workspace:*",
+    "@wavegrid/scene-viewer": "workspace:*",
+    "@wavegrid/vim3d": "workspace:*",
+    "blocks-renderer": "^0.4.8",
+    "blocks-schema": "^0.5.7",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3",
+    "vite": "^6.3.5"
+  }
+}

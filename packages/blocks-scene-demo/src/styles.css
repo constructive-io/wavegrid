@@ -1,0 +1,94 @@
+:root {
+  color-scheme: dark;
+  background: #101819;
+  color: #e8f1ef;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  width: min(1160px, calc(100% - 3rem));
+  margin: 3rem auto;
+}
+
+header {
+  margin-bottom: 1.75rem;
+}
+
+h1 {
+  margin: 0.25rem 0;
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+}
+
+p {
+  margin: 0.5rem 0 0;
+  color: #aebfbc;
+}
+
+.eyebrow {
+  margin: 0 0 0.5rem;
+  color: #81dac7;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
+  align-items: start;
+  gap: 1rem;
+}
+
+.workspace > [role='region'],
+.controls {
+  border: 1px solid #394947;
+  border-radius: 0.75rem;
+  background: #1a2527;
+}
+
+.workspace > [role='alert'] {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  color: #ffb19f;
+}
+
+.controls {
+  padding: 1.25rem;
+}
+
+.controls label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 700;
+}
+
+.controls select {
+  width: 100%;
+  padding: 0.55rem;
+  border: 1px solid #687f7a;
+  border-radius: 0.4rem;
+  background: #101819;
+  color: inherit;
+  font: inherit;
+}
+
+.controls select:focus-visible {
+  outline: 2px solid #81dac7;
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace > [role='alert'] {
+    grid-row: auto;
+  }
+}
