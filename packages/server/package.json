@@ -42,6 +42,7 @@
     "@wavegrid/animations": "workspace:*",
     "@wavegrid/discovery": "workspace:*",
     "@wavegrid/extensions": "workspace:*",
+    "@wavegrid/fbp": "workspace:*",
     "@wavegrid/fixture-bindings": "workspace:*",
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/lockout-permits": "workspace:*",

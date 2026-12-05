@@ -1,7 +1,8 @@
 import type { AircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
-import { loadWavegridConfig } from '@wavegrid/layout';
+import { bindingLayoutKey } from '@wavegrid/fixture-bindings';
+import { loadWavegridConfig, resolveLayout } from '@wavegrid/layout';
 import { openStore } from '@wavegrid/settings';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import * as http from 'http';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -73,6 +74,95 @@ describe('createHttpApp', () => {
     expect(body.numCannons).toBe(layout.count);
     expect(body.layout).toBeDefined();
     expect(body.plugins).toEqual([]);
+  });
+
+  it('serves generated FBP forms to project admins without exposing the project document', async () => {
+    const path = `${base}/api/admin/fbp-definitions`;
+    expect((await fetch(path)).status).toBe(401);
+    const op = await login('op', 'operatorpw');
+    expect((await fetch(path, { headers: { Authorization: `Bearer ${op.token}` } })).status).toBe(403);
+    const store = openStore();
+    store.saveLightMap('demo', 'Stage left', { numCannons: 2, gridColumns: 2, physicalLights: [1, 0] });
+    store.setActiveLightMap('demo', 'Stage left');
+    try {
+      const admin = await login('admin', 'secretpw');
+      const response = await fetch(path, { headers: { Authorization: `Bearer ${admin.token}` } });
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      const body = await response.json();
+      expect(body).not.toHaveProperty('config');
+      expect(body).toMatchObject({
+        project: 'demo', definitions: [{ type: 'wavegrid:light-map', instances: [{
+          title: 'Stage left', path: '/rig/light-map-0', active: true,
+          form: { document: { page: { type: 'Page' } }, values: { physicalLights: [1, 0] } }
+        }] }]
+      });
+    } finally {
+      store.deleteLightMap('demo', 'Stage left');
+    }
+  });
+
+  it('serves FBP forms when a layout change leaves stale fixture bindings', async () => {
+    const store = openStore();
+    const previous = store.getProjectConfig('demo')!;
+    const bindings = {
+      layout: bindingLayoutKey(resolveLayout(previous.layout!)),
+      targets: [{ ref: 'stage', fixtures: 0 }]
+    };
+    store.saveProjectConfig('demo', { ...previous, layout: { kind: 'ring', count: 2 }, bindings });
+    store.saveLightMap('demo', 'Stage left', { numCannons: 2, gridColumns: 2, physicalLights: [1, 0] });
+    try {
+      const admin = await login('admin', 'secretpw');
+      const response = await fetch(`${base}/api/admin/fbp-definitions`, {
+        headers: { Authorization: `Bearer ${admin.token}` }
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ definitions: [{
+        type: 'wavegrid:light-map', instances: [{ title: 'Stage left', form: { values: { physicalLights: [1, 0] } } }]
+      }] });
+      expect(store.getProjectConfig('demo')?.bindings).toEqual(bindings);
+    } finally {
+      store.deleteLightMap('demo', 'Stage left');
+      store.saveProjectConfig('demo', previous);
+    }
+  });
+
+  it('shows available definitions and warns when a reused card id has a conflicting schema', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'wg-fbp-conflict-'));
+    const plugin = join(folder, 'pulse');
+    const project = 'card-conflict';
+    const store = openStore();
+    const previousProject = process.env.WAVEGRID_PROJECT;
+    try {
+      mkdirSync(plugin);
+      writeFileSync(join(plugin, 'plugin.json'), JSON.stringify({
+        id: 'pulse', name: 'Pulse', version: '1.0.0', apiVersion: 1, tabs: ['first.json', 'second.json']
+      }));
+      for (const [tab, param] of [['first', 'enabled'], ['second', 'running']]) {
+        writeFileSync(join(plugin, `${tab}.json`), JSON.stringify({
+          id: tab, label: tab, cards: [{ id: 'shared', title: 'Pulse', controls: [{ type: 'toggle', param, default: true }] }]
+        }));
+      }
+      store.openProjectFile(join(folder, 'test.wavegrid'), {
+        wavegrid: 'project', version: 1, name: project, config: {}, plugins: [{ path: 'pulse' }]
+      });
+      store.saveLightMap(project, 'Stage left', { numCannons: 2, gridColumns: 2, physicalLights: [1, 0] });
+      store.addUser(project, 'admin', 'secretpw');
+      process.env.WAVEGRID_PROJECT = project;
+      const admin = await login('admin', 'secretpw');
+      const response = await fetch(`${base}/api/admin/fbp-definitions`, {
+        headers: { Authorization: `Bearer ${admin.token}` }
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ pluginsUnavailable: true, definitions: [
+        { type: 'wavegrid:light-map', instances: [{ title: 'Stage left' }] },
+        { type: 'wavegrid-plugin-pulse:shared', instances: [{ source: 'pulse · first', form: { values: { enabled: true } } }] }
+      ] });
+    } finally {
+      process.env.WAVEGRID_PROJECT = previousProject;
+      if (store.hasProject(project)) store.deleteProject(project);
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it('limits aircraft settings to admins and masks credentials without exporting them', async () => {
