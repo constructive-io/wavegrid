@@ -1,0 +1,30 @@
+# Civic Center — Music and Bubbles
+include civic-common.inc
+
+load channel music-features.json
+name Music
+
+expr /obj/head-F3-3/diffr "0.12 + 0.85 * ch('/ch/Music/bass')"
+expr /obj/head-F3-4/diffr "0.12 + 0.85 * ch('/ch/Music/bass')"
+expr /obj/head-F3-3/diffg "0.35 + 0.55 * ch('/ch/Music/loudness')"
+expr /obj/head-F3-4/diffg "0.35 + 0.55 * ch('/ch/Music/loudness')"
+expr /obj/head-F3-3/diffb "0.65 + 0.35 * ch('/ch/Music/onset')"
+expr /obj/head-F3-4/diffb "0.65 + 0.35 * ch('/ch/Music/onset')"
+
+define lift N START
+  expr /obj/$N/ty "0.21 + 0.8 * max(0, $T - $START)"
+  expr /obj/$N/diffa "0.85 * clamp(6 * ($T - $START), 0, 1) * clamp(2 * (3.8 - $T), 0, 1)"
+end
+
+lift bubble-1 0.5
+lift bubble-2 1.5
+lift bubble-3 2.5
+
+at 15 s "f3-a outlet"
+at 15 diffuse 0.35 0.85 1 1
+at 15 s "f3-b outlet"
+at 15 diffuse 0.35 0.85 1 1
+at 75 s "f3-a outlet"
+at 75 diffuse 0.67 0.71 0.76 1
+at 75 s "f3-b outlet"
+at 75 diffuse 0.67 0.71 0.76 1

@@ -1,0 +1,28 @@
+# Civic Center — Walkthrough
+include civic-common.inc
+
+begin draw
+24 16 -27
+22 14 -23
+20 12 -19
+18 10 -14
+16 8 -9
+14 6 -4
+13 5 2
+14 5 8
+16 6 13
+18 8 18
+21 10 23
+24 12 27
+end
+name TourRail
+
+add null
+name TourTarget
+position 0 0.75 0
+
+add camera
+name Tour
+fovy 48
+path Tour TourRail 0 0 0 0.1
+lookat Tour TourTarget
