@@ -1,6 +1,6 @@
 # Illuminate demos: Civic Center
 
-These are simulation-only [Vim3D Spec 2](https://github.com/pyramation/vim3d/blob/3c46109/docs/SPEC-2.md) scenes for `@vim3d/core` 0.2.4. Each entry includes `civic-common.inc`, which assembles the venue and five frame structures (`civic-venue.inc`), 30 surveyed fixture markers and their visual heads (`civic-rig.inc`), ten bubble-machine models and three bubble proxies (`civic-bubbles.inc`), and camera and lighting setups (`civic-cameras.inc`). Keep the entry and its assets together. All pieces use the same Civic Center positions and one unit per metre.
+These are simulation-only [Vim3D Spec 2](https://github.com/pyramation/vim3d/blob/3c46109/docs/SPEC-2.md) scenes for `@vim3d/core` 0.2.5. Each entry includes `civic-common.inc`, which assembles the venue and five frame structures (`civic-venue.inc`), 30 surveyed fixture markers and their visual heads (`civic-rig.inc`), ten bubble-machine models and three bubble proxies (`civic-bubbles.inc`), and camera and lighting setups (`civic-cameras.inc`). Keep the entry and its assets together. All pieces use the same Civic Center positions and one unit per metre.
 
 | Entry | Shot | Additional asset |
 | --- | --- | --- |
