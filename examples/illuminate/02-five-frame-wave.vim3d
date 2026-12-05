@@ -1,0 +1,26 @@
+# Civic Center — Five Frame Wave
+include civic-common.inc
+
+load channel wave.chan
+name Wave
+
+define wave_head FRAME FIXTURE DELAY
+  expr /obj/head-F$FRAME-$FIXTURE/diffr "0.08 + 0.85 * chf('/ch/Wave', $F - $DELAY)"
+  expr /obj/head-F$FRAME-$FIXTURE/diffg "0.18 + 0.42 * chf('/ch/Wave', $F - $DELAY)"
+  expr /obj/head-F$FRAME-$FIXTURE/diffb "0.32 + 0.58 * chf('/ch/Wave', $F - $DELAY)"
+end
+
+define wave_frame FRAME DELAY
+  wave_head $FRAME 1 $DELAY
+  wave_head $FRAME 2 $DELAY
+  wave_head $FRAME 3 $DELAY
+  wave_head $FRAME 4 $DELAY
+  wave_head $FRAME 5 $DELAY
+  wave_head $FRAME 6 $DELAY
+end
+
+wave_frame 1 0
+wave_frame 2 8
+wave_frame 3 16
+wave_frame 4 24
+wave_frame 5 32
