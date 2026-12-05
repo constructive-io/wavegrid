@@ -16,11 +16,18 @@ import { TabletTap } from './TabletTap';
 
 const DEFAULT_GROUND_COLOR = 0x7d858b;
 const TABLET_LAYER = 1;
+const DEFAULT_PLAYBACK_ORBIT = {
+  floorY: 0,
+  minDistanceRatio: 0.02,
+  maxDistanceRatio: 1.25,
+  dampingFactor: 0.18
+};
 
 export interface SceneOptions {
   container: HTMLElement;
   views?: ViewLayouts;
   pickTabletAction?: (u: number, v: number) => (() => void) | undefined;
+  playbackOrbit?: Partial<typeof DEFAULT_PLAYBACK_ORBIT>;
 }
 
 interface Rig {
@@ -181,9 +188,20 @@ export class InstallationScene {
     this.layoutOrbitSurface(this.panes.find(pane => pane.primary));
     if (!view) return;
 
+    const { floorY, minDistanceRatio, maxDistanceRatio, dampingFactor } = {
+      ...DEFAULT_PLAYBACK_ORBIT, ...this.options.playbackOrbit
+    };
+    const diameter = new THREE.Box3().setFromObject(view.scene).getSize(new THREE.Vector3()).length() || 1;
+    const camera = this.explorationCamera;
     const orbit = new OrbitControls(this.explorationCamera, this.orbitSurface);
     orbit.enableDamping = true;
-    orbit.dampingFactor = 0.05;
+    orbit.dampingFactor = dampingFactor;
+    const limitPolarAngle = () => {
+      const distance = camera.position.distanceTo(orbit.target);
+      orbit.maxPolarAngle = distance > 0
+        ? Math.acos(THREE.MathUtils.clamp((floorY - orbit.target.y) / distance, -1, 1))
+        : Math.PI / 2;
+    };
     let syncingOrbit = false;
     orbit.addEventListener('start', () => {
       if (!this.followingPlayback) return;
@@ -191,7 +209,6 @@ export class InstallationScene {
       orbit.enableDamping = false;
       orbit.update();
       const authored = view.camera;
-      const camera = this.explorationCamera;
       camera.position.copy(authored.position);
       camera.quaternion.copy(authored.quaternion);
       camera.fov = authored.fov;
@@ -202,13 +219,24 @@ export class InstallationScene {
       const forward = authored.getWorldDirection(new THREE.Vector3());
       const distance = Math.max(2, -camera.position.dot(forward));
       orbit.target.copy(camera.position).addScaledVector(forward, distance);
+      orbit.minDistance = Math.min(diameter * minDistanceRatio, distance);
+      orbit.maxDistance = Math.max(diameter * maxDistanceRatio, distance);
+      orbit.maxPolarAngle = Math.PI;
       orbit.update();
       camera.updateMatrixWorld(true);
+      limitPolarAngle();
       orbit.enableDamping = true;
       syncingOrbit = false;
     });
     orbit.addEventListener('change', () => {
-      if (syncingOrbit || !this.followingPlayback) return;
+      if (syncingOrbit) return;
+      if (camera.position.y < floorY) {
+        orbit.target.y += floorY - camera.position.y;
+        camera.position.y = floorY;
+        camera.updateMatrixWorld(true);
+      }
+      limitPolarAngle();
+      if (!this.followingPlayback) return;
       this.followingPlayback = false;
       view.onExplore?.();
     });

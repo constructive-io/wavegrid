@@ -19,3 +19,9 @@ Mount in a browser with WebGL support. Give the container a size and set
 `update` replaces the scene and resets fixture visuals to defaults;
 `updateState` supplies live or simulated fixture values without rebuilding the
 scene. Dispose the viewer when the host unmounts.
+
+Use the optional `playbackOrbit` viewer settings to tune demo exploration:
+`floorY` (default 0 in scene units), `minDistanceRatio` (0.02) and
+`maxDistanceRatio` (1.25) relative to the playback scene's bounding-box diagonal,
+and `dampingFactor` (0.18). The zoom range includes the authored starting distance
+so taking over the camera does not reposition it.

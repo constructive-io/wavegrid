@@ -1,5 +1,5 @@
 import { parseSceneContent } from '@wavegrid/scene';
-import { PerspectiveCamera, Scene } from 'three';
+import { BoxGeometry, Mesh, PerspectiveCamera, Scene } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 
 import { mountSceneViewer } from '../src';
@@ -79,6 +79,8 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
     expect(requestFrame).toHaveBeenCalledTimes(1);
 
     const playbackScene = new Scene();
+    const venue = new Mesh(new BoxGeometry(30, 4, 40));
+    playbackScene.add(venue);
     const playbackCamera = new PerspectiveCamera();
     playbackCamera.position.set(12, 5, 8);
     playbackCamera.lookAt(0, 1, 0);
@@ -97,6 +99,12 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
     const [, moveOrbit] = orbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'change');
     orbit.update.mockImplementation(moveOrbit);
     beginOrbit();
+    const sceneDiameter = Math.hypot(30, 4, 40);
+    expect(orbit.minDistance).toBeCloseTo(sceneDiameter * 0.02);
+    expect(orbit.maxDistance).toBeCloseTo(sceneDiameter * 1.25);
+    expect(orbit.dampingFactor).toBe(0.18);
+    const radius = explorationCamera.position.distanceTo(orbit.target);
+    expect(orbit.target.y + radius * Math.cos(orbit.maxPolarAngle)).toBeCloseTo(0);
     // OrbitControls reads the local matrix axes before applying the first pan delta.
     playbackCamera.updateMatrixWorld(true);
     expect(explorationCamera.matrix.elements).toEqual(playbackCamera.matrix.elements);
@@ -126,6 +134,27 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
     expect(mockRender).toHaveBeenCalled();
     expect(mockRender).not.toHaveBeenCalledWith(playbackScene, playbackCamera);
     expect(orbit.dispose).toHaveBeenCalledTimes(1);
+
+    playbackCamera.position.set(0, 0.5, 2);
+    playbackCamera.lookAt(0, 8, 0);
+    viewer.setPlaybackView({ scene: playbackScene, camera: playbackCamera, onExplore });
+    const steepOrbit = orbitConstructor.mock.results[2].value;
+    const [, beginSteepOrbit] = steepOrbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'start');
+    const [, changeSteepOrbit] = steepOrbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'change');
+    onExplore.mockClear();
+    beginSteepOrbit();
+    expect(explorationCamera.position.toArray()).toEqual(playbackCamera.position.toArray());
+    expect(explorationCamera.quaternion.toArray()).toEqual(playbackCamera.quaternion.toArray());
+    const authoredAngle = Math.acos((explorationCamera.position.y - steepOrbit.target.y) /
+      explorationCamera.position.distanceTo(steepOrbit.target));
+    expect(steepOrbit.maxPolarAngle).toBeGreaterThan(authoredAngle);
+    expect(onExplore).not.toHaveBeenCalled();
+    explorationCamera.position.y = -1;
+    const targetY = steepOrbit.target.y;
+    changeSteepOrbit();
+    expect(explorationCamera.position.y).toBe(0);
+    expect(steepOrbit.target.y).toBeCloseTo(targetY + 1);
+    expect(onExplore).toHaveBeenCalledTimes(1);
 
     viewer.dispose();
     viewer.dispose();
