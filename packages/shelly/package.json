@@ -8,11 +8,13 @@
   "exports": {
     ".": {
       "types": "./index.d.ts",
+      "node": "./index.js",
       "import": "./esm/index.js",
       "require": "./index.js"
     },
     "./timing": {
       "types": "./timing.d.ts",
+      "node": "./timing.js",
       "import": "./esm/timing.js",
       "require": "./timing.js"
     }
