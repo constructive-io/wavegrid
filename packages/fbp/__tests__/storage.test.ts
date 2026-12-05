@@ -1,4 +1,4 @@
-import type { Graph } from '@fbp/spec';
+import { findDefinition, type Graph, setParam } from '@fbp/spec';
 import schema from '@fbp/spec/graph.schema.json';
 import type { SceneFileV1 } from '@wavegrid/scene';
 import type { ProjectFile } from '@wavegrid/settings';
@@ -39,6 +39,17 @@ const scene: SceneFileV1 = {
 
 // The upstream schema describes semantic FBP rules in a custom annotation.
 const validate = new Ajv({ keywords: ['x-spec-rules'] }).compile(schema);
+
+test('renaming a light map through its promoted parameter preserves active selection', () => {
+  const graph = toStorageGraph({ project });
+  const rig = graph.nodes.find(node => node.name === 'rig')!.nodes!;
+  const map = rig.find(node => node.type === 'wavegrid:light-map')!;
+  const nameParam = findDefinition(graph, map)!.props!.find(prop => prop.name === 'name')!;
+  const edited = setParam(graph, `/rig/${map.name}`, nameParam, 'Stage left');
+  const decoded = fromStorageGraph(edited).project;
+  expect(decoded.config.activeLightMap).toBe('Stage left');
+  expect(decoded.lightMaps).toEqual([{ ...project.lightMaps![0], name: 'Stage left' }]);
+});
 
 test('stores shared asset definitions and derives editable form fields from promoted parameters', () => {
   const card: PluginCardStorage['card'] = { title: 'Color', controls: [

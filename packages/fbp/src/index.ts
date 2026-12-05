@@ -1,4 +1,6 @@
-import { type Edge, type Graph, GRAPH_INPUT, GRAPH_OUTPUT, type Node, type NodeDefinition, type PropValue } from '@fbp/spec';
+import {
+  type Edge, type Graph, GRAPH_INPUT, GRAPH_OUTPUT, isRef, type Node, type NodeDefinition, type PropValue, relativeRef, resolveRef
+} from '@fbp/spec';
 import {
   BUILTIN_CONTEXTS, type CompiledScene, type CompileOptions, fromStorageGraph as fromVim3dStorageGraph, type Result, type StorageGraph,
   toStorageGraph as toVim3dStorageGraph
@@ -106,6 +108,8 @@ export function toStorageGraph({ project, scene, cards }: WavegridStorage): Grap
   const rigConfig = fieldsWithout(config, ...OUTPUT_FIELDS);
   const outputConfig = Object.fromEntries(OUTPUT_FIELDS.map(key => [key, config[key]]));
   const { definitions: assetDefinitions, maps, cardNodes } = encodeAssets(lightMaps ?? undefined, cards);
+  const activeMap = lightMaps?.findIndex(map => map.name === source.activeLightMap) ?? -1;
+  if (activeMap >= 0) rigConfig.activeLightMap = relativeRef('/rig', { path: `/rig/${maps[activeMap].name}`, prop: 'name' });
   for (const asset of [...maps, ...cardNodes]) {
     for (const prop of asset.props ?? []) prop.value = canonicalValue(prop.value);
   }
@@ -195,6 +199,15 @@ export function fromStorageGraph(graph: Graph): WavegridStorage {
   const { plugins, cardOrder } = readProps(pluginNodes, 'plugin-refs', 'wavegrid:plugin-refs')!;
   const lightMaps = projectFields.lightMapOrder === undefined
     ? projectFields.lightMaps : decodeLightMaps(projectFields.lightMapOrder, graph, rig);
+  if (isRef(config.activeLightMap)) {
+    const { path, prop } = resolveRef('/rig', config.activeLightMap.ref);
+    const order = projectFields.lightMapOrder;
+    const index = Array.isArray(order) && prop === 'name' ? order.findIndex(name => path === `/rig/${name}`) : -1;
+    if (index < 0 || !Array.isArray(lightMaps) || !lightMaps[index]) {
+      throw new Error('Invalid Wavegrid active light map reference.');
+    }
+    config.activeLightMap = lightMaps[index].name;
+  }
   const project = parseProjectFile({
     ...(object(projectFields.extra) ? portableFields(projectFields.extra) : {}),
     wavegrid: 'project',
