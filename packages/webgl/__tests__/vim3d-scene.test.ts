@@ -55,6 +55,19 @@ test('does not read unselected includes', async () => {
   ])).rejects.toThrow("root.vim3d:2: include: no file 'missing.vim3d'");
 });
 
+test.each([
+  ['empty repeat count', 'repeat ""\nadd cube\nend\n', 'repeat <times>, then lines, then end'],
+  ['overflowing repeat count', 'repeat 99999999999999999999\nadd cube\nend\n', 'repeat <times>, then lines, then end'],
+  ['unterminated define', 'define shape\nadd cube\n', 'define with no end']
+])('reports an %s at the source file and line', async (_case, body, diagnostic) => {
+  const result = readSelectedScene([vim3dSceneSource], [
+    file('root.vim3d', 'vim3d 2\ninclude piece.vim3d\n'),
+    file('piece.vim3d', `vim3d 2\n${body}`),
+    companion('root.vim3d')
+  ]).catch(previewOpenError);
+  await expect(result).resolves.toBe(`Could not open preview: piece.vim3d:2: ${diagnostic}`);
+});
+
 test('opens standalone geometry without fixtures and names the missing companion in a notice', async () => {
   const scene = await readSelectedScene([vim3dSceneSource], [
     file('venue.vim3d', 'add cube\n'),
