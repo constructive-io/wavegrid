@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.3.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/jetstream@0.2.0...@wavegrid/jetstream@0.3.0) (2026-12-05)
+
+**Note:** Version bump only for package @wavegrid/jetstream
+
 # 0.2.0 (2026-12-05)
 
 ### Bug Fixes

@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/blocks-scene",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "description": "Constructive Blocks adapter for Wavegrid scene previews",
   "main": "index.js",
   "module": "esm/index.js",
