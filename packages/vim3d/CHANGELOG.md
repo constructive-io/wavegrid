@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.4.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/vim3d@0.3.0...@wavegrid/vim3d@0.4.0) (2026-12-05)
+
+### Features
+
+- **examples:** add Illuminate demo scenes in Vim3D 2 ([#207](https://github.com/constructive-io/wavegrid/issues/207)) ([f53372e](https://github.com/constructive-io/wavegrid/commit/f53372e916d7027d7d3c4d3227b5c5182525e854))
+
 # [0.3.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/vim3d@0.2.0...@wavegrid/vim3d@0.3.0) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/vim3d

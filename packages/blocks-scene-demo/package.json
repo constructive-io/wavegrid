@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/blocks-scene-demo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Standalone Blocks and Wavegrid scene composition demo",
