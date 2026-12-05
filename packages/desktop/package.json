@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/desktop",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": "Dan Lynch <pyramation@gmail.com>",
   "description": "Wavegrid Desktop — a thin Electron shell around the one-brain runtime, with a Constructive Blocks admin UI wrapping the untouched laser UI",
   "private": true,
@@ -26,9 +26,8 @@
     "constructive-blocks"
   ],
   "dependencies": {
-    "@wavegrid/aircraft-lockout": "workspace:*",
-    "@wavegrid/stations": "workspace:*",
     "@base-ui/react": "^1.4.1",
+    "@wavegrid/aircraft-lockout": "workspace:*",
     "@wavegrid/animations": "workspace:*",
     "@wavegrid/discovery": "workspace:*",
     "@wavegrid/doctor": "workspace:*",
@@ -38,6 +37,7 @@
     "@wavegrid/server": "workspace:*",
     "@wavegrid/settings": "workspace:*",
     "@wavegrid/shelly-ui": "workspace:*",
+    "@wavegrid/stations": "workspace:*",
     "@wavegrid/ui": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

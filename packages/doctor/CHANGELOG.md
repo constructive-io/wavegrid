@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.4.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/doctor@1.3.0...@wavegrid/doctor@1.4.0) (2026-12-05)
+
+### Bug Fixes
+
+- make Wavegrid package exports work in Node ([#205](https://github.com/constructive-io/wavegrid/issues/205)) ([e4bfd19](https://github.com/constructive-io/wavegrid/commit/e4bfd195a4832e4577f74083bba9dfb5ff695663))
+
+### Features
+
+- load and transport project-folder plugins safely ([e70676d](https://github.com/constructive-io/wavegrid/commit/e70676d0530a9102a29ce1c2e9dfe513977d000a))
+
 # [1.3.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/doctor@1.2.0...@wavegrid/doctor@1.3.0) (2026-11-22)
 
 ### Features

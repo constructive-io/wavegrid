@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.4.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/settings@1.3.0...@wavegrid/settings@1.4.0) (2026-12-05)
+
+### Bug Fixes
+
+- make Wavegrid package exports work in Node ([#205](https://github.com/constructive-io/wavegrid/issues/205)) ([e4bfd19](https://github.com/constructive-io/wavegrid/commit/e4bfd195a4832e4577f74083bba9dfb5ff695663))
+- preserve existing plugin save-as destinations ([dcc4622](https://github.com/constructive-io/wavegrid/commit/dcc4622bfcf5c839fd36efcf2eeb4bf1781fedc9))
+- reject reserved plugin parameter names ([b2e0bf1](https://github.com/constructive-io/wavegrid/commit/b2e0bf12b36d69551723f17bd2a3f8dd418ea439))
+- restore missing plugins on in-place project saves ([5ed510f](https://github.com/constructive-io/wavegrid/commit/5ed510f3cb72ddd8270feb63f93bd7c8670109e6))
+
+### Features
+
+- load and transport project-folder plugins safely ([e70676d](https://github.com/constructive-io/wavegrid/commit/e70676d0530a9102a29ce1c2e9dfe513977d000a))
+- render project plugin tabs and declarative controls ([827a233](https://github.com/constructive-io/wavegrid/commit/827a2333f08a6feaa7a86ca9aae9b96d7e53e510))
+- **shelly:** smart plug control with burst and wave sequences ([#189](https://github.com/constructive-io/wavegrid/issues/189)) ([0ba747a](https://github.com/constructive-io/wavegrid/commit/0ba747a7e646dbc4d281a85c15aa63229e680dc8))
+
 # [1.3.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/settings@1.2.0...@wavegrid/settings@1.3.0) (2026-11-22)
 
 ### Bug Fixes

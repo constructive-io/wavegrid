@@ -1,0 +1,14 @@
+# Change Log
+
+All notable changes to this project will be documented in this file.
+See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
+
+# 0.2.0 (2026-12-05)
+
+### Bug Fixes
+
+- **webgl:** never fall back to the default grid for vim3d scenes ([#198](https://github.com/constructive-io/wavegrid/issues/198)) ([9e657c0](https://github.com/constructive-io/wavegrid/commit/9e657c0bd516cbd8cd85eb35d058f88abd336206))
+
+### Features
+
+- **vim3d:** load vim3d scene files in the 3D viewer ([#195](https://github.com/constructive-io/wavegrid/issues/195)) ([b3f6223](https://github.com/constructive-io/wavegrid/commit/b3f62231dd37d2e2efbce60560105e8fd39ac16c))

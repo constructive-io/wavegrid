@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/layout",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "author": "Dan Lynch <pyramation@gmail.com>",
   "description": "Config-driven fixture layouts — grids, rings, and filled rings — the single source of truth for cannon geometry",
   "main": "index.js",
@@ -52,8 +52,8 @@
     "laser"
   ],
   "dependencies": {
-    "@wavegrid/fixture-bindings": "workspace:*",
     "@wavegrid/aircraft-lockout": "workspace:*",
+    "@wavegrid/fixture-bindings": "workspace:*",
     "@wavegrid/stations": "workspace:*",
     "confstash": "^0.1.2"
   },

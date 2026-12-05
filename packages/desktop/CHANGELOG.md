@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.4.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/desktop@0.3.0...@wavegrid/desktop@0.4.0) (2026-12-05)
+
+### Features
+
+- **shelly:** smart plug control with burst and wave sequences ([#189](https://github.com/constructive-io/wavegrid/issues/189)) ([0ba747a](https://github.com/constructive-io/wavegrid/commit/0ba747a7e646dbc4d281a85c15aa63229e680dc8))
+
 # [0.3.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/desktop@0.2.0...@wavegrid/desktop@0.3.0) (2026-11-22)
 
 ### Bug Fixes

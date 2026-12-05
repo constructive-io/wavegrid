@@ -1,16 +1,27 @@
 {
   "name": "@wavegrid/scene-viewer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Embeddable Three.js viewer for Wavegrid scene previews",
   "main": "index.js",
   "module": "esm/index.js",
   "types": "index.d.ts",
   "license": "SEE LICENSE IN LICENSE",
   "exports": {
-    ".": { "types": "./index.d.ts", "browser": "./esm/index.js", "default": "./index.js" },
-    "./preview": { "types": "./preview.d.ts", "browser": "./esm/preview.js", "default": "./preview.js" }
+    ".": {
+      "types": "./index.d.ts",
+      "browser": "./esm/index.js",
+      "default": "./index.js"
+    },
+    "./preview": {
+      "types": "./preview.d.ts",
+      "browser": "./esm/preview.js",
+      "default": "./preview.js"
+    }
   },
-  "publishConfig": { "access": "public", "directory": "dist" },
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/constructive-io/wavegrid",
@@ -31,5 +42,8 @@
     "postprocessing": "^6.36.7",
     "three": "^0.170.0"
   },
-  "devDependencies": { "@types/three": "^0.170.0", "makage": "^0.3.0" }
+  "devDependencies": {
+    "@types/three": "^0.170.0",
+    "makage": "^0.3.0"
+  }
 }

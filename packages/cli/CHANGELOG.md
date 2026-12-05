@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.8.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/cli@1.7.0...@wavegrid/cli@1.8.0) (2026-12-05)
+
+### Bug Fixes
+
+- **deps:** bump inquirerer to 4.9.7 ([#179](https://github.com/constructive-io/wavegrid/issues/179)) ([967e41d](https://github.com/constructive-io/wavegrid/commit/967e41d3c0dd8da559f09e6d256564a836960206))
+- **osc:** log unreachable OSC targets instead of crashing the receiver ([#178](https://github.com/constructive-io/wavegrid/issues/178)) ([bdc1c1d](https://github.com/constructive-io/wavegrid/commit/bdc1c1d2e9d5dcda59af8b71eb0ca802076548fb))
+
+### Features
+
+- **shelly:** smart plug control with burst and wave sequences ([#189](https://github.com/constructive-io/wavegrid/issues/189)) ([0ba747a](https://github.com/constructive-io/wavegrid/commit/0ba747a7e646dbc4d281a85c15aa63229e680dc8))
+
 # [1.7.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/cli@1.6.0...@wavegrid/cli@1.7.0) (2026-11-22)
 
 ### Bug Fixes

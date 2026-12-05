@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [1.5.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/server@1.4.0...@wavegrid/server@1.5.0) (2026-12-05)
+
+### Bug Fixes
+
+- sandbox all plugin asset responses with CSP ([c936a70](https://github.com/constructive-io/wavegrid/commit/c936a709068fb126f2c1ce4556822aab7cc6ed65))
+
+### Features
+
+- expose fixture kinds in the shared pattern sandbox ([c37dd48](https://github.com/constructive-io/wavegrid/commit/c37dd4839ac66f45ae33b41224e1ad061289139d))
+- load and transport project-folder plugins safely ([e70676d](https://github.com/constructive-io/wavegrid/commit/e70676d0530a9102a29ce1c2e9dfe513977d000a))
+- sandbox brain pattern previews with shared QuickJS runtime ([93ad39c](https://github.com/constructive-io/wavegrid/commit/93ad39cdc5a3402bf46c8d5555424794328eed70))
+- **shelly:** smart plug control with burst and wave sequences ([#189](https://github.com/constructive-io/wavegrid/issues/189)) ([0ba747a](https://github.com/constructive-io/wavegrid/commit/0ba747a7e646dbc4d281a85c15aa63229e680dc8))
+
 # [1.4.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/server@1.3.0...@wavegrid/server@1.4.0) (2026-11-22)
 
 ### Features

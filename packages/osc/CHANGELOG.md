@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.2.1](https://github.com/constructive-io/wavegrid/compare/@wavegrid/osc@1.2.0...@wavegrid/osc@1.2.1) (2026-12-05)
+
+### Bug Fixes
+
+- **osc:** log unreachable OSC targets instead of crashing the receiver ([#178](https://github.com/constructive-io/wavegrid/issues/178)) ([bdc1c1d](https://github.com/constructive-io/wavegrid/commit/bdc1c1d2e9d5dcda59af8b71eb0ca802076548fb))
+
 # [1.2.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/osc@1.1.0...@wavegrid/osc@1.2.0) (2026-11-22)
 
 ### Features

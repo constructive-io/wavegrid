@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/flight-radar",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "Standalone local aircraft feed explorer and blackout simulator",
@@ -12,8 +12,8 @@
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
-    "@constructive-io/ui": "^0.16.1",
     "@base-ui/react": "^1.0.0",
+    "@constructive-io/ui": "^0.16.1",
     "@wavegrid/aircraft-lockout": "workspace:*",
     "@xyflow/react": "^12.10.0",
     "leaflet": "^1.9.4",

@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/vim3d",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Renderer-independent Vim3D scene conversion for Wavegrid",
   "main": "index.js",
   "module": "esm/index.js",
