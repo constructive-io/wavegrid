@@ -63,7 +63,10 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
   Object.assign(globalThis, globals);
   const container = { clientWidth: 800, clientHeight: 600, appendChild: jest.fn() };
   const preview = (name: string) => previewParsedScene(parseSceneContent({
-    name, camera: [{ name, position: [1, 2, 3], target: [0, 0, 0] }]
+    name,
+    camera: [{ name, position: [1, 2, 3], target: [0, 0, 0] },
+      { name: 'Steep', position: [0, 1, 0], target: [0, 100, 1] }],
+    nodes: [{ mesh: { color: 0, shape: { kind: 'box', size: [30, 4, 40] } } }]
   }));
 
   try {
@@ -77,6 +80,28 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
     expect(viewer.presets[0].name).toBe('After');
     expect(container.appendChild).toHaveBeenCalledTimes(2);
     expect(requestFrame).toHaveBeenCalledTimes(1);
+
+    const orbitConstructor = jest.mocked(OrbitControls);
+    const staticOrbit = orbitConstructor.mock.results[0].value;
+    const staticCamera = orbitConstructor.mock.calls[0][0] as PerspectiveCamera;
+    const sceneDiameter = Math.hypot(30, 4, 40);
+    expect(staticOrbit.minDistance).toBeCloseTo(sceneDiameter * 0.02);
+    expect(staticOrbit.maxDistance).toBeCloseTo(sceneDiameter * 1.25);
+    expect(staticOrbit.dampingFactor).toBe(0.18);
+    viewer.goToPreset('Steep');
+    expect(staticCamera.position.toArray()).toEqual([0, 1, 0]);
+    expect(staticOrbit.target.toArray()).toEqual([0, 100, 1]);
+    const steepDistance = staticCamera.position.distanceTo(staticOrbit.target);
+    expect(staticOrbit.maxDistance).toBeCloseTo(steepDistance);
+    expect(staticOrbit.maxPolarAngle).toBeGreaterThan(Math.PI * 0.95);
+    expect(staticOrbit.target.y + steepDistance * Math.cos(staticOrbit.maxPolarAngle)).toBeGreaterThanOrEqual(0);
+    const [, beginStaticOrbit] = staticOrbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'start');
+    const [, changeStaticOrbit] = staticOrbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'change');
+    beginStaticOrbit();
+    staticCamera.position.y = -1;
+    changeStaticOrbit();
+    expect(staticCamera.position.y).toBe(0);
+    expect(staticOrbit.target.toArray()).toEqual([0, 100, 1]);
 
     const playbackScene = new Scene();
     const venue = new Mesh(new BoxGeometry(30, 4, 40));
@@ -92,14 +117,12 @@ it('mounts one canvas and frame loop, updates the preview and releases them on d
     expect(mockRender).toHaveBeenCalledWith(playbackScene, playbackCamera);
     expect(playbackCamera.aspect).toBe(800 / 600);
 
-    const orbitConstructor = jest.mocked(OrbitControls);
     const [, orbit] = orbitConstructor.mock.results.map(result => result.value);
     const explorationCamera = orbitConstructor.mock.calls[1][0] as PerspectiveCamera;
     const [, beginOrbit] = orbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'start');
     const [, moveOrbit] = orbit.addEventListener.mock.calls.find(([event]: [string]) => event === 'change');
     orbit.update.mockImplementation(moveOrbit);
     beginOrbit();
-    const sceneDiameter = Math.hypot(30, 4, 40);
     expect(orbit.minDistance).toBeCloseTo(sceneDiameter * 0.02);
     expect(orbit.maxDistance).toBeCloseTo(sceneDiameter * 1.25);
     expect(orbit.dampingFactor).toBe(0.18);
