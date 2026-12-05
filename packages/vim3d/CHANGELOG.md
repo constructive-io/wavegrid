@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.5.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/vim3d@0.4.0...@wavegrid/vim3d@0.5.0) (2026-12-05)
+
+### Features
+
+- **webgl:** play Illuminate Vim3D 2 demos in the 3D viewer ([#208](https://github.com/constructive-io/wavegrid/issues/208)) ([6b363cf](https://github.com/constructive-io/wavegrid/commit/6b363cfdcfe4ffef57b9e4ee8f28eb5a1da4930c))
+
 # [0.4.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/vim3d@0.3.0...@wavegrid/vim3d@0.4.0) (2026-12-05)
 
 ### Features

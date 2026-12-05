@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [0.4.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/scene-viewer@0.3.1...@wavegrid/scene-viewer@0.4.0) (2026-12-05)
+
+### Features
+
+- **scene-viewer:** bound orbit and zoom to the scene ([#211](https://github.com/constructive-io/wavegrid/issues/211)) ([5633c5b](https://github.com/constructive-io/wavegrid/commit/5633c5bb302020b090b2870cc77a8a2928e9c80f))
+- **webgl:** play Illuminate Vim3D 2 demos in the 3D viewer ([#208](https://github.com/constructive-io/wavegrid/issues/208)) ([6b363cf](https://github.com/constructive-io/wavegrid/commit/6b363cfdcfe4ffef57b9e4ee8f28eb5a1da4930c))
+
 ## [0.3.1](https://github.com/constructive-io/wavegrid/compare/@wavegrid/scene-viewer@0.3.0...@wavegrid/scene-viewer@0.3.1) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/scene-viewer
