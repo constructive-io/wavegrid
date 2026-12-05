@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import {
   defineSubnet, findDefinition, type Graph, type Node, type NodeDefinition, paramsLayout, paramsSchema,
   paramValues, promoteParam,   type PropDef, SUBNET
@@ -74,7 +76,7 @@ export function encodeAssets(lightMaps?: ProjectFileLightMap[], cards?: PluginCa
     maps[0] = converted.node;
     definitions.push(converted.definition);
   }
-  const cardTypes = new Map<string, string>();
+  const cardTypes = new Set<string>();
   const cardNodes = cards?.map(({ pluginPath, tabId, card }, index) => {
     const fields = card.controls.flatMap((control, order) => control.type === 'button' ? [] : [controlField(control, card.title, order)]);
     const controls = card.controls.map(control => {
@@ -82,15 +84,13 @@ export function encodeAssets(lightMaps?: ProjectFileLightMap[], cards?: PluginCa
       const { default: _default, ...authored } = control;
       return authored;
     });
-    const signature = JSON.stringify(fields);
-    const existing = cardTypes.get(signature);
-    const type = existing ?? `${CARD_PREFIX}${cardTypes.size}`;
+    const type = `${CARD_PREFIX}${createHash('sha256').update(JSON.stringify(fields)).digest('hex')}`;
     const node = instance(`card-${index}`, type, {
       'plugin-path': pluginPath, 'tab-id': tabId, 'card-title': card.title, 'card-controls': controls
     });
-    if (existing !== undefined) return node;
+    if (cardTypes.has(type)) return node;
     const converted = defineAsset(node, fields);
-    cardTypes.set(signature, type);
+    cardTypes.add(type);
     definitions.push(converted.definition);
     return converted.node;
   }) ?? [];

@@ -27,9 +27,10 @@ Light maps are instances of one `wavegrid:light-map` definition. Pass cards as
 `{ pluginPath, tabId, card }` records from validated plugin manifests; the
 `.wavegrid` document contains only plugin paths, and the codec does not read
 manifest files. Cards with the same promoted parameter schema share a stored
-definition. The definition table lives at the graph root; the instances keep
-authored list order when decoded. Older graphs with inline light maps still
-load. Start/stop buttons round-trip as card metadata, not as form parameters.
+definition named from that schema's SHA-256 digest, independent of instance order.
+The definition table lives at the graph root; the instances keep authored list
+order when decoded. Older graphs with numbered card definitions or inline light
+maps still load. Start/stop buttons round-trip as card metadata, not as form parameters.
 
 `storageAssetForm(graph, instance)` returns the generated Blocks form document,
 its JSON Schema and panel layout, and the instance values. The form is derived

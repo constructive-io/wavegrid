@@ -96,6 +96,26 @@ test('stores shared asset definitions and derives editable form fields from prom
   expect(fromStorageGraph(graph).cards?.[1].card.controls[0]).toMatchObject({ default: 0.3 });
 });
 
+test('card definition identity stays stable when another definition is encountered first', () => {
+  const card: PluginCardStorage = { pluginPath: 'plugins/test', tabId: 'main', card: {
+    title: 'Pulse', controls: [{ type: 'toggle', param: 'enabled', default: true }]
+  } };
+  const other = { ...card, card: { ...card.card, title: 'Other' } };
+  const cardNode = (graph: Graph, name: string) =>
+    graph.nodes.find(node => node.name === 'plugins')!.nodes!.find(node => node.name === name)!;
+  const graph = toStorageGraph({ project, cards: [card] });
+  const original = cardNode(graph, 'card-0');
+  const reordered = toStorageGraph({ project, cards: [other, card] });
+  expect(cardNode(reordered, 'card-1').type).toBe(original.type);
+  expect(cardNode(reordered, 'card-0').type).not.toBe(original.type);
+
+  const definition = findDefinition(graph, original)!;
+  definition.name = 'plugin-card-0';
+  original.type = 'wavegrid:plugin-card-0';
+  expect(fromStorageGraph(graph).cards).toEqual([card]);
+  expect(storageAssetForm(graph, original)?.values).toEqual({ enabled: true });
+});
+
 test('a button-only card round-trips without generating a parameter form', () => {
   const cards: PluginCardStorage[] = [{ pluginPath: 'plugins/test', tabId: 'main', card: {
     title: 'Run', controls: [{ type: 'button', label: 'Start', action: 'start' }]
