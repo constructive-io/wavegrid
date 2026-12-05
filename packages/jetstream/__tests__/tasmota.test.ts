@@ -26,3 +26,14 @@ test('omits unavailable metering and rejects an invalid relay response', async (
   await expect(transport.read()).resolves.toEqual({ on: false });
   await expect(transport.read()).rejects.toThrow('missing relay state');
 });
+
+test.each([[0, 'IDLE', false], [1, 'RUNNING', true], ['0', 'ON', false], ['1', 'OFF', true]])(
+  'reads the Status.Power bitmap %p instead of the configured relay label %p',
+  async (power, label, on) => {
+    const request = jest.fn(async () => Response.json({
+      Status: { Power: power }, StatusSTS: { POWER: label }, StatusSNS: { ENERGY: { Power: 21 } }
+    }));
+    const transport = new TasmotaHttpTransport('192.0.2.10', 1000, request);
+    await expect(transport.read()).resolves.toEqual({ on, watts: 21 });
+  }
+);
