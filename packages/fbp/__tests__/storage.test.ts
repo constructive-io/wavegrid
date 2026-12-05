@@ -240,6 +240,53 @@ test('loads a Wavegrid light map whose definition is stored under a foreign defi
   expect(() => fromStorageGraph(stored)).toThrow('Duplicate definition "wavegrid:wavegrid:light-map"');
 });
 
+test.each([
+  ['legacy', 'current'], ['current', 'legacy'], ['legacy', 'legacy'], ['current', 'current']
+])('deduplicates a %s root definition and an equivalent %s nested copy', (rootVersion, nestedVersion) => {
+  const input = { project, scene };
+  const stored = toStorageGraph(input);
+  const current = stored.definitions!.find(definition => definition.name === 'light-map')!;
+  function copy(version: string, reorder = false) {
+    const definition = JSON.parse(JSON.stringify(current)) as typeof current;
+    if (version === 'legacy') {
+      for (const node of definition.graph!.nodes) {
+        if (node.type.startsWith('core:')) node.type = node.type.slice(5);
+      }
+    }
+    if (reorder) {
+      definition.graph!.nodes.reverse().forEach(node => node.props?.reverse());
+      definition.graph!.edges.reverse();
+      definition.props?.reverse();
+    }
+    return definition;
+  }
+  const root = copy(rootVersion);
+  const nested = copy(nestedVersion, true);
+  stored.definitions = stored.definitions!.map(definition => definition === current ? root : definition);
+  stored.definitions.push({
+    context: 'media', category: 'test', name: 'wrapper',
+    graph: { nodes: [], edges: [], definitions: [nested] }
+  });
+  const before = JSON.stringify(stored);
+  expect(fromStorageGraph(stored)).toStrictEqual(input);
+  expect(JSON.stringify(stored)).toBe(before);
+  nested.props!.find(prop => prop.name === 'name')!.default = 'Different map';
+  expect(() => fromStorageGraph(stored)).toThrow('Duplicate definition "wavegrid:wavegrid:light-map"');
+});
+
+test.each([
+  ['wavegrid', 'light-map', 'Missing definition for Wavegrid light map "light-map-0".'],
+  ['wavegrid-plugin-test', 'pulse', 'Invalid Wavegrid card "card-0".']
+])('does not substitute a foreign definition for missing %s:%s', (category, name, message) => {
+  const cards: PluginCardStorage[] = [{ pluginId: 'test', pluginPath: 'plugins/test', tabId: 'main', card: {
+    id: 'pulse', title: 'Pulse', controls: [{ type: 'toggle', param: 'enabled', default: true }]
+  } }];
+  const stored = toStorageGraph({ project, scene, cards });
+  stored.definitions = stored.definitions!.map(definition =>
+    definition.category === category && definition.name === name ? { ...definition, context: 'media' } : definition);
+  expect(() => fromStorageGraph(stored)).toThrow(message);
+});
+
 test('canonicalizes unordered keys and graph order but does not reorder authored arrays', () => {
   const graph = toStorageGraph({ project, scene });
   const reordered = toStorageGraph({ project: { ...project, extraSection: { a: 42, z: true } }, scene });

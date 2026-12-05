@@ -10,7 +10,7 @@ import { parseSceneFile, type SceneFileV1 } from '@wavegrid/scene';
 import { parseProjectFile, type ProjectFile } from '@wavegrid/settings';
 
 import { decodeLightMaps, decodePluginCards, encodeAssets, type PluginCardStorage } from './assets';
-import { composeStorageGraphs, selectStorageGraph } from './composition';
+import { composeStorageGraphs, selectStorageGraph, serializeStorageGraph } from './composition';
 
 export { type PluginCardStorage, storageAssetForm } from './assets';
 export type { StorageFragment } from './composition';
@@ -187,27 +187,45 @@ function readProps(nodes: Node[], name: string, type: string, optional = false):
   }));
 }
 
+function migrateNodes(nodes: Node[], root = false): Node[] {
+  return nodes.map(node => {
+    let type = node.type;
+    switch (type) {
+    case 'wavegrid:section': if (root) type = SUBNET; break;
+    case 'subnet': type = SUBNET; break;
+    case 'graphInput': type = GRAPH_INPUT; break;
+    case 'graphOutput': type = GRAPH_OUTPUT; break;
+    case 'graphProp': type = GRAPH_PROP; break;
+    }
+    return { ...node, type, ...(node.nodes && { nodes: migrateNodes(node.nodes) }) };
+  });
+}
+
+function canonicalDefinition(definition: NodeDefinition): string {
+  return serializeStorageGraph({ nodes: [], edges: [], definitions: [definition] });
+}
+
 function wavegridDefinitions(definitions: NodeDefinition[]): NodeDefinition[] {
   const index = new Map<string, NodeDefinition>();
   function visit(table: NodeDefinition[]) {
     const seen = new Set<string>();
     for (const definition of table) {
-      const nested = definition.graph?.definitions;
+      const graph = definition.graph;
       if (definition.context === 'wavegrid') {
         const key = definitionKey(definition);
         const flat = { ...definition };
-        if (nested) {
-          flat.graph = { ...definition.graph! };
+        if (graph) {
+          flat.graph = { ...graph, nodes: migrateNodes(graph.nodes) };
           delete flat.graph.definitions;
         }
         const existing = index.get(key);
-        if (seen.has(key) || (existing && JSON.stringify(canonicalValue(existing)) !== JSON.stringify(canonicalValue(flat)))) {
+        if (seen.has(key) || (existing && canonicalDefinition(existing) !== canonicalDefinition(flat))) {
           throw new Error(`Duplicate definition "${key}"`);
         }
         seen.add(key);
         if (!existing) index.set(key, flat);
       }
-      if (nested) visit(nested);
+      if (graph?.definitions) visit(graph.definitions);
     }
   }
   visit(definitions);
@@ -215,24 +233,10 @@ function wavegridDefinitions(definitions: NodeDefinition[]): NodeDefinition[] {
 }
 
 function migrateStorageGraph(graph: Graph): Graph {
-  function migrateNodes(nodes: Node[], root = false): Node[] {
-    return nodes.map(node => {
-      let type = node.type;
-      switch (type) {
-      case 'wavegrid:section': if (root) type = SUBNET; break;
-      case 'subnet': type = SUBNET; break;
-      case 'graphInput': type = GRAPH_INPUT; break;
-      case 'graphOutput': type = GRAPH_OUTPUT; break;
-      case 'graphProp': type = GRAPH_PROP; break;
-      }
-      return { ...node, type, ...(node.nodes && { nodes: migrateNodes(node.nodes) }) };
-    });
-  }
   return {
     ...graph,
     nodes: migrateNodes(graph.nodes, true),
-    ...(graph.definitions && { definitions: wavegridDefinitions(graph.definitions).map(def => def.graph
-      ? { ...def, graph: { ...def.graph, nodes: migrateNodes(def.graph.nodes) } } : def) })
+    ...(graph.definitions && { definitions: wavegridDefinitions(graph.definitions) })
   };
 }
 
