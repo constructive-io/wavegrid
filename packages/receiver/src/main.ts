@@ -20,6 +20,7 @@ import { createJetstreamReceiverHandler, directJetstreamExecutor, parseJetstream
 import { DEFAULT_BEYOND_PORT, loadWavegridConfig, type ResolvedConfig } from '@wavegrid/layout';
 import { AIRCRAFT_PUBLIC_KEY_FILE, loadPermitVerifier } from '@wavegrid/lockout-permits';
 import { BeyondOscOutput, createRoutedOutput, FB4OscOutput } from '@wavegrid/osc';
+import { loadBrainAuthenticator } from '@wavegrid/receiver-auth';
 import { openStore } from '@wavegrid/settings';
 import { createShellyReceiverHandler, directShellyExecutor, parseShellyConfig } from '@wavegrid/shelly';
 import * as fs from 'fs';
@@ -83,6 +84,8 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig(), o
   const RAW_SIMULATOR_URL = process.env.SIMULATOR_URL || 'ws://localhost:3000';
   const RECEIVER_KEY = process.env.WG_RECEIVER_KEY || '';
   const SIMULATOR_URL = upstreamUrl(RAW_SIMULATOR_URL, RECEIVER_KEY);
+  const upstream = new URL(SIMULATOR_URL);
+  const upstreamLabel = upstream.origin + upstream.pathname;
   const ALPHA = parseFloat(process.env.RECEIVER_ALPHA || '0.06');
   const FALLBACK_DELAY = parseInt(process.env.FALLBACK_DELAY || '3000', 10);
   const WS_OUTPUT_PORT = process.env.WS_OUTPUT_PORT ? parseInt(process.env.WS_OUTPUT_PORT, 10) : undefined;
@@ -105,7 +108,12 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig(), o
   }
 
   // ─── Input adapter ───
-  const input = new WebSocketInput({ url: SIMULATOR_URL });
+  const caFile = process.env.WG_BRAIN_CA_FILE;
+  const input = new WebSocketInput({
+    url: SIMULATOR_URL,
+    brainAuthenticator: loadBrainAuthenticator(),
+    ca: caFile ? fs.readFileSync(caFile) : undefined
+  });
 
   // ─── Output adapter(s) ───
   const outputs: OutputAdapter[] = [new ConsoleOutput()];
@@ -207,7 +215,7 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig(), o
   console.log('  │   the brain                           │');
   console.log('  ╰──────────────────────────────────────╯');
   console.log('');
-  console.log(`  → Input:  WebSocket @ ${SIMULATOR_URL}`);
+  console.log(`  → Input:  WebSocket @ ${upstreamLabel}`);
   console.log(`  → Output: ${outputLabels.join(' + ')}`);
   console.log(`  → Alpha: ${ALPHA}  Fallback delay: ${FALLBACK_DELAY}ms`);
   console.log(`  → Layout: ${layout.name} (${layout.topology}, ${NUM_CANNONS} cannons) · ${RUN_MODE} mode`);
@@ -279,7 +287,7 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig(), o
     });
   }
 
-  logToFile('INFO', `Receiver started — ${SIMULATOR_URL}, ${NUM_CANNONS} cannons (${GRID_COLUMNS} cols)`);
+  logToFile('INFO', `Receiver started — ${upstreamLabel}, ${NUM_CANNONS} cannons (${GRID_COLUMNS} cols)`);
   console.log(`  → Log file: ${LOG_FILE}`);
 
   const stop = () => {

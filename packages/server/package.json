@@ -48,6 +48,7 @@
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/lockout-permits": "workspace:*",
     "@wavegrid/pool": "workspace:*",
+    "@wavegrid/receiver-auth": "workspace:*",
     "@wavegrid/sandbox": "workspace:*",
     "@wavegrid/scene": "workspace:*",
     "@wavegrid/settings": "workspace:*",
@@ -57,6 +58,7 @@
     "ws": "^8.18.0"
   },
   "devDependencies": {
+    "@wavegrid/receiver": "workspace:*",
     "@types/ws": "^8.5.13",
     "makage": "^0.3.0"
   },

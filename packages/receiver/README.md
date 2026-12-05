@@ -63,6 +63,9 @@ receiver.start();
 | Env | Default | Description |
 |-----|---------|-------------|
 | `SIMULATOR_URL` | `ws://localhost:3000` | Upstream WebSocket |
+| `WG_BRAIN_AUTH` | `off` | Set to `required` on the receiver and brain to authenticate the brain before accepting any upstream messages |
+| `WG_BRAIN_AUTH_SECRET` / `WG_BRAIN_AUTH_SECRET_FILE` | — | Set exactly one in required mode. Both machines must use the same brain authentication secret |
+| `WG_BRAIN_CA_FILE` | — | Optional PEM CA file on the receiver for a private TLS deployment; hostname verification still applies |
 | `RECEIVER_ALPHA` | `0.06` | Low-pass filter smoothing (lower = smoother) |
 | `FALLBACK_DELAY` | `3000` | ms before switching to sine fallback |
 | `WS_OUTPUT_PORT` | — | Optional WebSocket relay output port |
@@ -74,6 +77,30 @@ receiver.start();
 | `DEBUG_OSC` | — | Set to `1` to log all OSC messages |
 | `FB4_HOST` | — | Quick single-target FB4 OSC host |
 | `FB4_PORT` | `8000` | FB4 OSC port |
+
+### Authenticate a remote brain
+
+1. Put the brain behind a trusted HTTPS reverse proxy with WebSocket upgrades
+   enabled. Configure the proxy's TLS certificate/key there, and bind the brain
+   to loopback (or otherwise keep its plain HTTP backend off the LAN). The proxy
+   must forward the WebSocket upgrade request and response headers unmodified.
+2. Set `WG_BRAIN_AUTH=required` and provision the same dedicated, random secret
+   on the brain and each receiver that trusts it. For example, generate the
+   secret with `openssl rand -hex 32` and deliver it through a secret manager or
+   protected local files referenced by `WG_BRAIN_AUTH_SECRET_FILE`. Do not
+   reuse `WG_RECEIVER_KEY` or put the secret in source, FBP graphs, or
+   `.wavegrid` projects.
+3. Point the receiver at the certificate's hostname using
+   `wavegrid receiver --server wss://brain.example.net` (or set `SIMULATOR_URL`
+   when starting the receiver directly). Use an explicit URL for this setup;
+   LAN discovery still advertises the brain's HTTP listener.
+
+An opted-in receiver rejects plain `ws://` and refuses missing or invalid
+proofs before dispatching any state, hardware or extension messages. A failed
+handshake is treated like a disconnected upstream, so reconnection and local
+fallback behavior are unchanged. The existing receiver key still authenticates
+the receiver to the brain; the new proof authenticates the brain in the other
+direction. Receivers not opted in continue to work as before.
 
 ## Built-in Adapters
 
