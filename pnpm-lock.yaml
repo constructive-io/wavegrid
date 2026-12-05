@@ -424,8 +424,8 @@ importers:
   packages/fbp:
     dependencies:
       '@fbp/spec':
-        specifier: 1.5.0
-        version: 1.5.0
+        specifier: 2.0.0
+        version: 2.0.0
       '@vim3d/core':
         specifier: 0.2.5
         version: 0.2.5
@@ -2281,8 +2281,11 @@ packages:
       }
     engines: { node: ^18.18.0 || ^20.9.0 || >=21.1.0 }
 
-  '@fbp/spec@1.5.0':
-    resolution: {integrity: sha512-AtHmSQZBsVrmKB9buW7yJSoza0gdd6j98DEsB0+d0J1T9aiUZVNr5WJUr+1T+lvz6lM+Vrb8pWjZFFxVnpMqpw==}
+  '@fbp/spec@2.0.0':
+    resolution: {integrity: sha512-jge8aRTQChw+h9ZGzTCVZiYV9Ub73I1J+LVKoMGtv01rcNqj1SxvRg1sPKA3XBI2JlYcPSHLg5gm8YFBcHQcqw==}
+
+  '@fbp/tree@0.3.0':
+    resolution: {integrity: sha512-rSaoTJro3TqgUS3oKJotW/iZ+N1FxOX+0pwVLZAK4IB8sVoWDAlkYFyMeoqWz2c+l3Q051naSi4hEkpt589JIA==}
 
   '@floating-ui/core@1.8.0':
     resolution:
@@ -2962,6 +2965,10 @@ packages:
       {
         integrity: sha512-9zESzOO5aDByvhIAsOy9TbpZ0Ur2AJbUI7UT73kcUTS2mxAMHOBaa1st/jAymNoCtvrit99kkzT1FZuXVcgfIQ==,
       }
+
+  '@noble/hashes@1.8.0':
+    resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
+    engines: {node: ^14.21.3 || >=16}
 
   '@nodelib/fs.scandir@2.1.5':
     resolution:
@@ -13034,9 +13041,14 @@ snapshots:
       '@eslint/core': 0.17.0
       levn: 0.4.1
 
-  '@fbp/spec@1.5.0':
+  '@fbp/spec@2.0.0':
     dependencies:
+      '@fbp/tree': 0.3.0
       schema-typescript: 0.14.6
+
+  '@fbp/tree@0.3.0':
+    dependencies:
+      '@noble/hashes': 1.8.0
 
   '@floating-ui/core@1.8.0':
     dependencies:
@@ -13607,6 +13619,8 @@ snapshots:
       '@emnapi/core': 1.4.5
       '@emnapi/runtime': 1.4.5
       '@tybys/wasm-util': 0.9.0
+
+  '@noble/hashes@1.8.0': {}
 
   '@nodelib/fs.scandir@2.1.5':
     dependencies:

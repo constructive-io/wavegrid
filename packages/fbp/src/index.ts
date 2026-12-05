@@ -1,5 +1,6 @@
 import {
-  type Edge, type Graph, GRAPH_INPUT, GRAPH_OUTPUT, isRef, type Node, type NodeDefinition, type PropValue, relativeRef, resolveRef
+  type Edge, type Graph, GRAPH_INPUT, GRAPH_OUTPUT, GRAPH_PROP, hoistDefinitions, isRef,
+  type Node, type NodeDefinition, type PropValue, relativeRef, resolveRef, SUBNET
 } from '@fbp/spec';
 import {
   BUILTIN_CONTEXTS, type CompiledScene, type CompileOptions, fromStorageGraph as fromVim3dStorageGraph, type Result, type StorageGraph,
@@ -72,7 +73,7 @@ function canonicalEdgeKey({ src, dst, channel }: Edge): string {
 
 function subnet(name: string, nodes: Node[], edges: Edge[] = []): Node {
   return {
-    name, type: 'wavegrid:section', context: 'wavegrid',
+    name, type: SUBNET, context: 'wavegrid',
     nodes: nodes.sort((a, b) => compare(a.name, b.name)),
     edges: edges.sort((a, b) => compare(canonicalEdgeKey(a), canonicalEdgeKey(b)))
   };
@@ -145,7 +146,6 @@ export function toStorageGraph(
     subnet('rig', [...rigNodes, ...maps], rigEdges), subnet('show', [show])
   ];
   const definitions = [
-    definition('wavegrid:section', []),
     ...assetDefinitions,
     ...[...rigNodes, ...outNodes, show, assets].filter(n => n.type.startsWith('wavegrid:')).map(n => definition(
       n.type,
@@ -165,7 +165,7 @@ function uniqueNode(nodes: Node[], name: string, optional = false): Node | undef
 
 function section(graph: Graph, name: string): Node[] {
   const root = uniqueNode(graph.nodes, name);
-  if (root?.type !== 'wavegrid:section' || !Array.isArray(root.nodes)) {
+  if (root?.type !== SUBNET || !Array.isArray(root.nodes)) {
     throw new Error(`Expected Wavegrid graph section /${name}.`);
   }
   return root.nodes;
@@ -187,8 +187,32 @@ function readProps(nodes: Node[], name: string, type: string, optional = false):
   }));
 }
 
-export function fromStorageGraph(graph: Graph): WavegridStorage {
-  if (!Array.isArray(graph?.nodes)) throw new Error('Expected an FBP storage graph.');
+function migrateStorageGraph(graph: Graph): Graph {
+  function migrateNodes(nodes: Node[], root = false): Node[] {
+    return nodes.map(node => {
+      let type = node.type;
+      switch (type) {
+      case 'wavegrid:section': if (root) type = SUBNET; break;
+      case 'subnet': type = SUBNET; break;
+      case 'graphInput': type = GRAPH_INPUT; break;
+      case 'graphOutput': type = GRAPH_OUTPUT; break;
+      case 'graphProp': type = GRAPH_PROP; break;
+      }
+      return { ...node, type, ...(node.nodes && { nodes: migrateNodes(node.nodes) }) };
+    });
+  }
+  const flat = hoistDefinitions(graph);
+  return {
+    ...flat,
+    nodes: migrateNodes(flat.nodes, true),
+    ...(flat.definitions && { definitions: flat.definitions.map(def => def.graph
+      ? { ...def, graph: { ...def.graph, nodes: migrateNodes(def.graph.nodes) } } : def) })
+  };
+}
+
+export function fromStorageGraph(stored: Graph): WavegridStorage {
+  if (!Array.isArray(stored?.nodes)) throw new Error('Expected an FBP storage graph.');
+  const graph = migrateStorageGraph(stored);
   const rig = section(graph, 'rig');
   const projectFields = readProps(rig, 'project', 'wavegrid:project')!;
   const sceneFields = readProps(rig, 'scene', 'wavegrid:scene', true);
@@ -236,6 +260,7 @@ export interface CombinedStorage extends WavegridStorage {
 const VIM3D_ROOTS = ['obj', 'ch', 'geo', 'audio'];
 const WAVEGRID_ROOTS = new Set(['rig', 'out', 'show', 'plugins']);
 const VIM3D_ROOT_PREFIX = 'vim3d:';
+const VIM3D_SUBNET = 'subnet';
 
 function renameVim3dRoots(graph: StorageGraph, rename: (name: string) => string): StorageGraph {
   return {
@@ -252,7 +277,7 @@ export function toCombinedStorageGraph({ vim3d, ...wavegrid }: CombinedStorage):
   const vim3dGraph = toVim3dStorageGraph(vim3d);
   const missingRoots = VIM3D_ROOTS.filter(name => !vim3dGraph.nodes.some(node => node.name === name));
   const vim3dFragment = renameVim3dRoots(
-    { ...vim3dGraph, nodes: [...vim3dGraph.nodes, ...missingRoots.map(name => ({ name, type: 'subnet', nodes: [], edges: [] }))] },
+    { ...vim3dGraph, nodes: [...vim3dGraph.nodes, ...missingRoots.map(name => ({ name, type: VIM3D_SUBNET, nodes: [], edges: [] }))] },
     name => WAVEGRID_ROOTS.has(name) ? VIM3D_ROOT_PREFIX + name : name
   );
   return composeStorageGraphs(
@@ -269,7 +294,7 @@ function withEmptyVim3dContexts(graph: StorageGraph, options?: Pick<CompileOptio
     ...graph.edges.flatMap(({ src, dst }) => [src.node, dst.node])
   ]);
   for (const node of graph.nodes) {
-    if (node.type === 'subnet' && !occupied.has(node.name) && /^[a-z][a-z0-9_-]*$/.test(node.name)
+    if (node.type === VIM3D_SUBNET && !occupied.has(node.name) && /^[a-z][a-z0-9_-]*$/.test(node.name)
       && node.nodes?.length === 0 && node.edges?.length === 0) {
       // An inert registration keeps the empty list visible to output plugins.
       contexts.push({ name: node.name, stage: 'evaluate', nodeTypes: [] });

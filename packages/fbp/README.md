@@ -46,9 +46,9 @@ from promoted parameters, not stored in place of the graph. Assets with no
 promoted parameters, such as button-only cards, return no form. This package does
 not render the form or change the existing plugin controls in the app.
 
-FBP 1.5.0 and Vim3D still use bare names for reserved boundary types. The
-authored Wavegrid asset types are category-qualified; reserved types remain
-unchanged for compatibility with those versions.
+Wavegrid writes FBP 2.0: structural nodes use `core:subnet`, `core:graphInput`,
+`core:graphOutput` and `core:graphProp`, with one root definition table.
+The reader migrates older Wavegrid sections and bare structural types in memory.
 
 ## Combine with Vim3D
 
@@ -74,11 +74,16 @@ Vim3D's transient view state is not stored. The hash is a SHA-256 digest of
 the canonical JSON (requires Web Crypto); changing declaration order does not
 change it, but changing authored content does.
 
+Vim3D 0.2.5 still reads and writes the old bare structural types. The combined
+codec keeps that fragment in Vim3D's native format to preserve round trips;
+the full combined graph does not validate against the FBP 2.0 schema yet.
+
 `composeStorageGraphs(name, ...fragments)` takes FBP fragments with a named
 context and distinct roots, and `selectStorageGraph(graph, context)` extracts
 the roots, definitions and internal links for a context. Root `context` tags
 identify the owning fragment. This composes storage; it does not create or
 execute dataflow between product contexts.
 
-Tests validate both standalone and combined graphs against the Draft 7 schema
-published at `@fbp/spec/graph.schema.json` in `@fbp/spec@1.5.0`.
+Tests validate standalone graphs and the Wavegrid part of combined graphs
+against the Draft 7 schema published at `@fbp/spec/graph.schema.json` in
+`@fbp/spec@2.0.0`.

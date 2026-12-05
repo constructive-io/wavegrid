@@ -1,4 +1,4 @@
-import { findDefinition, type Graph, setParam } from '@fbp/spec';
+import { checkTypes, findDefinition, type Graph, setParam } from '@fbp/spec';
 import schema from '@fbp/spec/graph.schema.json';
 import type { SceneFileV1 } from '@wavegrid/scene';
 import type { ProjectFile } from '@wavegrid/settings';
@@ -74,6 +74,8 @@ test('stores shared asset definitions and derives editable form fields from prom
   const input = { project: { ...project, lightMaps: [firstMap, { ...firstMap, name: 'another', physicalLights: [0, 1] }] }, cards };
   const graph = JSON.parse(JSON.stringify(toStorageGraph(input))) as Graph;
   if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));
+  expect(checkTypes(graph)).toEqual([]);
+  expect(graph.definitions?.filter(def => def.graph).every(def => def.graph!.definitions === undefined)).toBe(true);
   const rig = graph.nodes.find(node => node.name === 'rig')!.nodes!;
   const pluginNodes = graph.nodes.find(node => node.name === 'plugins')!.nodes!;
   const maps = rig.filter(node => node.type === 'wavegrid:light-map');
@@ -173,13 +175,36 @@ test('round-trips authored project and scene data through valid FBP JSON', () =>
   const rig = graph.nodes.find(node => node.name === 'rig')!;
   const out = graph.nodes.find(node => node.name === 'out')!;
   expect(rig.nodes).toContainEqual(expect.objectContaining({
-    name: 'layout-output', type: 'graphOutput', props: [{ name: 'dataType', value: 'object' }, { name: 'portName', value: 'layout' }]
+    name: 'layout-output', type: 'core:graphOutput', props: [{ name: 'dataType', value: 'object' }, { name: 'portName', value: 'layout' }]
   }));
   expect(out.nodes).toContainEqual(expect.objectContaining({
-    name: 'layout-input', type: 'graphInput', props: [{ name: 'dataType', value: 'object' }, { name: 'portName', value: 'layout' }]
+    name: 'layout-input', type: 'core:graphInput', props: [{ name: 'dataType', value: 'object' }, { name: 'portName', value: 'layout' }]
   }));
   expect(rig.edges).toEqual([{ src: { node: 'rig-config', port: 'layout' }, dst: { node: 'layout-output', port: 'value' } }]);
   expect(out.edges).toEqual([{ src: { node: 'layout-input', port: 'value' }, dst: { node: 'output-config', port: 'layout' } }]);
+});
+
+test('reads FBP 1.x sections and bare boundaries without mutating storage', () => {
+  const input = { project, scene };
+  const modern = toStorageGraph(input);
+  const legacy = JSON.parse(JSON.stringify(modern)) as Graph;
+  legacy.definitions!.push({ context: 'wavegrid', category: 'wavegrid', name: 'section', props: [] });
+  for (const root of legacy.nodes) {
+    root.type = 'wavegrid:section';
+    for (const child of root.nodes ?? []) {
+      if (child.type.startsWith('core:')) child.type = child.type.slice(5);
+    }
+  }
+  for (const definition of legacy.definitions!) {
+    for (const child of definition.graph?.nodes ?? []) {
+      if (child.type.startsWith('core:')) child.type = child.type.slice(5);
+    }
+  }
+  const before = JSON.stringify(legacy);
+  expect(validate(legacy)).toBe(false);
+  expect(fromStorageGraph(legacy)).toStrictEqual(input);
+  expect(toStorageGraph(fromStorageGraph(legacy))).toEqual(modern);
+  expect(JSON.stringify(legacy)).toBe(before);
 });
 
 test('canonicalizes unordered keys and graph order but does not reorder authored arrays', () => {

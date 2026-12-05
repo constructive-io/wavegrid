@@ -62,10 +62,11 @@ function reverseNodes(nodes: Node[]): Node[] {
   }));
 }
 
-test('one valid graph restores both source documents and the compiled Vim3D scene', () => {
+test('one graph restores both source documents and the compiled Vim3D scene', () => {
   const vim3d = compile();
   const graph = JSON.parse(serializeStorageGraph(toCombinedStorageGraph({ project, scene, vim3d }))) as Graph;
-  if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));
+  const wavegrid = selectStorageGraph(graph, 'wavegrid');
+  if (!validate(wavegrid)) throw new Error(JSON.stringify(validate.errors));
   expect(graph).not.toHaveProperty('version');
   expect(graph.nodes.map(({ name }) => name)).toEqual(['@scene', 'audio', 'ch', 'geo', 'obj', 'out', 'plugins', 'rig', 'show']);
   expect(graph.edges.map(({ src, dst }) => [src.node, dst.node])).toEqual([
@@ -77,6 +78,20 @@ test('one valid graph restores both source documents and the compiled Vim3D scen
   expect(value(evaluateFrame(decoded.vim3d, 0))).toEqual(value(evaluateFrame(vim3d, 0)));
   expect(serializeVim3dStorageGraph(toVim3dStorageGraph(decoded.vim3d))).toBe(serializeVim3dStorageGraph(toVim3dStorageGraph(vim3d)));
   expect(serializeStorageGraph(toCombinedStorageGraph(decoded))).toBe(serializeStorageGraph(graph));
+});
+
+test('Vim3D 0.2.5 still emits bare boundary types rejected by FBP 2.0', () => {
+  const vim3d = compile();
+  const native = toVim3dStorageGraph(vim3d);
+  expect(native.nodes.find(node => node.name === 'ch')).toMatchObject({
+    type: 'subnet', nodes: expect.arrayContaining([expect.objectContaining({ type: 'graphOutput' })])
+  });
+  for (const graph of [native, toCombinedStorageGraph({ project, vim3d })]) {
+    expect(validate(graph)).toBe(false);
+    expect(validate.errors).toContainEqual(expect.objectContaining({
+      instancePath: expect.stringMatching(/^\/nodes\/\d+\/type$/), keyword: 'pattern'
+    }));
+  }
 });
 
 test('canonical bytes and SHA-256 ignore graph reordering and Vim3D view state', async () => {
@@ -125,13 +140,13 @@ test('combined graphs keep asset definitions at the root and hash them independe
 
 test('a separate provider owns its roots, and colliding root names are rejected', () => {
   const waveAndVim = toCombinedStorageGraph({ project, vim3d: compile() });
-  const additional = { context: 'media', nodes: [{ name: 'assets', type: 'subnet', nodes: [] }], edges: [] };
+  const additional = { context: 'media', nodes: [{ name: 'assets', type: 'core:subnet', nodes: [] }], edges: [] };
   const fragments = ['wavegrid', 'vim3d'].map(context => ({ ...selectStorageGraph(waveAndVim, context), context }));
   const combined = composeStorageGraphs(project.name, ...fragments, additional);
   expect(selectStorageGraph(combined, 'media').nodes.map(({ name }) => name)).toEqual(['assets']);
   expect(value(fromCombinedStorageGraph(combined)).project).toStrictEqual(project);
   expect(() => composeStorageGraphs(project.name, ...fragments, {
-    ...additional, nodes: [{ name: 'obj', type: 'subnet' }]
+    ...additional, nodes: [{ name: 'obj', type: 'core:subnet' }]
   })).toThrow('Duplicate FBP root "/obj"');
 });
 
@@ -203,8 +218,8 @@ test('restores without unused host extensions and retains their empty lists for 
 test('canonicalizes definition graphs recursively before serializing or hashing', async () => {
   if (!globalThis.crypto) Object.defineProperty(globalThis, 'crypto', { value: webcrypto });
   const nodes = [
-    { name: 'a', type: 'graphProp', props: [{ name: 'default', value: [2, 1] }, { name: 'propName', value: 'list' }] },
-    { name: 'b', type: 'graphOutput' }
+    { name: 'a', type: 'core:graphProp', props: [{ name: 'default', value: [2, 1] }, { name: 'propName', value: 'list' }] },
+    { name: 'b', type: 'core:graphOutput' }
   ];
   const definition = (graph: Graph) => ({ context: 'media', category: 'test', name: 'composite', graph });
   const wrap = (inner: Node[]): Graph => ({
