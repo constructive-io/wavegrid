@@ -627,6 +627,9 @@ importers:
       '@wavegrid/osc':
         specifier: workspace:*
         version: link:../osc/dist
+      '@wavegrid/receiver-auth':
+        specifier: workspace:*
+        version: link:../receiver-auth/dist
       '@wavegrid/sandbox':
         specifier: workspace:*
         version: link:../sandbox/dist
@@ -646,6 +649,13 @@ importers:
       '@types/ws':
         specifier: ^8.5.13
         version: 8.18.1
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
+  packages/receiver-auth:
+    devDependencies:
       makage:
         specifier: ^0.3.0
         version: 0.3.1
@@ -737,6 +747,9 @@ importers:
       '@wavegrid/pool':
         specifier: workspace:*
         version: link:../pool/dist
+      '@wavegrid/receiver-auth':
+        specifier: workspace:*
+        version: link:../receiver-auth/dist
       '@wavegrid/sandbox':
         specifier: workspace:*
         version: link:../sandbox/dist
@@ -762,6 +775,9 @@ importers:
       '@types/ws':
         specifier: ^8.5.13
         version: 8.18.1
+      '@wavegrid/receiver':
+        specifier: workspace:*
+        version: link:../receiver/dist
       makage:
         specifier: ^0.3.0
         version: 0.3.1

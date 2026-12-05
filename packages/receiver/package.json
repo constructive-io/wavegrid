@@ -44,6 +44,7 @@
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/lockout-permits": "workspace:*",
     "@wavegrid/osc": "workspace:*",
+    "@wavegrid/receiver-auth": "workspace:*",
     "@wavegrid/sandbox": "workspace:*",
     "@wavegrid/settings": "workspace:*",
     "@wavegrid/shelly": "workspace:*",

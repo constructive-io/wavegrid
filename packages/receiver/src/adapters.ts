@@ -8,6 +8,9 @@
  */
 
 import type { ProjectorControl, ProjectorCueCommand } from '@wavegrid/osc';
+import {
+  BRAIN_AUTH_CHALLENGE, BRAIN_AUTH_PROOF, type BrainAuthenticator, createBrainChallenge
+} from '@wavegrid/receiver-auth';
 import { EventEmitter } from 'events';
 
 import { CannonState } from './filter';
@@ -194,13 +197,20 @@ export class WebSocketInput extends EventEmitter implements InputAdapter {
   private ws: import('ws').WebSocket | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectInterval: number;
+  private brainAuthenticator?: BrainAuthenticator;
+  private ca?: Buffer;
   private _connected = false;
   private _running = false;
 
-  constructor(opts: { url: string; reconnectInterval?: number }) {
+  constructor(opts: { url: string; reconnectInterval?: number; brainAuthenticator?: BrainAuthenticator; ca?: Buffer }) {
     super();
+    if ((opts.brainAuthenticator || opts.ca) && new URL(opts.url).protocol !== 'wss:') {
+      throw new Error('Brain authentication and custom CAs require a wss:// upstream URL');
+    }
     this.url = opts.url;
     this.reconnectInterval = opts.reconnectInterval ?? 2000;
+    this.brainAuthenticator = opts.brainAuthenticator;
+    this.ca = opts.ca;
   }
 
   get connected(): boolean { return this._connected; }
@@ -237,17 +247,40 @@ export class WebSocketInput extends EventEmitter implements InputAdapter {
     const { WebSocket } = require('ws') as typeof import('ws');
 
     try {
-      const socket = new WebSocket(this.url);
+      const authenticator = this.brainAuthenticator;
+      const challenge = authenticator && createBrainChallenge();
+      let brainVerified = !authenticator;
+      const socket = new WebSocket(this.url, {
+        ...(challenge ? {
+          headers: { [BRAIN_AUTH_CHALLENGE]: challenge },
+          handshakeTimeout: 5000,
+          rejectUnauthorized: true
+        } : {}),
+        ...(this.ca ? { ca: this.ca, rejectUnauthorized: true } : {})
+      });
       this.ws = socket;
+
+      if (authenticator && challenge) {
+        socket.once('upgrade', response => {
+          const proof = response.headers[BRAIN_AUTH_PROOF];
+          try {
+            brainVerified = typeof proof === 'string' && authenticator.verify(challenge, proof);
+          } catch {
+            brainVerified = false;
+          }
+          if (!brainVerified) socket.terminate();
+        });
+      }
 
       socket.on('open', () => {
         if (this.ws !== socket) return;
+        if (!brainVerified) { socket.terminate(); return; }
         this._connected = true;
         this.emit('connected');
       });
 
       socket.on('message', (raw) => {
-        if (this.ws !== socket) return;
+        if (this.ws !== socket || !this._connected) return;
         try {
           const msg = JSON.parse(raw.toString());
           if (msg.type === 'state' && Array.isArray(msg.grid)) {
