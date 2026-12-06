@@ -31,6 +31,17 @@ const DEFAULT_CONFIG: SandboxConfig = {
   loadBudgetMs: 2000
 };
 
+/**
+ * Milliseconds of CPU time used by this thread when the runtime reports it
+ * (Node's `process.threadCpuUsage`), so time the OS spends running other
+ * work does not count against a pattern's budget. Falls back to wall clock.
+ */
+type ThreadCpu = () => { user: number; system: number };
+const threadCpu = (globalThis as { process?: { threadCpuUsage?: ThreadCpu } }).process?.threadCpuUsage;
+const budgetClock: () => number = typeof threadCpu === 'function'
+  ? () => { const u = threadCpu(); return (u.user + u.system) / 1000; }
+  : () => Date.now();
+
 export interface PatternMeta {
   name?: string;
   params?: Record<string, { default: unknown }>;
@@ -97,14 +108,14 @@ export async function createSandboxEngine(
 
   function evalVoid(code: string, budgetMs: number): void {
     if (!vm) throw new Error('VM not initialised');
-    deadline = Date.now() + budgetMs;
+    deadline = budgetClock() + budgetMs;
     const handle = unwrap(vm.evalCode(code));
     handle.dispose();
   }
 
   function evalVal(code: string, budgetMs: number): unknown {
     if (!vm) throw new Error('VM not initialised');
-    deadline = Date.now() + budgetMs;
+    deadline = budgetClock() + budgetMs;
     const handle = unwrap(vm.evalCode(code));
     const v = vm.dump(handle);
     handle.dispose();
@@ -139,7 +150,7 @@ export async function createSandboxEngine(
     runtime = QuickJS.newRuntime();
     runtime.setMemoryLimit(cfg.memLimit);
     runtime.setMaxStackSize(cfg.stackLimit);
-    runtime.setInterruptHandler(() => Date.now() > deadline);
+    runtime.setInterruptHandler(() => budgetClock() > deadline);
 
     vm = runtime.newContext();
 
@@ -161,7 +172,7 @@ export async function createSandboxEngine(
     try {
       evalVoid('var __expr = (' + stripped.replace(/;\s*$/, '') + '\n);', cfg.loadBudgetMs);
     } catch (error) {
-      if (Date.now() > deadline) throw error;
+      if (budgetClock() > deadline) throw error;
       evalVoid('var __expr = null;', cfg.loadBudgetMs);
     }
     const wrapped =

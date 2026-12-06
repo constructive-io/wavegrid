@@ -59,6 +59,20 @@ describe('shared pattern sandbox', () => {
     expect(performance.now() - start).toBeLessThan(1000);
   });
 
+  it('does not charge time the thread spends off-CPU to the render budget', async () => {
+    if (typeof process.threadCpuUsage !== 'function') return;
+    const logs: string[] = [];
+    const idle = new Int32Array(new SharedArrayBuffer(4));
+    engine.dispose();
+    engine = await createSandboxEngine(layout, {}, (m) => {
+      logs.push(m);
+      if (m === 'wait') Atomics.wait(idle, 0, 0, 30);
+    });
+    engine.loadPattern(`({ render(ctx) { ctx.log('wait'); var x = 0; for (var i = 0; i < 20000; i++) x += i; ctx.fill(10, 20, x > 0 ? 30 : 0); } })`);
+    expect(engine.renderFrame(0, 0, 1)?.[0]).toEqual({ h: 10, s: 20, b: 30 });
+    expect(logs.filter(m => m.startsWith('render error'))).toEqual([]);
+  });
+
   it('rejects syntax errors and missing render functions', () => {
     expect(() => engine.loadPattern('({')).toThrow();
     expect(() => engine.loadPattern('({ meta: {} })')).toThrow(/render/);
