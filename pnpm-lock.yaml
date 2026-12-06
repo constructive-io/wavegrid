@@ -701,6 +701,9 @@ importers:
       '@wavegrid/tablet-controller':
         specifier: workspace:*
         version: link:../tablet-controller/dist
+      '@wavegrid/vim3d':
+        specifier: workspace:*
+        version: link:../vim3d/dist
       postprocessing:
         specifier: ^6.36.7
         version: 6.39.1(three@0.170.0)

@@ -1,6 +1,9 @@
 import { check, expand, type ExpandedLine, findCommand, type ParseOptions, type Problem } from '@vim3d/parser';
 import { type ParsedSceneContent, type ParsedSceneFile, parseSceneContent, parseSceneFile, type SceneFileV1, type SceneNode, type SceneView, type Vector3 } from '@wavegrid/scene';
 
+export type { AimForClearance, AimForClearanceInput, AimForClearanceResult, ResolvedFixtureAim, ResolveFixtureAimOptions } from './fixture-aim';
+export { resolveFixtureAim } from './fixture-aim';
+
 type Basis = [Vector3, Vector3, Vector3];
 type Mesh = NonNullable<SceneNode['mesh']>;
 interface Geometry {

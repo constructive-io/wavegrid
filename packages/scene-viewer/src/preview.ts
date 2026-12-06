@@ -10,5 +10,5 @@ export {
   type TimeOfDay
 } from './installation/BeamState';
 export { DEFAULT_PROJECT, resolveInstallationPreview } from './installation/ProjectLayout';
-export { previewParsedScene, type PreviewScene } from './scene/ScenePreview';
+export { type PreviewAimOptions, previewParsedScene, type PreviewScene } from './scene/ScenePreview';
 export { tabletActionAtUv, tabletScreen } from './scene/TabletScreen';

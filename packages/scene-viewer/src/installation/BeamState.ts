@@ -1,4 +1,5 @@
 import type { FixtureKind } from '@wavegrid/layout/client';
+import type { Vector3 } from '@wavegrid/scene';
 
 export interface BeamState {
   id: number;
@@ -38,6 +39,7 @@ export interface BeamFixture {
   col: number;
   label?: string;
   kind?: FixtureKind;
+  direction?: Vector3;
 }
 
 export const FT = 0.3048;

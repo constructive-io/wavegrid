@@ -46,6 +46,18 @@ Wavegrid world vectors are `[x, y, z]` in metres, Y up; node rotations are local
 | `camera` | Optional ordered list of `{ name, position, target }` views. Panes can select by exact name (first match) or zero-based index. The first view opens initially; omit the list for auto-framing. | `add camera`, `name`, `position`, `camera lookat`, and `view camera` to select the initial view. Wavegrid v1 does not expose Vim3D's camera up vector, FOV or clipping options. |
 | `environment.groundColor` | Optional tint for the viewer's ground plane; day/dusk/night lighting and fog remain viewer controls. | A flat mesh with `diffuse` can depict the ground. Vim3D's background and explicit lights are separate concepts and aren't imported by Wavegrid v1. |
 
+### Preview fixture aim
+
+A named entry in an explicit `layout.fixtures` array can include
+`"aim": { "mode": "terrain-clearance", "target": { "longitude": -122.4477, "latitude": 37.7544 } }`.
+Use longitude/latitude in degrees or `{ "x": 0, "z": -6600 }` in scene metres.
+`targetClearanceM` defaults to 152.4 m (500 ft) **above terrain at the target**,
+not along the whole beam path. Parsed aim metadata is indexed by logical
+fixture index in `fixtureAims`, separate from the logical layout.
+
+This is simulation evidence only, never laser safety certification. Aim
+metadata is not sent to the receiver and does not affect hardware output.
+
 ## Project bindings
 
 A project can reference a scene with `config.scene`, for example

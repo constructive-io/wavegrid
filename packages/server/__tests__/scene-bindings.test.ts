@@ -58,6 +58,19 @@ describe('project scene bindings', () => {
     ]));
   });
 
+  it('keeps live frame groups and placement restrictions when preview aim is invalid', () => {
+    writeFileSync(join(root, 'show', scenePath), JSON.stringify({
+      ...scene, layout: { ...spec, fixtures: spec.fixtures!.map((fixture, index) =>
+        index === 0 ? { ...fixture, aim: { mode: 'terrain-clearance', target: { x: 'invalid' } } } : fixture) }
+    }));
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const explicit = { ...bindings, targets: [...bindings.targets, { ref: 'Not a placement', fixtures: 0 }] };
+    expect(loadFixtureBindings(layout, explicit, scenePath, file)).toEqual(new Map([
+      ['F1', [2]], ['F1-East', [2]], ['Front wash', [0]]
+    ]));
+    expect(warn.mock.calls).toEqual([[expect.stringContaining('Unknown scene placement "Not a placement"')]]);
+  });
+
   it('rejects an override for a name not in a readable scene', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const explicit = { ...bindings, targets: [{ ref: 'Not a placement', fixtures: 0 }, ...bindings.targets] };
