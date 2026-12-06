@@ -32,8 +32,12 @@ it.each(['direct', 'receiver'] as const)('controls configured plugs and isolates
       { id: 'plug', label: 'First plug', host: fake.host, channel: 0, enabled: true, group: 'one' },
       { id: 'disabled', label: 'Disabled', host: fake.host, channel: 0, enabled: false }
     ];
+    const outletPanel = { id: 'effects', label: 'Effects', outlets: [{ driver: 'shelly' as const, plugId: 'plug', label: 'Frame 1' }] };
+    const outletWithHost = { ...outletPanel.outlets[0], host: fake.host };
     brain = startServer(loadWavegridConfig({ overrides: {
-      server: { host: '127.0.0.1', port: 0 }, shelly: { plugs, via, receiverId: 'venue' }
+      server: { host: '127.0.0.1', port: 0 }, shelly: { plugs, via, receiverId: 'venue' },
+      outletPanels: [{ ...outletPanel, outlets: [outletWithHost] },
+        { id: 'duplicate-target', label: 'Duplicate', outlets: [...outletPanel.outlets, ...outletPanel.outlets] }]
     } }), { uiDir: null });
     await brain.ready;
     const address = brain.server.address();
@@ -41,6 +45,7 @@ it.each(['direct', 'receiver'] as const)('controls configured plugs and isolates
     const origin = `127.0.0.1:${address.port}`;
     const config = await (await fetch(`http://${origin}/api/config`)).json();
     expect(config).toMatchObject({ shellyEnabled: true });
+    expect(config.outletPanels).toEqual([outletPanel]);
     expect(JSON.stringify(config)).not.toContain(fake.host);
 
     const dial = async (query: string) => {

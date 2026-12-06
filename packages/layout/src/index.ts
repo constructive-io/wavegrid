@@ -12,6 +12,7 @@ export type {
   LayoutKind,
   LayoutSpec,
   OscConfig,
+  OutletPanelConfig,
   ReceiverConfig,
   RingSpec,
   RunMode,

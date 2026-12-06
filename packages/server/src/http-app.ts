@@ -16,6 +16,7 @@ import { appendAircraftAudit } from './aircraft-audit';
 import { aircraftSecrets } from './aircraft-secrets';
 import { projectDefinitions } from './fbp-definitions';
 import { signJwt, verifyJwt } from './jwt';
+import { resolveOutletPanels } from './outlet-panels';
 
 export interface HttpAppOptions {
   /** Directory of the built UI (Vite `dist`). Static serving is skipped if unset/missing. */
@@ -232,6 +233,7 @@ function normalizeLightMap(
  */
 export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {}) {
   const layout = resolved.layout;
+  const outletPanels = resolveOutletPanels(resolved.config.outletPanels);
   const stationPolicy = createStationProjectPolicy(resolved.config.stations, layout, resolveLayout);
   const sessionsRevoked = () => opts.onSessionsRevoked?.();
   const uiDir = opts.uiDir && fs.existsSync(opts.uiDir) ? opts.uiDir : null;
@@ -318,6 +320,7 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
         gridColumns: layout.cols,
         ...(opts.shellyEnabled ? { shellyEnabled: true } : {}),
         ...(opts.jetstreamEnabled ? { jetstreamEnabled: true } : {}),
+        ...(outletPanels.length > 0 ? { outletPanels } : {}),
         plugins
       });
       return;
