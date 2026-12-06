@@ -19,6 +19,6 @@
     "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src",
     "test": "jest"
   },
-  "dependencies": { "@vim3d/core": "0.13.0" },
+  "dependencies": { "@vim3d/core": "0.13.1" },
   "devDependencies": { "makage": "^0.3.0" }
 }
