@@ -95,6 +95,17 @@ it('reports each distinct terrain contact once across overlapping rule windows',
     properties.distanceM).sort((a, b) => a - b)).toEqual([0.75, 4.75]);
 });
 
+it('keeps a continuing contact across a missing outer probe without hiding the coverage gap', () => {
+  const field = { sampleHeight: (x: number, z: number) => x === 2 && z === 1 ? null : 2 };
+  const fixture = { ...beam, origin: [0, 1, 0] as const, lengthM: 6, envelope: { radiusM: 1, spreadDeg: 0 } };
+  const rule = { ...terrain, marginM: 0 };
+  const report = inspectProjection(fixture, [rule, { ...rule, window: { fromM: 4, toM: 6 } }],
+    createVim3dQuery(field, { terrainObjectId: '/obj/ridge', stepM: 1 }));
+  expect(report.findings.map(({ kind }) => kind)).toEqual(['intersection', 'incomplete-coverage']);
+  expect(report.findings[0].location).toMatchObject({ distanceM: 0, endDistanceM: 6 });
+  expect(report.checks[0].evidence.missingDataRanges).toEqual([[2, 2]]);
+});
+
 it('never reports complete coverage when a ray exits the terrain, crosses a no-data hole or a requested layer is unavailable', () => {
   const high = { ...beam, origin: [0, 12, 1] } as const;
   const hole = new Heightfield({

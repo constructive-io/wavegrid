@@ -38,8 +38,12 @@ export function createVim3dQuery(
       intersections: sampled.intersections.map(({ point, distanceM }) => {
         while (sampleIndex < samples.length && samples[sampleIndex].distanceM <= distanceM) sampleIndex++;
         let endDistanceM = distanceM;
-        while (sampleIndex < samples.length && samples[sampleIndex].clearanceM <= 0) {
-          endDistanceM = samples[sampleIndex++].distanceM;
+        while (sampleIndex < samples.length) {
+          const sample = samples[sampleIndex];
+          if (sample.clearanceM > 0) break;
+          // Vim3D keeps contact active through unknown stations, but only covered hits extend its confirmed end.
+          if (sample.clearanceM <= 0) endDistanceM = sample.distanceM;
+          sampleIndex++;
         }
         return { point, distanceM: distanceM + fromM, endDistanceM: endDistanceM + fromM, objectId: terrainObjectId };
       }),
