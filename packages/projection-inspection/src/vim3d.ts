@@ -1,6 +1,73 @@
 import { type CompiledScene, evaluateFrame, type Heightfield, type Vec3 } from '@vim3d/core';
 
-import type { AuthoredBeam, InspectBeam, SampledClearance, SceneLocation } from './index';
+import type { AuthoredBeam, InspectBeam, LayerEvidence, SampledClearance, SceneLocation } from './index';
+
+export interface BeamFootprint {
+  readonly objectId: string;
+  readonly rings: ReadonlyArray<ReadonlyArray<readonly [x: number, z: number]>>;
+  readonly minY: number;
+  readonly maxY: number;
+}
+
+export type Vim3dInspectBeam = (options: {
+  origin: Vec3;
+  direction: Vec3;
+  lengthM: number;
+  envelope?: AuthoredBeam['envelope'];
+  height: (x: number, z: number) => number | null;
+  objects?: readonly BeamFootprint[];
+}) => {
+  readonly intersections: ReadonlyArray<SceneLocation & { kind: 'terrain' | 'object' }>;
+  readonly minClearanceM: number;
+  readonly minClearanceAt: Omit<SceneLocation, 'objectId'>;
+  readonly missingDataRanges: ReadonlyArray<readonly [startM: number, endM: number]>;
+};
+
+export function createVim3dQuery(
+  inspect: Vim3dInspectBeam,
+  field: Pick<Heightfield, 'sampleHeight'>,
+  { terrainObjectId, buildings }: { terrainObjectId: string; buildings?: readonly BeamFootprint[] }
+): InspectBeam {
+  return (beam, { fromM, toM }) => {
+    const { direction, envelope } = beam;
+    const options = {
+      origin: [
+        beam.origin[0] + direction[0] * fromM,
+        beam.origin[1] + direction[1] * fromM,
+        beam.origin[2] + direction[2] * fromM
+      ] as Vec3,
+      direction,
+      lengthM: toM - fromM,
+      envelope: { ...envelope, radiusM: envelope.radiusM + fromM * Math.tan(envelope.spreadDeg * Math.PI / 180) }
+    };
+    const sampled = inspect({ ...options, height: (x, z) => field.sampleHeight(x, z) });
+    const offsetDistance = <T extends { distanceM: number }>(location: T): T =>
+      ({ ...location, distanceM: location.distanceM + fromM });
+    const terrain: LayerEvidence = {
+      coverage: sampled.missingDataRanges.length
+        ? (Number.isFinite(sampled.minClearanceAt.distanceM) ? 'partial' : 'unavailable')
+        : 'sampled',
+      intersections: sampled.intersections.filter(hit => hit.kind === 'terrain').map(({ point, distanceM }) =>
+        ({ point, distanceM: distanceM + fromM, objectId: terrainObjectId })),
+      ...(Number.isFinite(sampled.minClearanceM) && {
+        minimumClearance: {
+          ...offsetDistance(sampled.minClearanceAt), clearanceM: sampled.minClearanceM, objectId: terrainObjectId
+        }
+      }),
+      missingDataRanges: sampled.missingDataRanges.map(([start, end]) => [start + fromM, end + fromM])
+    };
+    if (!buildings) return { terrain };
+    const objects = inspect({ ...options, height: () => null, objects: buildings });
+    return {
+      terrain,
+      building: {
+        coverage: 'sampled',
+        intersections: objects.intersections.filter(hit => hit.kind === 'object').map(({ point, distanceM, objectId }) =>
+          ({ point, distanceM: distanceM + fromM, objectId }))
+      }
+    };
+  };
+}
 
 export function evaluateFixtureBeams(
   scene: CompiledScene,
@@ -15,7 +82,7 @@ export function evaluateFixtureBeams(
     origin: beam.origin,
     direction: beam.direction,
     lengthM: beam.length,
-    envelope: { radiusM: beam.width / 2, halfAngleDeg: beam.spread }
+    envelope: { radiusM: beam.width / 2, spreadDeg: beam.spread }
   }] : []);
 }
 
@@ -31,7 +98,7 @@ export function createHeightfieldQuery(field: Pick<Heightfield, 'sampleHeight' |
     const right: Vec3 = [side[0] / norm, side[1] / norm, side[2] / norm];
     const up = cross(right, direction);
     const offsets: Vec3[] = [[0, 0, 0], right, up, [-right[0], -right[1], -right[2]], [-up[0], -up[1], -up[2]]];
-    const spread = Math.tan(envelope.halfAngleDeg * Math.PI / 180);
+    const spread = Math.tan(envelope.spreadDeg * Math.PI / 180);
     const missing: [number, number][] = [];
     let minimumClearance: SampledClearance | undefined;
     let nearest: SceneLocation | undefined;

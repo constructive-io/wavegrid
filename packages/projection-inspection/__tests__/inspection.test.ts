@@ -1,10 +1,10 @@
 import { compileScene, Heightfield } from '@vim3d/core';
 
-import { type AuthoredBeam, createHeightfieldQuery, evaluateFixtureBeams, evidenceNotice, findingsGeoJson, inspectProjection, issueMarkerCommands } from '../src';
+import { type AuthoredBeam, createHeightfieldQuery, createVim3dQuery, evaluateFixtureBeams, evidenceNotice, findingsGeoJson, inspectProjection, issueMarkerCommands, type Vim3dInspectBeam } from '../src';
 
 const beam: AuthoredBeam = {
   id: '/obj/fixture', origin: [0, 5, 1], direction: [2, 0, 0], lengthM: 4,
-  envelope: { radiusM: 0, halfAngleDeg: 0 }
+  envelope: { radiusM: 0, spreadDeg: 0 }
 };
 const ridge = new Heightfield({
   columns: 3, rows: 2, extent: [0, 0, 4, 2], heights: [0, 8, 0, 0, 8, 0]
@@ -31,7 +31,7 @@ it('samples the rendered envelope and checks only the rule window', () => {
   const query = createHeightfieldQuery(ridge, 'ridge');
   const high = { ...beam, origin: [0, 10, 1] } as const;
   expect(inspectProjection(high, [terrain], query).status).toBe('no-issues-in-sampled-scope');
-  const wide = { ...high, envelope: { radiusM: 1.5, halfAngleDeg: 0 } };
+  const wide = { ...high, envelope: { radiusM: 1.5, spreadDeg: 0 } };
   const result = inspectProjection({ ...wide, origin: [0, 12, 1] },
     [{ ...terrain, window: { fromM: 1.5, toM: 2.5 } }], query);
   expect(result.status).toBe('unknown');
@@ -81,8 +81,42 @@ it('passes compiled world-space beam geometry to an injected scene query, preser
   const report = inspectProjection(beams[0], [{ layer: 'building', marginM: 0 }], query);
   expect(query).toHaveBeenCalledWith({
     id: '/obj/fixture', origin: [1, 5, 4], direction: [1, expect.closeTo(0), expect.closeTo(0)],
-    lengthM: 20, envelope: { radiusM: 0.2, halfAngleDeg: 0.2 }
+    lengthM: 20, envelope: { radiusM: 0.2, spreadDeg: 0.2 }
   }, { fromM: 0, toM: 20 });
   expect(report.status).toBe('issue');
   expect(report.findings.map(({ kind }) => kind)).toEqual(['intersection', 'incomplete-coverage']);
+});
+
+it('adapts the Vim3D inspectBeam signature without counting terrain as building clearance', () => {
+  const run: Vim3dInspectBeam = ({ origin, lengthM, envelope, objects, height }) => {
+    expect(origin).toEqual([1, 5, 1]);
+    expect(lengthM).toBe(2);
+    expect(envelope?.radiusM).toBeCloseTo(1 + Math.tan(Math.PI / 180));
+    expect(envelope?.spreadDeg).toBe(1);
+    const location = { distanceM: 1, point: [2, 5, 1] as const };
+    if (objects) {
+      expect(height(1, 1)).toBeNull();
+      return {
+        intersections: [{ ...location, kind: 'object', objectId: '/obj/home' }],
+        minClearanceM: NaN, minClearanceAt: location, missingDataRanges: [[0, 2]]
+      };
+    }
+    expect(height(1, 1)).toBe(4);
+    return {
+      intersections: [], minClearanceM: NaN, minClearanceAt: location, missingDataRanges: [[1.5, 2]]
+    };
+  };
+  const query = createVim3dQuery(run, ridge, {
+    terrainObjectId: '/obj/ridge', buildings: [{ objectId: '/obj/home', rings: [], minY: 0, maxY: 9 }]
+  });
+  const window = { fromM: 1, toM: 3 };
+  const report = inspectProjection({ ...beam, envelope: { radiusM: 1, spreadDeg: 1 } }, [
+    { layer: 'terrain', marginM: 1, window }, { layer: 'building', marginM: 1, window }
+  ], query);
+  expect(report.checks[0].evidence).toEqual({ coverage: 'partial', intersections: [], missingDataRanges: [[2.5, 3]] });
+  expect(report.findings).toEqual([
+    { kind: 'incomplete-coverage', layer: 'terrain', marginM: 1 },
+    { kind: 'intersection', layer: 'building', marginM: 1, location: { objectId: '/obj/home', distanceM: 2, point: [2, 5, 1] } },
+    { kind: 'incomplete-coverage', layer: 'building', marginM: 1 }
+  ]);
 });

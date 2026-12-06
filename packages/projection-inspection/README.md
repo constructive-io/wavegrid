@@ -19,6 +19,13 @@ absent layers yield incomplete coverage, not a clear result. Positive margins
 also require a minimum-clearance sample. Building, aircraft and airspace
 results require a query with those modeled layers; no live data is loaded.
 
+`createVim3dQuery(inspectBeam, field, options)` adapts the upstream Vim3D
+`inspectBeam` signature once available. It translates scoped results back to
+full-beam distances, and accepts explicitly supplied building footprints
+for sampled intersection evidence. Vim3D reports a combined minimum rather
+than a building-only minimum, so a positive building margin still reports
+incomplete coverage.
+
 `createHeightfieldQuery(field, objectId)` is a terrain-only adapter. It samples
 Vim3D heightfield triangles along center and four envelope traces, and
 reports vertical clearance in scene metres. Coverage describes those traces

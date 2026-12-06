@@ -1,6 +1,6 @@
 import { type GeoOrigin, sceneToGeodetic, type Vec3 } from '@vim3d/core';
 
-export { createHeightfieldQuery, evaluateFixtureBeams } from './vim3d';
+export { type BeamFootprint, createHeightfieldQuery, createVim3dQuery, evaluateFixtureBeams, type Vim3dInspectBeam } from './vim3d';
 
 export const evidenceNotice = 'Simulation / scene evidence only. Not laser safety certification.';
 
@@ -9,7 +9,7 @@ export interface AuthoredBeam {
   readonly origin: Vec3;
   readonly direction: Vec3;
   readonly lengthM: number;
-  readonly envelope: { readonly radiusM: number; readonly halfAngleDeg: number };
+  readonly envelope: { readonly radiusM: number; readonly spreadDeg: number };
 }
 
 export type SceneLayer = 'terrain' | 'building' | 'aircraft' | 'airspace';
@@ -65,10 +65,10 @@ export interface ProjectionReport {
 
 function beamDirection(beam: AuthoredBeam): Vec3 {
   const norm = Math.hypot(...beam.direction);
-  const { radiusM, halfAngleDeg } = beam.envelope;
+  const { radiusM, spreadDeg } = beam.envelope;
   if (!beam.id || !beam.origin.every(Number.isFinite) || !Number.isFinite(norm) || norm <= 0 ||
       !Number.isFinite(beam.lengthM) || beam.lengthM <= 0 || !Number.isFinite(radiusM) || radiusM < 0 ||
-      !Number.isFinite(halfAngleDeg) || halfAngleDeg < 0 || halfAngleDeg >= 90) {
+      !Number.isFinite(spreadDeg) || spreadDeg < 0 || spreadDeg >= 90) {
     throw new Error('Invalid authored beam.');
   }
   return [beam.direction[0] / norm, beam.direction[1] / norm, beam.direction[2] / norm];
