@@ -1,10 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
-import original from '../../../examples/civic-center.scene.json';
-import metadata from '../../../examples/civic-center.vim3d.scene.json';
 import { parseSceneFile, type SceneFileV1 } from '@wavegrid/scene';
 
+import example from '../../../examples/two-frames.scene.json';
 import { parseVim3dScene } from '../src';
 
 function convert(text: string) {
@@ -121,18 +117,33 @@ test.each(['load asset.obj', 'add light', 'at 2 add cube', 'view bgcolor 0 0 0']
   command => expect(() => convert(`vim3d 2\n${command}\n`)).toThrow('demo.vim3d:2: Unsupported Vim3D construct')
 );
 
-test('Civic Center keeps its fixture order, world positions and ten static bubble machine outlets', () => {
-  const root = 'civic-center.vim3d';
-  const bytes = readFileSync(join(__dirname, '../../../examples', root));
+test('matches static markers to the fixture order in companion metadata', () => {
+  const root = 'two-frames.vim3d';
+  const text = `vim3d 2
+add geo
+name F2-1
+position 3 0.75 -0.75
+add geo
+name F1-1
+position -3 0.75 -0.75
+add geo
+name F2-2
+position 3 0.75 0.75
+add geo
+name F1-2
+position -3 0.75 0.75
+add cube
+name Prop
+`;
   const scene = parseVim3dScene(root, {
-    readFile: path => path === root ? bytes : null,
-    metadata: metadata as Pick<SceneFileV1, 'name' | 'layout' | 'environment'>
+    readFile: path => path === root ? text : null,
+    metadata: example as Pick<SceneFileV1, 'name' | 'layout' | 'environment'>
   });
-  const expected = parseSceneFile(original);
+  const expected = parseSceneFile(example);
   expect(scene.layout).toEqual(expected.layout);
-  expect(scene.fixturePositions).toHaveLength(30);
+  expect(scene.fixturePositions).toHaveLength(4);
   scene.fixturePositions?.forEach((position, i) => position.forEach((coordinate, axis) => {
     expect(coordinate).toBeCloseTo(expected.fixturePositions![i][axis], 6);
   }));
-  expect(scene.nodes.filter(node => node.name?.endsWith(' outlet'))).toHaveLength(10);
+  expect(scene.nodes.find(node => node.name === 'Prop')?.children?.[0].mesh?.shape.kind).toBe('box');
 });

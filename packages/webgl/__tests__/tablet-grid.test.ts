@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-import civicCenter from '../../../examples/civic-center.scene.json';
+import example from '../../../examples/two-frames.scene.json';
 import { createDefaultBeams } from '@wavegrid/scene-viewer/preview';
 import { updateBenIPad } from '../../scene-viewer/src/scene/BenFigure';
 import { resolveSceneFile } from '../src/scene/SceneFile';
@@ -41,15 +41,15 @@ it('draws beam colors past the first 49 fixtures', () => {
   expect(addColorStop).toHaveBeenCalledWith(0, 'rgba(255, 0, 0, 0.3)');
 });
 
-it('wraps Civic Center after its five frame columns and respects fixture coordinates', () => {
-  const { arc, screen } = display();
-  const project = resolveSceneFile(civicCenter);
+it('wraps after the frame columns and respects fixture coordinates', () => {
+  const { arc, canvas, screen } = display();
+  const project = resolveSceneFile(example);
   const beams = createDefaultBeams(project.config).map(beam => ({ ...beam, enabled: false }));
   const { cols, rows } = project.layout!;
-  const firstOnSecondRow = beams[5];
+  const firstOnSecondRow = beams[2];
   expect(firstOnSecondRow).toMatchObject({ label: 'F1-2', row: 1, col: 0 });
-  updateBenIPad(screen, [firstOnSecondRow, ...beams.slice(0, 5), ...beams.slice(6)], { columns: cols, rows });
-  expect(arc.mock.calls[0].slice(0, 2)).toEqual([35, 52.5]);
+  updateBenIPad(screen, [firstOnSecondRow, ...beams.slice(0, 2), ...beams.slice(3)], { columns: cols, rows });
+  expect(arc.mock.calls[0].slice(0, 2)).toEqual([canvas.width / 4, 3 * canvas.width / 4]);
 });
 
 it('keeps dots distinct when a scene assigns two fixtures to one grid cell', () => {

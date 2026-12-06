@@ -1,0 +1,23 @@
+{
+  "wavegrid": "scene",
+  "version": 1,
+  "name": "Two Frames",
+  "layout": {
+    "kind": "fixtures",
+    "fixtures": [
+      { "label": "F1-1", "x": 0, "y": 0, "row": 0, "col": 0 },
+      { "label": "F2-1", "x": 1, "y": 0, "row": 0, "col": 1 },
+      { "label": "F1-2", "x": 0, "y": 1, "row": 1, "col": 0 },
+      { "label": "F2-2", "x": 1, "y": 1, "row": 1, "col": 1 }
+    ]
+  },
+  "siteLayout": {
+    "frames": [
+      { "id": "F1", "center": { "eastM": -3, "northM": 0 }, "width": { "m": 2 }, "depth": { "m": 3 }, "depthBearingDegTrue": 0 },
+      { "id": "F2", "center": { "eastM": 3, "northM": 0 }, "width": { "m": 2 }, "depth": { "m": 3 }, "depthBearingDegTrue": 0 }
+    ],
+    "bubbleMachines": [
+      { "id": "bubble-a", "frameId": "F1", "rightM": -1.5, "depthM": 0 }
+    ]
+  }
+}

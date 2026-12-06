@@ -1,4 +1,4 @@
-import example from '../../../examples/civic-center.scene.json';
+import example from '../../../examples/two-frames.scene.json';
 import { parseSceneFile, type SceneFileV1 } from '../src';
 
 const file: SceneFileV1 = {
@@ -18,12 +18,12 @@ describe('Wavegrid scene file format', () => {
 
   it('resolves frame placements and bubble bindings without a renderer', () => {
     const scene = parseSceneFile(example);
-    expect(scene.fixturePositions).toHaveLength(30);
-    expect(scene.fixturePositions?.[2][0]).toBeCloseTo(1.5125);
+    expect(scene.fixturePositions).toHaveLength(4);
+    expect(scene.fixturePositions?.[2][0]).toBeCloseTo(-3);
     expect(scene.fixturePositions?.[2][1]).toBe(0.75);
-    expect(scene.fixturePositions?.[2][2]).toBeCloseTo(0);
-    expect(scene.siteLayout?.bubbleMachines).toHaveLength(10);
-    expect(scene.siteLayout?.bubbleMachines[0]).toMatchObject({ id: 'f1-a', plugId: 'f1-a' });
+    expect(scene.fixturePositions?.[2][2]).toBeCloseTo(0.75);
+    expect(scene.siteLayout?.bubbleMachines).toHaveLength(1);
+    expect(scene.siteLayout?.bubbleMachines[0]).toMatchObject({ id: 'bubble-a', plugId: 'bubble-a' });
   });
 
   it('rejects a scene with fixtures that cannot be mounted on its frames', () => {
