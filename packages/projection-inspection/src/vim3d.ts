@@ -77,7 +77,8 @@ export function evaluateFixtureBeams(
 ): AuthoredBeam[] {
   const result = evaluate(scene, frame);
   if ('diagnostics' in result) throw new Error(result.diagnostics.map(({ message }) => message).join('\n'));
-  return result.value.objects.flatMap(({ path, beam }) => beam?.enabled && isFixture(path) ? [{
+  return result.value.objects.flatMap(({ path, beam }) => beam?.enabled && beam.length > 0 &&
+    Number.isFinite(beam.length) && isFixture(path) ? [{
     id: path,
     origin: beam.origin,
     direction: beam.direction,

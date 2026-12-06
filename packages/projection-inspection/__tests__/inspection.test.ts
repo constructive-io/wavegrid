@@ -67,10 +67,11 @@ it('passes compiled world-space beam geometry to an injected scene query, preser
     'add geo', 'name rig', 'position 1 2 4',
     'add beam', 'name fixture', 'position 0 3 0', 'parent /obj/fixture /obj/rig',
     'beam aim 1 0 0', 'beam width 0.4', 'beam spread 0.2', 'beam length 20',
+    'add beam', 'name idle-fixture', 'expr /obj/idle-fixture/length "0"',
     'add beam', 'name halo'
   ].join('\n') });
   if ('diagnostics' in result) throw new Error(JSON.stringify(result.diagnostics));
-  const beams = evaluateFixtureBeams(result.value, 0, id => id.endsWith('/fixture'));
+  const beams = evaluateFixtureBeams(result.value, 0, id => id.endsWith('fixture'));
   expect(beams).toHaveLength(1);
   const query = jest.fn(() => ({
     building: {

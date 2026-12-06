@@ -4,7 +4,8 @@ Simulation / scene evidence only. Not laser safety certification. This package
 does not change authored fixture directions or control hardware.
 
 Use `evaluateFixtureBeams(compiledScene, frame, isFixture)` to read Vim3D's
-world-space beam snapshots, excluding any decorative beams. If your host
+world-space beam snapshots, excluding decorative beams and beams with no
+positive finite length. If your host
 loads a separate copy of Vim3D, pass its own `evaluateFrame` as the fourth
 argument so the same instance compiles and evaluates the scene. Pass each beam
 to `inspectProjection(beam, rules, inspectBeam)`; rules apply a margin to a
