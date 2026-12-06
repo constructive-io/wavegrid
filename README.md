@@ -62,7 +62,7 @@ pnpm build
 | `packages/osc` | `@wavegrid/osc` | OSC output adapters for BEYOND and FB4 laser hardware |
 | [`packages/jetstream`](packages/jetstream/README.md) | `@wavegrid/jetstream` | Jetstream MSP150 local control over Tasmota HTTP or Tuya LAN |
 | [`packages/jetstream-ui`](packages/jetstream-ui/README.md) | `@wavegrid/jetstream-ui` | Touch-first operator controls and energy telemetry |
-| `packages/webgl` | `@wavegrid/webgl` | Three.js 3D Civic Center viewer — volumetric laser beams, bloom, camera presets |
+| `packages/webgl` | `@wavegrid/webgl` | Three.js 3D scene viewer — volumetric laser beams, bloom, camera presets |
 
 | Tool | Description |
 |------|-------------|
@@ -103,7 +103,7 @@ pnpm dev:receiver  # Receiver (brain)
 pnpm dev:ui        # http://localhost:3003
 
 # Optional
-pnpm dev:webgl     # 3D Civic Center viewer at :3004
+pnpm dev:webgl     # 3D scene viewer at :3004
 ```
 
 Operators don't run these — they use `wavegrid start` (see [Running a Show](#running-a-show-operators)).

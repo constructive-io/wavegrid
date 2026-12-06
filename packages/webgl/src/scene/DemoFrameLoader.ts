@@ -12,7 +12,7 @@ export function createDemoFrameLoader(startWorker: () => DemoWorker) {
       return await new Promise<DemoFrames>((resolve, reject) => {
         abort = () => reject(signal.reason);
         signal.addEventListener('abort', abort, { once: true });
-        timeout = setTimeout(() => reject(new Error(`${request.demo.entry}: demo evaluation timed out.`)), 5000);
+        timeout = setTimeout(() => reject(new Error(`${request.entry}: demo evaluation timed out.`)), 5000);
         worker.onmessage = (event: MessageEvent<DemoFrameResult>) => {
           if ('error' in event.data) reject(new Error(event.data.error));
           else resolve(event.data.playback);

@@ -4,13 +4,10 @@ import { mountSceneViewer, type PreviewScene } from '@wavegrid/scene-viewer';
 import { DEFAULT_PROJECT, tabletActionAtUv, tabletScreen, type TimeOfDay } from '@wavegrid/scene-viewer/preview';
 import { applyTabletAction, createTabletState } from '@wavegrid/tablet-controller';
 
-import example from '../../../examples/civic-center.scene.json';
+import example from '../../../examples/two-frames.scene.json';
 import { liveSocketUrl, MessageReceiver } from './control/MessageReceiver';
 import { StateController } from './control/StateController';
 import { wavegridSceneSource } from './installation/ProjectLayout';
-import { createDemoFrameLoader } from './scene/DemoFrameLoader';
-import { illuminateDemos } from './scene/IlluminateDemos';
-import { bindIlluminatePlayback } from './scene/IlluminatePlayback';
 import { resolveSceneFile, sceneFileSource } from './scene/SceneFile';
 import { previewOpenError, readSelectedScene, type SceneSource } from './scene/SceneSource';
 import { createVim3dSceneSource, createVim3dWorkerConverter } from './scene/Vim3dScene';
@@ -22,10 +19,9 @@ const interactiveTablet = new URLSearchParams(window.location.search).get('inter
 let tablet = createTabletState();
 let receiver: MessageReceiver | undefined;
 let liveToken: string | undefined;
-let demoActive = false;
 
 function canUseTablet() {
-  return !demoActive && interactiveTablet && liveToken && receiver?.connected && controller.canPaintFixtures;
+  return interactiveTablet && liveToken && receiver?.connected && controller.canPaintFixtures;
 }
 
 function activeTablet() {
@@ -67,11 +63,6 @@ const disconnectButton = document.querySelector<HTMLButtonElement>('#live-discon
 const loginError = document.getElementById('live-error')!;
 
 function updateConnectionStatus() {
-  if (demoActive) {
-    statusDot.style.background = '#4a7cff';
-    connectionStatus.textContent = 'Simulation only';
-    return;
-  }
   const count = controller.liveFixtureCount;
   const expected = controller.state.beams.length;
   const layoutStatus = controller.liveLayoutStatus;
@@ -170,23 +161,9 @@ const projectError = document.getElementById('project-error')!;
 const projectNotice = document.getElementById('project-notice')!;
 const resetProject = document.querySelector<HTMLButtonElement>('#reset-project')!;
 const exampleButton = document.querySelector<HTMLButtonElement>('#example-scene')!;
-const demoControls = document.querySelectorAll<HTMLElement>('[data-installation-control]');
-const playback = bindIlluminatePlayback(document.getElementById('demo-playback')!, scene);
-const readDemoFrames = createDemoFrameLoader(
-  () => new Worker(new URL('./scene/DemoFrameWorker.ts', import.meta.url), { type: 'module' })
-);
-const bundledAssets = import.meta.glob<string>('../../../examples/illuminate/*.{vim3d,inc,chan,json}', {
-  eager: true, query: '?raw', import: 'default'
-});
-const demoFiles = Object.fromEntries(Object.entries(bundledAssets).map(([path, text]) => [path.split('/').pop()!, text]));
 let beamHeight = DEFAULT_PROJECT.config.beamHeightFt;
 let beamWidth = 1;
 let previewRequest: AbortController | undefined;
-
-function setDemoMode(active: boolean) {
-  demoActive = active;
-  demoControls.forEach(control => { control.hidden = active; });
-}
 
 function renderProjectDetails(project: PreviewScene) {
   const frameCount = project.frameCount ?? 0;
@@ -199,10 +176,6 @@ function renderProjectDetails(project: PreviewScene) {
 }
 
 function showProject(project: PreviewScene) {
-  if (demoActive) {
-    playback.clear();
-    setDemoMode(false);
-  }
   tablet = { ...tablet, page: 0 };
   scene.update(project);
   scene.setBeamHeight(beamHeight);
@@ -211,13 +184,13 @@ function showProject(project: PreviewScene) {
   renderProjectDetails(project);
 }
 
-async function openPreview<T>(read: (signal: AbortSignal) => T | Promise<T>, show: (preview: T) => void) {
+async function openPreview<T>(read: () => T | Promise<T>, show: (preview: T) => void) {
   previewRequest?.abort();
   const request = new AbortController();
   previewRequest = request;
   projectError.textContent = '';
   try {
-    const preview = await read(request.signal);
+    const preview = await read();
     if (!request.signal.aborted) show(preview);
   } catch (error) {
     if (!request.signal.aborted) {
@@ -226,27 +199,6 @@ async function openPreview<T>(read: (signal: AbortSignal) => T | Promise<T>, sho
     }
   }
 }
-
-document.getElementById('illuminate-demos')!.replaceChildren(...illuminateDemos.map(demo => {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'btn';
-  button.textContent = demo.title;
-  button.onclick = () => {
-    projectFile.value = '';
-    void openPreview(signal => readDemoFrames({ demo, files: demoFiles }, signal), frames => {
-      playback.show(demo, frames);
-      setDemoMode(true);
-      document.getElementById('beam-info')!.style.display = 'none';
-      projectName.textContent = demo.title;
-      previewDetails.textContent = `${frames.frames.length} frames · ${frames.fps} fps`;
-      projectNotice.textContent = '';
-      resetProject.hidden = false;
-      updateConnectionStatus();
-    });
-  };
-  return button;
-}));
 
 projectFile.onchange = () => {
   const files = Array.from(projectFile.files ?? []);

@@ -17,20 +17,19 @@ pnpm --filter '@wavegrid/webgl^...' build # once, if workspace packages aren't b
 pnpm dev:webgl
 ```
 
-Open `http://localhost:3004`. The viewer starts with the 7×7 truss. Select **Example: Civic Center — Five Frames** to load the bundled [scene file](../../examples/civic-center.scene.json), or use **Open scene or Wavegrid project** to select a local `.scene.json`, `.wavegrid`, or `.vim3d` file. A standalone Vim3D scene shows geometry with zero fixtures and a notice naming the expected `<entry>.vim3d.scene.json` companion. Select that companion to supply a fixture layout or to identify the entry when selecting multiple `.vim3d` files. Select any includes together with the entry; only exact selected filenames are resolved, not subfolders. An entry marked `# wavegrid: requires-companion` (such as Civic Center) needs its companion to open. Files stay in the browser. See [the scene file reference](../scene/README.md) for details.
+Open `http://localhost:3004`. The viewer starts with the 7×7 truss. Select **Example: Two Frames** to load the bundled [scene file](../../examples/two-frames.scene.json), or use **Open scene or Wavegrid project** to select a local `.scene.json`, `.wavegrid`, or static `.vim3d` file. A standalone Vim3D scene shows geometry with zero fixtures and a notice naming the expected `<entry>.vim3d.scene.json` companion. Select that companion to supply a fixture layout or to identify the entry when selecting multiple `.vim3d` files. Select any includes together with the entry; only exact selected filenames are resolved, not subfolders. An entry marked `# wavegrid: requires-companion` needs its companion to open. Files stay in the browser. See [the scene file reference](../scene/README.md) for details.
 
-For live simulation, open and run a project with the **same logical fixture layout** in Wavegrid. The scene file is preview-only; the Civic Center example matches the [Five Frames project](https://github.com/illuminate-sf/wavegrid-projects/blob/main/2026-12-civic-center/civic-center.wavegrid). For a preview without a hardware receiver, use the built CLI:
+For live simulation, open and run a project with the **same logical fixture layout** in Wavegrid. The scene file is preview-only. For a preview without a hardware receiver, use the built CLI:
 
 ```sh
-node packages/cli/dist/bin.js projects open /path/to/civic-center.wavegrid
-node packages/cli/dist/bin.js server --project 2026-12-civic-center
+node packages/cli/dist/bin.js projects open /path/to/example.wavegrid
+node packages/cli/dist/bin.js server --project example
 ```
 
 Start an animation in the controller UI, then open **Connect live animation** in the viewer and sign in with your Wavegrid credentials. Vite proxies sign-in and the viewer connection to `http://127.0.0.1:3000` by default; set `WAVEGRID_VIEWER_SERVER` when starting Vite to target another Wavegrid server. If you serve the build outside Vite, proxy `/wavegrid-api/login` and `/wavegrid-api/logout` to the corresponding `/api/` routes and forward WebSocket upgrades from `/wavegrid-state` to the server root, including the query string. Use HTTPS for remote servers. The panel reports when live fixture state is available or the server fixture count does not match the preview.
 
-### Illuminate demos
-
-Use the **Illuminate demos** buttons for an offline preview of the three [bundled pieces](../../examples/illuminate). Vim3D Spec 2 runs in a worker; the viewer provides play, pause, restart, and frame scrubbing. Drag to orbit, scroll to zoom, or right-drag to pan without interrupting playback. Choose **Follow scene camera** to return to the authored shot at the current frame. Restart preserves your viewpoint; opening another demo starts on its authored camera. The demos do not drive hardware. The file picker continues to use the static importer for all local `.vim3d` files, even files with the same names. There is no version detection or filename-based routing.
+Illuminate's static scenes and animated pieces are maintained in the private
+[`illuminate-sf/wavegrid-projects` archive](https://github.com/illuminate-sf/wavegrid-projects).
 
 ## Scene
 

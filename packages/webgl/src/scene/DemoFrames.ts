@@ -1,9 +1,7 @@
 import { compileScene, type Diagnostic, evaluateFrame, type FrameSnapshot, type GeometrySnapshot } from '@vim3d/core';
 
-import type { IlluminateDemo } from './IlluminateDemos';
-
 export interface DemoFrameRequest {
-  demo: IlluminateDemo;
+  entry: string;
   files: Record<string, string>;
 }
 
@@ -26,10 +24,10 @@ function formatDiagnostics(diagnostics: readonly Diagnostic[], entry: string): E
   ).join('\n'));
 }
 
-export function evaluateDemoFrames({ demo: { entry }, files }: DemoFrameRequest): DemoFrames {
+export function evaluateDemoFrames({ entry, files }: DemoFrameRequest): DemoFrames {
   const readFile = (path: string) => Object.prototype.hasOwnProperty.call(files, path) ? files[path] : null;
   const text = readFile(entry);
-  if (text === null) throw new Error(`${entry}: missing bundled entry.`);
+  if (text === null) throw new Error(`${entry}: missing scene entry.`);
   const compiled = compileScene({ path: entry, text }, { readFile, frameCount: DEMO_FRAME_COUNT });
   if ('diagnostics' in compiled) throw formatDiagnostics(compiled.diagnostics, entry);
   const camera = compiled.value.view?.camera;
