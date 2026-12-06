@@ -5,12 +5,12 @@ import type { ParsedFixtureAim, ParsedSceneContent, ParsedSceneFile, SceneNode, 
 
 export const DEFAULT_TARGET_CLEARANCE_M = 152.4;
 
-export function parseSceneFile(raw: unknown): ParsedSceneFile {
+export function parseSceneFile(raw: unknown, { ignoreFixtureAim = false } = {}): ParsedSceneFile {
   const file = asObject(raw, 'scene');
   if (file.wavegrid !== 'scene' || file.version !== 1) {
     throw new Error('Expected a Wavegrid scene file (version 1).');
   }
-  const fixtureAims: NonNullable<ParsedSceneFile['fixtureAims']> = {};
+  const fixtureAims: ParsedSceneFile['fixtureAims'] = ignoreFixtureAim ? undefined : {};
   const layout = parseLayout(file.layout, fixtureAims);
   if (file.siteLayout !== undefined && file.fixturePositions !== undefined) {
     throw new Error('Specify siteLayout or fixturePositions, not both.');
@@ -23,7 +23,7 @@ export function parseSceneFile(raw: unknown): ParsedSceneFile {
   return {
     ...parseSceneContent(file), layout, siteLayout: site,
     fixturePositions: positions ?? placeFixturesOnFrames(layout, site?.frames ?? []),
-    ...(Object.keys(fixtureAims).length > 0 && { fixtureAims })
+    ...(fixtureAims && Object.keys(fixtureAims).length > 0 && { fixtureAims })
   };
 }
 
@@ -38,7 +38,7 @@ export function parseSceneContent(raw: unknown): ParsedSceneContent {
   return { name, nodes, camera, environment: { groundColor } };
 }
 
-function parseLayout(raw: unknown, fixtureAims: NonNullable<ParsedSceneFile['fixtureAims']>): Layout {
+function parseLayout(raw: unknown, fixtureAims: ParsedSceneFile['fixtureAims']): Layout {
   const layout = asObject(raw, 'layout');
   if (layout.kind === undefined && typeof layout.preset === 'string' && getPresetNames().includes(layout.preset)) {
     return resolveLayout({ preset: layout.preset });
@@ -65,7 +65,7 @@ function parseLayout(raw: unknown, fixtureAims: NonNullable<ParsedSceneFile['fix
       const col = optionalIndex(fixture.col, `${path}.col`);
       if ((row === undefined) !== (col === undefined)) throw new Error(`${path} must give both row and col or neither.`);
       const label = optionalString(fixture.label, `${path}.label`);
-      if (fixture.aim !== undefined) {
+      if (fixtureAims && fixture.aim !== undefined) {
         if (label === undefined) throw new Error(`${path}.aim requires a fixture label.`);
         fixtureAims[fixtureIndex] = parseFixtureAim(fixture.aim, `${path}.aim`);
       }

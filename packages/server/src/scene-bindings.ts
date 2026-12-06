@@ -14,7 +14,7 @@ function sceneFromFile(scene: string, projectFile: string | undefined): ParsedSc
   } catch {
     throw new Error('Invalid scene JSON.');
   }
-  return parseSceneFile(value);
+  return parseSceneFile(value, { ignoreFixtureAim: true });
 }
 
 function addNodeNames(nodes: readonly SceneNode[], names: Set<string>): void {
