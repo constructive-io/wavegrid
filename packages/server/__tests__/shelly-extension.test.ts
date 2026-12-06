@@ -18,6 +18,7 @@ it.each(['direct', 'receiver'] as const)('controls configured plugs and isolates
   const sockets: WebSocket[] = [];
   let brain: ServerHandle | undefined;
   const fake = await startFakeShelly({ password: 'fixture-password' });
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   try {
     process.env.APPSTASH_BASE_DIR = root;
     process.env.WG_STATE_DIR = root;
@@ -32,8 +33,12 @@ it.each(['direct', 'receiver'] as const)('controls configured plugs and isolates
       { id: 'plug', label: 'First plug', host: fake.host, channel: 0, enabled: true, group: 'one' },
       { id: 'disabled', label: 'Disabled', host: fake.host, channel: 0, enabled: false }
     ];
+    const outletPanel = { id: 'effects', label: 'Effects', outlets: [{ driver: 'shelly' as const, plugId: 'plug', label: 'Frame 1' }] };
+    const outletWithHost = { ...outletPanel.outlets[0], host: fake.host };
+    const malformed = { driver: 'shelly', label: 'Typo', plugID: 'wrong' } as unknown as typeof outletWithHost;
     brain = startServer(loadWavegridConfig({ overrides: {
-      server: { host: '127.0.0.1', port: 0 }, shelly: { plugs, via, receiverId: 'venue' }
+      server: { host: '127.0.0.1', port: 0 }, shelly: { plugs, via, receiverId: 'venue' },
+      outletPanels: [{ ...outletPanel, outlets: [malformed, outletWithHost, outletWithHost] }]
     } }), { uiDir: null });
     await brain.ready;
     const address = brain.server.address();
@@ -41,6 +46,9 @@ it.each(['direct', 'receiver'] as const)('controls configured plugs and isolates
     const origin = `127.0.0.1:${address.port}`;
     const config = await (await fetch(`http://${origin}/api/config`)).json();
     expect(config).toMatchObject({ shellyEnabled: true });
+    expect(config.outletPanels).toEqual([outletPanel]);
+    expect(warn).toHaveBeenCalledWith('Outlet panel configuration: config.outletPanels[0].outlets[0].plugId must be a non-empty string');
+    expect(warn).toHaveBeenCalledWith('Outlet panel configuration: config.outletPanels[0].outlets[2].plugId repeats a target in this panel');
     expect(JSON.stringify(config)).not.toContain(fake.host);
 
     const dial = async (query: string) => {
@@ -103,6 +111,7 @@ it.each(['direct', 'receiver'] as const)('controls configured plugs and isolates
     expect(site.packets.every(packet => packet.type !== 'shelly_status')).toBe(true);
     expect(other.packets.every(packet => packet.type !== 'shelly_execute' && packet.type !== 'shelly_status')).toBe(true);
   } finally {
+    warn.mockRestore();
     for (const socket of sockets) socket.terminate();
     brain?.stop();
     await fake.close();
