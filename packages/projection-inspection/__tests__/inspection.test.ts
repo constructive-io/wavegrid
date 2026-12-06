@@ -1,0 +1,88 @@
+import { compileScene, Heightfield } from '@vim3d/core';
+
+import { type AuthoredBeam, createHeightfieldQuery, evaluateFixtureBeams, evidenceNotice, findingsGeoJson, inspectProjection, issueMarkerCommands } from '../src';
+
+const beam: AuthoredBeam = {
+  id: '/obj/fixture', origin: [0, 5, 1], direction: [2, 0, 0], lengthM: 4,
+  envelope: { radiusM: 0, halfAngleDeg: 0 }
+};
+const ridge = new Heightfield({
+  columns: 3, rows: 2, extent: [0, 0, 4, 2], heights: [0, 8, 0, 0, 8, 0]
+});
+const terrain = { layer: 'terrain', marginM: 1 } as const;
+
+it('reports a sampled terrain intersection and low clearance, with valid Vim3D markers and geographic hit points', () => {
+  const result = inspectProjection(beam, [terrain], createHeightfieldQuery(ridge, '/obj/ridge'));
+  expect(result.status).toBe('issue');
+  expect(result.notice).toBe(evidenceNotice);
+  expect(result.findings).toEqual([
+    expect.objectContaining({ kind: 'intersection', location: { objectId: '/obj/ridge', distanceM: 1.25, point: [1.25, 5, 1] } }),
+    expect.objectContaining({ kind: 'insufficient-clearance', clearanceM: -3 })
+  ]);
+  const geo = findingsGeoJson([result], { lat: 37, lon: -122, elevation: 0 });
+  expect(geo.features[0].geometry.coordinates).toEqual([expect.closeTo(-122, 3), expect.closeTo(37, 3), expect.closeTo(5, 3)]);
+  expect(geo.features[0].properties).toMatchObject({ objectId: '/obj/ridge', notice: evidenceNotice });
+  const text = issueMarkerCommands([result]).join('\n');
+  expect(text).toContain('beam length 1.25');
+  expect(compileScene({ path: 'markers.vim3d', text })).toHaveProperty('value');
+});
+
+it('samples the rendered envelope and checks only the rule window', () => {
+  const query = createHeightfieldQuery(ridge, 'ridge');
+  const high = { ...beam, origin: [0, 10, 1] } as const;
+  expect(inspectProjection(high, [terrain], query).status).toBe('no-issues-in-sampled-scope');
+  const wide = { ...high, envelope: { radiusM: 1.5, halfAngleDeg: 0 } };
+  const result = inspectProjection({ ...wide, origin: [0, 12, 1] },
+    [{ ...terrain, window: { fromM: 1.5, toM: 2.5 } }], query);
+  expect(result.status).toBe('unknown');
+  expect(result.findings).toEqual([
+    expect.objectContaining({ kind: 'incomplete-coverage' })
+  ]);
+  const broadRidge = new Heightfield({
+    columns: 3, rows: 2, extent: [0, -3, 4, 5], heights: [0, 8, 0, 0, 8, 0]
+  });
+  const covered = inspectProjection(wide, [terrain], createHeightfieldQuery(broadRidge, 'ridge'));
+  expect(covered.findings).toEqual([expect.objectContaining({ kind: 'insufficient-clearance', clearanceM: 0.5 })]);
+});
+
+it('never reports complete coverage when a ray exits the terrain, crosses a no-data hole or a requested layer is unavailable', () => {
+  const high = { ...beam, origin: [0, 12, 1] } as const;
+  const hole = new Heightfield({
+    columns: 3, rows: 3, extent: [0, 0, 4, 2], heights: Array(9).fill(0),
+    noData: [false, false, false, false, true, false, false, false, false]
+  });
+  for (const [fixture, field] of [[high, hole], [{ ...high, lengthM: 10 }, ridge]] as const) {
+    const result = inspectProjection(fixture, [terrain], createHeightfieldQuery(field, 'ridge'));
+    expect(result.status).toBe('unknown');
+    expect(result.findings).toEqual([{ kind: 'incomplete-coverage', layer: 'terrain', marginM: 1 }]);
+    expect(result.checks[0].evidence.missingDataRanges?.length).toBeGreaterThan(0);
+  }
+  const unknown = inspectProjection(high, [{ layer: 'aircraft', marginM: 100 }], () => ({}));
+  expect(unknown.status).toBe('unknown');
+  expect(findingsGeoJson([unknown], { lat: 0, lon: 0, elevation: 0 }).features).toEqual([]);
+});
+
+it('passes compiled world-space beam geometry to an injected scene query, preserving an object hit despite partial data', () => {
+  const result = compileScene({ path: 'fixture.vim3d', text: [
+    'add geo', 'name rig', 'position 1 2 4',
+    'add beam', 'name fixture', 'position 0 3 0', 'parent /obj/fixture /obj/rig',
+    'beam aim 1 0 0', 'beam width 0.4', 'beam spread 0.2', 'beam length 20',
+    'add beam', 'name halo'
+  ].join('\n') });
+  if ('diagnostics' in result) throw new Error(JSON.stringify(result.diagnostics));
+  const beams = evaluateFixtureBeams(result.value, 0, id => id.endsWith('/fixture'));
+  expect(beams).toHaveLength(1);
+  const query = jest.fn(() => ({
+    building: {
+      coverage: 'partial' as const,
+      intersections: [{ point: [21, 5, 4] as const, distanceM: 20, objectId: '/obj/home' }]
+    }
+  }));
+  const report = inspectProjection(beams[0], [{ layer: 'building', marginM: 0 }], query);
+  expect(query).toHaveBeenCalledWith({
+    id: '/obj/fixture', origin: [1, 5, 4], direction: [1, expect.closeTo(0), expect.closeTo(0)],
+    lengthM: 20, envelope: { radiusM: 0.2, halfAngleDeg: 0.2 }
+  }, { fromM: 0, toM: 20 });
+  expect(report.status).toBe('issue');
+  expect(report.findings.map(({ kind }) => kind)).toEqual(['intersection', 'incomplete-coverage']);
+});
