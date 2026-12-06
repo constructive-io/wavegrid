@@ -1,4 +1,16 @@
-import type { AuthoredBeam, SceneLocation } from './index';
+import type { AuthoredBeam, LayerEvidence, SceneLocation } from './index';
+
+export const contactStations = new WeakMap<SceneLocation, readonly number[]>();
+export const clearStations = new WeakMap<LayerEvidence, readonly number[]>();
+
+export function clipContactAtClearStation(location: SceneLocation, clear: readonly number[]): SceneLocation {
+  const stations = contactStations.get(location);
+  if (!stations) return location;
+  const clearAt = clear.find(distance => distance > location.distanceM && distance < end(location));
+  if (clearAt === undefined) return location;
+  const firstAfterClear = stations.findIndex(distance => distance >= clearAt);
+  return { ...location, endDistanceM: stations[firstAfterClear - 1] };
+}
 
 type Located = { location: SceneLocation };
 const end = (location: SceneLocation) => location.endDistanceM ?? location.distanceM;

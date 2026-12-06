@@ -1,6 +1,6 @@
 import { type GeoOrigin, sceneToGeodetic, type Vec3 } from '@vim3d/core';
 
-import { mergeContacts } from './contacts';
+import { clearStations, clipContactAtClearStation, mergeContacts } from './contacts';
 
 export type { BeamFootprint } from '@vim3d/core';
 export { createVim3dQuery, evaluateFixtureBeams } from './vim3d';
@@ -82,6 +82,7 @@ export function inspectProjection(input: AuthoredBeam, rules: readonly Inspectio
   if (!rules.length) throw new Error('At least one inspection rule is required.');
   const beam = { ...input, direction: beamDirection(input) };
   const findings: Finding[] = [];
+  const clearByLayer = new Map<SceneLayer, Set<number>>();
   const results = new Map<string, ReturnType<InspectBeam>>();
   const checks = rules.map(rule => {
     const { layer, marginM, window = { fromM: 0, toM: beam.lengthM } } = rule;
@@ -100,6 +101,12 @@ export function inspectProjection(input: AuthoredBeam, rules: readonly Inspectio
     const evidence: LayerEvidence = layers[layer] ?? {
       coverage: 'unavailable', intersections: [], missingDataRanges: [[fromM, toM]]
     };
+    const clear = clearStations.get(evidence);
+    if (clear?.length) {
+      const distances = clearByLayer.get(layer) ?? new Set<number>();
+      for (const distance of clear) distances.add(distance);
+      clearByLayer.set(layer, distances);
+    }
     for (const location of evidence.intersections) {
       findings.push({ kind: 'intersection', layer, location, marginM });
     }
@@ -115,17 +122,21 @@ export function inspectProjection(input: AuthoredBeam, rules: readonly Inspectio
 
   const status = findings.some(finding => finding.kind !== 'incomplete-coverage') ? 'issue'
     : findings.length ? 'unknown' : 'no-issues-in-sampled-scope';
-  return { notice: evidenceNotice, beam, status, checks, findings: mergeContactFindings(findings, beam.envelope) };
+  return { notice: evidenceNotice, beam, status, checks,
+    findings: mergeContactFindings(findings, beam.envelope, clearByLayer) };
 }
 
-function mergeContactFindings(findings: readonly Finding[], envelope: AuthoredBeam['envelope']): Finding[] {
+function mergeContactFindings(
+  findings: readonly Finding[], envelope: AuthoredBeam['envelope'], clearByLayer: ReadonlyMap<SceneLayer, Set<number>>
+): Finding[] {
+  const sortedClear = new Map([...clearByLayer].map(([layer, clear]) => [layer, [...clear].sort((a, b) => a - b)]));
   const groups = new Map<string, { index: number; location: SceneLocation }[]>();
   const merged = [...findings];
   const retained = new Set<number>();
   findings.forEach(({ kind, layer, location }, index) => {
     if (kind !== 'intersection' || !location) return;
     const key = `${layer}:${location.objectId}`;
-    const contact = { index, location };
+    const contact = { index, location: clipContactAtClearStation(location, sortedClear.get(layer) ?? []) };
     const group = groups.get(key);
     if (group) group.push(contact);
     else groups.set(key, [contact]);

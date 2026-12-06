@@ -106,6 +106,24 @@ it('keeps a continuing contact across a missing outer probe without hiding the c
   expect(report.checks[0].evidence.missingDataRanges).toEqual([[2, 2]]);
 });
 
+it('keeps separate hit points when another window samples clear terrain across a coverage gap', () => {
+  const field = {
+    sampleHeight(x: number, z: number) {
+      if (x === 2 && z === 1) return null;
+      const distance = Math.hypot(x - 2.5, z);
+      return distance < 1e-9 || Math.abs(distance - 1) < 1e-9 ? -10 : 2;
+    }
+  };
+  const fixture = { ...beam, origin: [0, 1, 0] as const, lengthM: 6, envelope: { radiusM: 1, spreadDeg: 0 } };
+  const rule = { ...terrain, marginM: 0 };
+  const report = inspectProjection(fixture, [rule, { ...rule, window: { fromM: 2.5, toM: 5.5 } }],
+    createVim3dQuery(field, { terrainObjectId: '/obj/ridge', stepM: 1 }));
+  expect(report.checks[0].evidence.missingDataRanges).toEqual([[2, 2]]);
+  expect(report.findings[0].location?.endDistanceM).toBe(1);
+  expect(findingsGeoJson([report], { lat: 37, lon: -122, elevation: 0 }).features.map(({ properties }) =>
+    properties.distanceM)).toEqual([0, 3.5]);
+});
+
 it('never reports complete coverage when a ray exits the terrain, crosses a no-data hole or a requested layer is unavailable', () => {
   const high = { ...beam, origin: [0, 12, 1] } as const;
   const hole = new Heightfield({

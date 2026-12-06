@@ -1,5 +1,6 @@
 import { type BeamFootprint, type CompiledScene, evaluateFrame, type Heightfield, inspectBeam, type Vec3 } from '@vim3d/core';
 
+import { clearStations, contactStations } from './contacts';
 import type { AuthoredBeam, InspectBeam, LayerEvidence } from './index';
 
 export function createVim3dQuery(
@@ -37,15 +38,17 @@ export function createVim3dQuery(
         : 'sampled',
       intersections: sampled.intersections.map(({ point, distanceM }) => {
         while (sampleIndex < samples.length && samples[sampleIndex].distanceM <= distanceM) sampleIndex++;
-        let endDistanceM = distanceM;
+        const stations = [distanceM + fromM];
         while (sampleIndex < samples.length) {
           const sample = samples[sampleIndex];
           if (sample.clearanceM > 0) break;
           // Vim3D keeps contact active through unknown stations, but only covered hits extend its confirmed end.
-          if (sample.clearanceM <= 0) endDistanceM = sample.distanceM;
+          if (sample.clearanceM <= 0) stations.push(sample.distanceM + fromM);
           sampleIndex++;
         }
-        return { point, distanceM: distanceM + fromM, endDistanceM: endDistanceM + fromM, objectId: terrainObjectId };
+        const location = { point, distanceM: stations[0], endDistanceM: stations[stations.length - 1], objectId: terrainObjectId };
+        contactStations.set(location, stations);
+        return location;
       }),
       ...(minimum && {
         minimumClearance: {
@@ -54,6 +57,7 @@ export function createVim3dQuery(
       }),
       missingDataRanges: sampled.missingDataRanges.map(([start, end]) => [start + fromM, end + fromM])
     };
+    clearStations.set(terrain, samples.filter(sample => sample.clearanceM > 0).map(sample => sample.distanceM + fromM));
     if (!buildings) return { terrain };
     const objects = inspectBeam({ ...options, height: () => null, objects: buildings });
     return {
