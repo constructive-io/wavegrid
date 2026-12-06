@@ -31,6 +31,13 @@ export function createVim3dQuery(
     const offsetDistance = <T extends { distanceM: number }>(location: T): T =>
       ({ ...location, distanceM: location.distanceM + fromM });
     const samples = sampled.samples ?? [];
+    let missingIndex = 0;
+    const clear = new Set<number>();
+    for (const { distanceM, clearanceM } of samples) {
+      while (sampled.missingDataRanges[missingIndex]?.[1] < distanceM) missingIndex++;
+      const missing = sampled.missingDataRanges[missingIndex];
+      if (clearanceM > 0 && (!missing || distanceM < missing[0])) clear.add(distanceM);
+    }
     let sampleIndex = 0;
     const terrain: LayerEvidence = {
       coverage: sampled.missingDataRanges.length
@@ -41,7 +48,7 @@ export function createVim3dQuery(
         const stations = [distanceM + fromM];
         while (sampleIndex < samples.length) {
           const sample = samples[sampleIndex];
-          if (sample.clearanceM > 0) break;
+          if (clear.has(sample.distanceM)) break;
           // Vim3D keeps contact active through unknown stations, but only covered hits extend its confirmed end.
           if (sample.clearanceM <= 0) stations.push(sample.distanceM + fromM);
           sampleIndex++;
@@ -57,7 +64,7 @@ export function createVim3dQuery(
       }),
       missingDataRanges: sampled.missingDataRanges.map(([start, end]) => [start + fromM, end + fromM])
     };
-    clearStations.set(terrain, samples.filter(sample => sample.clearanceM > 0).map(sample => sample.distanceM + fromM));
+    clearStations.set(terrain, [...clear].map(distanceM => distanceM + fromM));
     if (!buildings) return { terrain };
     const objects = inspectBeam({ ...options, height: () => null, objects: buildings });
     return {
