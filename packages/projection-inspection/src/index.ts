@@ -26,7 +26,12 @@ export interface SceneLocation {
   readonly distanceM: number;
   readonly objectId: string;
   readonly endDistanceM?: number;
-  readonly traces?: ReadonlyArray<{ readonly id: number; readonly fromM: number; readonly toM: number }>;
+  readonly traces?: ReadonlyArray<{
+    readonly id: number;
+    readonly fromM: number;
+    readonly toM: number;
+    readonly clippedEntry?: boolean;
+  }>;
 }
 
 export interface SampledClearance extends SceneLocation {
@@ -115,10 +120,10 @@ export function inspectProjection(input: AuthoredBeam, rules: readonly Inspectio
 
   const status = findings.some(finding => finding.kind !== 'incomplete-coverage') ? 'issue'
     : findings.length ? 'unknown' : 'no-issues-in-sampled-scope';
-  return { notice: evidenceNotice, beam, status, checks, findings: mergeContactFindings(findings) };
+  return { notice: evidenceNotice, beam, status, checks, findings: mergeContactFindings(findings, beam.envelope) };
 }
 
-function mergeContactFindings(findings: readonly Finding[]): Finding[] {
+function mergeContactFindings(findings: readonly Finding[], envelope: AuthoredBeam['envelope']): Finding[] {
   const groups = new Map<string, { index: number; location: SceneLocation }[]>();
   const merged = [...findings];
   const retained = new Set<number>();
@@ -131,7 +136,7 @@ function mergeContactFindings(findings: readonly Finding[]): Finding[] {
     else groups.set(key, [contact]);
   });
   for (const contacts of groups.values()) {
-    for (const { index, location } of mergeContacts(contacts)) {
+    for (const { index, location } of mergeContacts(contacts, envelope)) {
       retained.add(index);
       merged[index] = { ...merged[index], location };
     }

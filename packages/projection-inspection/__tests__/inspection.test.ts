@@ -32,12 +32,20 @@ it('reports a sampled terrain intersection and low clearance, with valid Vim3D m
 
 it('keeps contacts on opposite sides when the center trace stays clear', () => {
   const banks = new Heightfield({
-    columns: 3, rows: 3, extent: [0, 0, 4, 2], heights: [0, 8, 0, 0, 0, 0, 0, 8, 0]
+    columns: 3, rows: 3, extent: [0, 0, 4, 2], heights: [0, 8, 0, 0, 0, 0, 0, 7, 0]
   });
   const report = inspectProjection({ ...beam, envelope: { radiusM: 1, spreadDeg: 0 } },
     [{ ...terrain, marginM: 0 }, { ...terrain, marginM: 0, window: { fromM: 1.5, toM: 2 } }],
     createHeightfieldQuery(banks, '/obj/banks'));
   expect(report.findings.map(({ location }) => location?.point[2]).sort()).toEqual([0, 2]);
+});
+
+it('reports one contact when a wide beam ends flush with flat terrain', () => {
+  const field = new Heightfield({ columns: 2, rows: 2, extent: [0, -1, 4, 3], heights: [0, 0, 0, 0] });
+  const report = inspectProjection({
+    ...beam, origin: [2, 2, 1], direction: [0, -1, 0], lengthM: 2, envelope: { radiusM: 1, spreadDeg: 0 }
+  }, [{ ...terrain, marginM: 0 }], createHeightfieldQuery(field, '/obj/flat'));
+  expect(report.findings.map(({ location }) => location?.distanceM)).toEqual([2]);
 });
 
 it('deduplicates coincident point hits without discarding other hits at the same distance', () => {

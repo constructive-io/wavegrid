@@ -180,8 +180,11 @@ export function createHeightfieldQuery(field: Pick<Heightfield, 'sampleHeight' |
       }
     }
     const intersections = mergeContacts(contacts.map(({ entry, endM, track }) => ({
-      location: { ...entry, endDistanceM: endM, traces: [{ id: track, fromM: entry.distanceM, toM: endM }] }
-    }))).map(({ location }) => location);
+      location: {
+        ...entry, endDistanceM: endM,
+        traces: [{ id: track, fromM: entry.distanceM, toM: endM, clippedEntry: entry.distanceM === fromM && endM > fromM }]
+      }
+    })), envelope).map(({ location }) => location);
     const missingDataRanges: [number, number][] = [];
     for (const range of missing.sort((a, b) => a[0] - b[0])) {
       const last = missingDataRanges[missingDataRanges.length - 1];
