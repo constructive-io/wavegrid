@@ -31,6 +31,21 @@ const DEFAULT_CONFIG: SandboxConfig = {
   loadBudgetMs: 2000
 };
 
+/**
+ * Milliseconds of CPU time used by this thread (Node's `process.threadCpuUsage`),
+ * or null where the runtime does not report it.
+ */
+type ThreadCpu = () => { user: number; system: number };
+const threadCpuMs: (() => number) | null = (() => {
+  const proc = (globalThis as { process?: { threadCpuUsage?: ThreadCpu } }).process;
+  const cpu = proc?.threadCpuUsage;
+  if (typeof cpu !== 'function') return null;
+  try {
+    cpu.call(proc);
+    return () => { const u = cpu.call(proc); return (u.user + u.system) / 1000; };
+  } catch { return null; /* present but unsupported on this platform */ }
+})();
+
 export interface PatternMeta {
   name?: string;
   params?: Record<string, { default: unknown }>;
@@ -73,7 +88,24 @@ export async function createSandboxEngine(
 
   let runtime: QuickJSRuntime | null = null;
   let vm: QuickJSContext | null = null;
-  let deadline = 0;
+  let wallStart = 0;
+  let cpuStart = 0;
+  let budgetMs = 0;
+  // A pattern is over budget only when both wall time and thread CPU time say so:
+  // wall time alone also counts OS preemption on a loaded host, and thread CPU time
+  // alone can jump ahead by a scheduler tick. A CPU clock that went backwards
+  // (counter rollover) falls back to monotonic wall time.
+  const startBudget = (ms: number): void => {
+    wallStart = performance.now();
+    cpuStart = threadCpuMs ? threadCpuMs() : 0;
+    budgetMs = ms;
+  };
+  const overBudget = (): boolean => {
+    const wall = performance.now() - wallStart;
+    if (!threadCpuMs || wall <= budgetMs) return wall > budgetMs;
+    const cpu = threadCpuMs() - cpuStart;
+    return cpu < 0 || cpu > budgetMs;
+  };
   let meta: PatternMeta = {};
   let params: Record<string, unknown> = {};
   let loaded = false;
@@ -95,16 +127,16 @@ export async function createSandboxEngine(
     return (result as { value: QuickJSHandle }).value;
   }
 
-  function evalVoid(code: string, budgetMs: number): void {
+  function evalVoid(code: string, ms: number): void {
     if (!vm) throw new Error('VM not initialised');
-    deadline = Date.now() + budgetMs;
+    startBudget(ms);
     const handle = unwrap(vm.evalCode(code));
     handle.dispose();
   }
 
-  function evalVal(code: string, budgetMs: number): unknown {
+  function evalVal(code: string, ms: number): unknown {
     if (!vm) throw new Error('VM not initialised');
-    deadline = Date.now() + budgetMs;
+    startBudget(ms);
     const handle = unwrap(vm.evalCode(code));
     const v = vm.dump(handle);
     handle.dispose();
@@ -139,7 +171,7 @@ export async function createSandboxEngine(
     runtime = QuickJS.newRuntime();
     runtime.setMemoryLimit(cfg.memLimit);
     runtime.setMaxStackSize(cfg.stackLimit);
-    runtime.setInterruptHandler(() => Date.now() > deadline);
+    runtime.setInterruptHandler(overBudget);
 
     vm = runtime.newContext();
 
@@ -161,7 +193,7 @@ export async function createSandboxEngine(
     try {
       evalVoid('var __expr = (' + stripped.replace(/;\s*$/, '') + '\n);', cfg.loadBudgetMs);
     } catch (error) {
-      if (Date.now() > deadline) throw error;
+      if (overBudget()) throw error;
       evalVoid('var __expr = null;', cfg.loadBudgetMs);
     }
     const wrapped =
