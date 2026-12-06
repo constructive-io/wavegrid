@@ -94,14 +94,14 @@ export async function createSandboxEngine(
   // A pattern is over budget only when both wall time and thread CPU time say so:
   // wall time alone also counts OS preemption on a loaded host, and thread CPU time
   // alone can jump ahead by a scheduler tick. A CPU clock that went backwards
-  // (counter rollover) falls back to wall time.
+  // (counter rollover) falls back to monotonic wall time.
   const startBudget = (ms: number): void => {
-    wallStart = Date.now();
+    wallStart = performance.now();
     cpuStart = threadCpuMs ? threadCpuMs() : 0;
     budgetMs = ms;
   };
   const overBudget = (): boolean => {
-    const wall = Date.now() - wallStart;
+    const wall = performance.now() - wallStart;
     if (!threadCpuMs || wall <= budgetMs) return wall > budgetMs;
     const cpu = threadCpuMs() - cpuStart;
     return cpu < 0 || cpu > budgetMs;
