@@ -37,10 +37,17 @@ const DEFAULT_CONFIG: SandboxConfig = {
  * work does not count against a pattern's budget. Falls back to wall clock.
  */
 type ThreadCpu = () => { user: number; system: number };
-const threadCpu = (globalThis as { process?: { threadCpuUsage?: ThreadCpu } }).process?.threadCpuUsage;
-const budgetClock: () => number = typeof threadCpu === 'function'
-  ? () => { const u = threadCpu(); return (u.user + u.system) / 1000; }
-  : () => Date.now();
+const budgetClock: () => number = (() => {
+  const proc = (globalThis as { process?: { threadCpuUsage?: ThreadCpu } }).process;
+  const cpu = proc?.threadCpuUsage;
+  if (typeof cpu === 'function') {
+    try {
+      cpu.call(proc);
+      return () => { const u = cpu.call(proc); return (u.user + u.system) / 1000; };
+    } catch { /* present but unsupported on this platform */ }
+  }
+  return () => Date.now();
+})();
 
 export interface PatternMeta {
   name?: string;
@@ -84,7 +91,13 @@ export async function createSandboxEngine(
 
   let runtime: QuickJSRuntime | null = null;
   let vm: QuickJSContext | null = null;
-  let deadline = 0;
+  let budgetStart = 0;
+  let budgetMs = 0;
+  // A clock that went backwards (counter rollover) also counts as over budget.
+  const overBudget = (): boolean => {
+    const now = budgetClock();
+    return now < budgetStart || now - budgetStart > budgetMs;
+  };
   let meta: PatternMeta = {};
   let params: Record<string, unknown> = {};
   let loaded = false;
@@ -106,16 +119,16 @@ export async function createSandboxEngine(
     return (result as { value: QuickJSHandle }).value;
   }
 
-  function evalVoid(code: string, budgetMs: number): void {
+  function evalVoid(code: string, ms: number): void {
     if (!vm) throw new Error('VM not initialised');
-    deadline = budgetClock() + budgetMs;
+    budgetStart = budgetClock(); budgetMs = ms;
     const handle = unwrap(vm.evalCode(code));
     handle.dispose();
   }
 
-  function evalVal(code: string, budgetMs: number): unknown {
+  function evalVal(code: string, ms: number): unknown {
     if (!vm) throw new Error('VM not initialised');
-    deadline = budgetClock() + budgetMs;
+    budgetStart = budgetClock(); budgetMs = ms;
     const handle = unwrap(vm.evalCode(code));
     const v = vm.dump(handle);
     handle.dispose();
@@ -150,7 +163,7 @@ export async function createSandboxEngine(
     runtime = QuickJS.newRuntime();
     runtime.setMemoryLimit(cfg.memLimit);
     runtime.setMaxStackSize(cfg.stackLimit);
-    runtime.setInterruptHandler(() => budgetClock() > deadline);
+    runtime.setInterruptHandler(overBudget);
 
     vm = runtime.newContext();
 
@@ -172,7 +185,7 @@ export async function createSandboxEngine(
     try {
       evalVoid('var __expr = (' + stripped.replace(/;\s*$/, '') + '\n);', cfg.loadBudgetMs);
     } catch (error) {
-      if (budgetClock() > deadline) throw error;
+      if (overBudget()) throw error;
       evalVoid('var __expr = null;', cfg.loadBudgetMs);
     }
     const wrapped =
