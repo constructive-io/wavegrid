@@ -611,8 +611,8 @@ importers:
   packages/projection-inspection:
     dependencies:
       '@vim3d/core':
-        specifier: 0.13.0
-        version: 0.13.0
+        specifier: 0.13.1
+        version: 0.13.1
     devDependencies:
       makage:
         specifier: ^0.3.0
@@ -3248,6 +3248,9 @@ packages:
 
   '@vim3d/core@0.13.0':
     resolution: {integrity: sha512-JCx6e9WilDnOCnaj+NX0xZVp6FcmgxzoBjNHDvaglm9G6QK2JOSoB3+Z3Sl5gbAdeJa1twctt9dEmIjPY6JJXQ==}
+
+  '@vim3d/core@0.13.1':
+    resolution: {integrity: sha512-CuT6wKwdAB1T/rTn63d19YZb4DNMevlXtnbE6N5HdkBWS4n6HxcoWdpvUvrEqDdsQjyObfrzN56Ap1+ytmFa0Q==}
 
   '@vim3d/parser@0.3.0':
     resolution: {integrity: sha512-a80atWrWZVJcNFxv+/baewgUr7q8HRfw0yuWASz9Zm1CXIl+EhLAGJT4s4e/zyITTD5McSpNUICUSmbHas2FoQ==}
@@ -10198,13 +10201,18 @@ snapshots:
       '@vim3d/parser': 0.6.0
       earcut: 2.2.4
 
+  '@vim3d/core@0.13.1':
+    dependencies:
+      '@vim3d/parser': 0.6.0
+      earcut: 2.2.4
+
   '@vim3d/parser@0.3.0': {}
 
   '@vim3d/parser@0.6.0': {}
 
   '@vim3d/threejs@0.14.0(three@0.170.0)':
     dependencies:
-      '@vim3d/core': 0.13.0
+      '@vim3d/core': 0.13.1
       three: 0.170.0
       three-bvh-csg: 0.0.17(three-mesh-bvh@0.8.3(three@0.170.0))(three@0.170.0)
       three-mesh-bvh: 0.8.3(three@0.170.0)
