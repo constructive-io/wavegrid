@@ -2,7 +2,8 @@ import { type GeoOrigin, sceneToGeodetic, type Vec3 } from '@vim3d/core';
 
 import { mergeContacts } from './contacts';
 
-export { type BeamFootprint, createHeightfieldQuery, createVim3dQuery, evaluateFixtureBeams, type Vim3dInspectBeam } from './vim3d';
+export type { BeamFootprint } from '@vim3d/core';
+export { createVim3dQuery, evaluateFixtureBeams } from './vim3d';
 
 export const evidenceNotice = 'Simulation / scene evidence only. Not laser safety certification.';
 
@@ -26,12 +27,6 @@ export interface SceneLocation {
   readonly distanceM: number;
   readonly objectId: string;
   readonly endDistanceM?: number;
-  readonly traces?: ReadonlyArray<{
-    readonly id: number;
-    readonly fromM: number;
-    readonly toM: number;
-    readonly clippedEntry?: boolean;
-  }>;
 }
 
 export interface SampledClearance extends SceneLocation {

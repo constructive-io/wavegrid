@@ -20,20 +20,15 @@ absent layers yield incomplete coverage, not a clear result. Positive margins
 also require a minimum-clearance sample. Building, aircraft and airspace
 results require a query with those modeled layers; no live data is loaded.
 
-`createVim3dQuery(inspectBeam, field, options)` adapts the upstream Vim3D
-`inspectBeam` signature once available. It translates scoped results back to
+`createVim3dQuery(field, options)` calls Vim3D's published `inspectBeam`.
+It translates scoped results back to
 full-beam distances, and accepts explicitly supplied building footprints
 for sampled intersection evidence. Vim3D reports a combined minimum rather
 than a building-only minimum, so a positive building margin still reports
-incomplete coverage.
-
-`createHeightfieldQuery(field, objectId)` is a terrain-only adapter. It samples
-Vim3D heightfield triangles along center and four envelope traces, and
-reports vertical clearance in scene metres and the entry point of each
-distinct sampled terrain contact. Contact distances are merged across
-overlapping rule windows when the query provides the interval end.
-Coverage describes those traces
-only, not a continuous cone or anything outside the heightfield. The envelope
+incomplete coverage. The optional `stepM` sets Vim3D's sampling step
+(10 m by default). Terrain contact locations are sampled beam stations;
+overlapping sampled contact intervals are combined across rule windows.
+Coverage describes the sampled stations, not a continuous cone. The envelope
 uses a radius in metres and a divergence half-angle in degrees (`beam width`
 is diameter; `beam spread` is half-angle). A partial result can still contain
 an issue; an issue does not imply all of the remaining path was evaluated.

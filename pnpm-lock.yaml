@@ -434,8 +434,8 @@ importers:
         specifier: 2.1.0
         version: 2.1.0
       '@vim3d/core':
-        specifier: 0.5.0
-        version: 0.5.0
+        specifier: 0.13.0
+        version: 0.13.0
       '@wavegrid/scene':
         specifier: workspace:*
         version: link:../scene/dist
@@ -611,8 +611,8 @@ importers:
   packages/projection-inspection:
     dependencies:
       '@vim3d/core':
-        specifier: 0.11.0
-        version: 0.11.0
+        specifier: 0.13.0
+        version: 0.13.0
     devDependencies:
       makage:
         specifier: ^0.3.0
@@ -961,11 +961,11 @@ importers:
   packages/webgl:
     dependencies:
       '@vim3d/core':
-        specifier: 0.5.0
-        version: 0.5.0
+        specifier: 0.13.0
+        version: 0.13.0
       '@vim3d/threejs':
-        specifier: 0.5.0
-        version: 0.5.0(three@0.170.0)
+        specifier: 0.14.0
+        version: 0.14.0(three@0.170.0)
       '@wavegrid/fixture-bindings':
         specifier: workspace:*
         version: link:../fixture-bindings/dist
@@ -3246,11 +3246,8 @@ packages:
     peerDependencies:
       react: '>= 16.8.0'
 
-  '@vim3d/core@0.11.0':
-    resolution: {integrity: sha512-vY1xhxX5Vp0Sc9CTbWK6yfN0PQBy4CfTUI9zmu0OA8oowkbC04HkSie5kTozcOIC3FXZ69OYt3GXxwVPAJ60mw==}
-
-  '@vim3d/core@0.5.0':
-    resolution: {integrity: sha512-3PKfV3MXXlhFoS9P7/mehi8w5JWZ+5ImZthpHov9LChWB0xLM/gAGxAU61fL0PJr5E2fpP+J8uhQ5gLZBqM8vQ==}
+  '@vim3d/core@0.13.0':
+    resolution: {integrity: sha512-JCx6e9WilDnOCnaj+NX0xZVp6FcmgxzoBjNHDvaglm9G6QK2JOSoB3+Z3Sl5gbAdeJa1twctt9dEmIjPY6JJXQ==}
 
   '@vim3d/parser@0.3.0':
     resolution: {integrity: sha512-a80atWrWZVJcNFxv+/baewgUr7q8HRfw0yuWASz9Zm1CXIl+EhLAGJT4s4e/zyITTD5McSpNUICUSmbHas2FoQ==}
@@ -3258,8 +3255,8 @@ packages:
   '@vim3d/parser@0.6.0':
     resolution: {integrity: sha512-ibjCxto5mf0WytEM+17fBzMKYkW5VfcpBw+XPq5dzqBe0MqFKJs54ho+RfuLh+wZ/F5LAjuFELMLXfldaGIoAQ==}
 
-  '@vim3d/threejs@0.5.0':
-    resolution: {integrity: sha512-oy1cgvGX6kQtZWdJ2fPhI6GmXsEfTHcPlh2Ky56UjpsinRUCiylAzC7mg25zwFuAAt5DGcrwp1mPmrA54qfDHw==}
+  '@vim3d/threejs@0.14.0':
+    resolution: {integrity: sha512-gbv3+TMzCDds1+HJATMpicoKi7QTQR+lR1WdgjceCI7z7FD3vKQVWcnFzJoTL7Etti16Qvw8R3o+z2gtXT+f6A==}
     peerDependencies:
       three: '>=0.170.0 <1.0.0'
 
@@ -7076,6 +7073,17 @@ packages:
     resolution: {integrity: sha512-wiBrwC1EhBelW12Zy26JeOUkQ5mRu+5o8rpsJk5+2t+Y5vE7e842qtZDQ2g1NpX/29HdyFeJ4nSIhI47ENSxlQ==}
     engines: {node: '>=0.10'}
 
+  three-bvh-csg@0.0.17:
+    resolution: {integrity: sha512-iEkHDF8GRfGM6593Cuw8SnF1vfENCp46gIAtRzuL4nGXGWPcR1sbTBwM9ptDONb5twqlZp5WkAKya5aBKe2qcA==}
+    peerDependencies:
+      three: '>=0.151.0'
+      three-mesh-bvh: '>=0.6.6'
+
+  three-mesh-bvh@0.8.3:
+    resolution: {integrity: sha512-4G5lBaF+g2auKX3P0yqx+MJC6oVt6sB5k+CchS6Ob0qvH0YIhuUk1eYr7ktsIpY+albCqE80/FVQGV190PmiAg==}
+    peerDependencies:
+      three: '>= 0.159.0'
+
   three@0.170.0:
     resolution: {integrity: sha512-FQK+LEpYc0fBD+J8g6oSEyyNzjp+Q7Ks1C568WWaoMRLW+TkNNWmenWeGgJjV105Gd+p/2ql1ZcjYvNiPZBhuQ==}
 
@@ -10185,23 +10193,21 @@ snapshots:
       '@use-gesture/core': 10.3.1
       react: 19.2.7
 
-  '@vim3d/core@0.11.0':
+  '@vim3d/core@0.13.0':
     dependencies:
       '@vim3d/parser': 0.6.0
       earcut: 2.2.4
-
-  '@vim3d/core@0.5.0':
-    dependencies:
-      '@vim3d/parser': 0.3.0
 
   '@vim3d/parser@0.3.0': {}
 
   '@vim3d/parser@0.6.0': {}
 
-  '@vim3d/threejs@0.5.0(three@0.170.0)':
+  '@vim3d/threejs@0.14.0(three@0.170.0)':
     dependencies:
-      '@vim3d/core': 0.5.0
+      '@vim3d/core': 0.13.0
       three: 0.170.0
+      three-bvh-csg: 0.0.17(three-mesh-bvh@0.8.3(three@0.170.0))(three@0.170.0)
+      three-mesh-bvh: 0.8.3(three@0.170.0)
 
   '@vitejs/plugin-react@4.7.0(vite@5.4.21(@types/node@25.9.3)(lightningcss@1.32.0)(terser@5.49.2))':
     dependencies:
@@ -14766,6 +14772,15 @@ snapshots:
       minimatch: 3.1.5
 
   text-extensions@1.9.0: {}
+
+  three-bvh-csg@0.0.17(three-mesh-bvh@0.8.3(three@0.170.0))(three@0.170.0):
+    dependencies:
+      three: 0.170.0
+      three-mesh-bvh: 0.8.3(three@0.170.0)
+
+  three-mesh-bvh@0.8.3(three@0.170.0):
+    dependencies:
+      three: 0.170.0
 
   three@0.170.0: {}
 
