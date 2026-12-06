@@ -17,11 +17,13 @@ export type Vim3dInspectBeam = (options: {
   envelope?: AuthoredBeam['envelope'];
   height: (x: number, z: number) => number | null;
   objects?: readonly BeamFootprint[];
+  includeSamples?: boolean;
 }) => {
   readonly intersections: ReadonlyArray<SceneLocation & { kind: 'terrain' | 'object' }>;
   readonly minClearanceM: number;
   readonly minClearanceAt: Omit<SceneLocation, 'objectId'>;
   readonly missingDataRanges: ReadonlyArray<readonly [startM: number, endM: number]>;
+  readonly samples?: ReadonlyArray<Omit<SampledClearance, 'objectId'>>;
 };
 
 export function createVim3dQuery(
@@ -41,18 +43,25 @@ export function createVim3dQuery(
       lengthM: toM - fromM,
       envelope: { ...envelope, radiusM: envelope.radiusM + fromM * Math.tan(envelope.spreadDeg * Math.PI / 180) }
     };
-    const sampled = inspect({ ...options, height: (x, z) => field.sampleHeight(x, z) });
+    const sampled = inspect({ ...options, height: (x, z) => field.sampleHeight(x, z), includeSamples: true });
+    let minimum = Number.isFinite(sampled.minClearanceM)
+      ? { ...sampled.minClearanceAt, clearanceM: sampled.minClearanceM } : undefined;
+    if (!minimum) {
+      for (const sample of sampled.samples ?? []) {
+        if (Number.isFinite(sample.clearanceM) && (!minimum || sample.clearanceM < minimum.clearanceM)) minimum = sample;
+      }
+    }
     const offsetDistance = <T extends { distanceM: number }>(location: T): T =>
       ({ ...location, distanceM: location.distanceM + fromM });
     const terrain: LayerEvidence = {
       coverage: sampled.missingDataRanges.length
-        ? (Number.isFinite(sampled.minClearanceAt.distanceM) ? 'partial' : 'unavailable')
+        ? (minimum || Number.isFinite(sampled.minClearanceAt.distanceM) ? 'partial' : 'unavailable')
         : 'sampled',
       intersections: sampled.intersections.filter(hit => hit.kind === 'terrain').map(({ point, distanceM }) =>
         ({ point, distanceM: distanceM + fromM, objectId: terrainObjectId })),
-      ...(Number.isFinite(sampled.minClearanceM) && {
+      ...(minimum && {
         minimumClearance: {
-          ...offsetDistance(sampled.minClearanceAt), clearanceM: sampled.minClearanceM, objectId: terrainObjectId
+          ...offsetDistance(minimum), objectId: terrainObjectId
         }
       }),
       missingDataRanges: sampled.missingDataRanges.map(([start, end]) => [start + fromM, end + fromM])

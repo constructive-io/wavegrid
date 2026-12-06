@@ -167,3 +167,24 @@ it('adapts the Vim3D inspectBeam signature without counting terrain as building 
     { kind: 'incomplete-coverage', layer: 'building', marginM: 1 }
   ]);
 });
+
+it('reports a low covered sample even when Vim3D withholds the overall minimum', () => {
+  const run: Vim3dInspectBeam = ({ includeSamples }) => ({
+    intersections: [],
+    minClearanceM: NaN,
+    minClearanceAt: { distanceM: 1, point: [2, 5, 1] },
+    missingDataRanges: [[1.5, 2]],
+    ...(includeSamples && { samples: [
+      { distanceM: 0, point: [1, 5, 1], clearanceM: 2 },
+      { distanceM: 1, point: [2, 5, 1], clearanceM: 0.25 },
+      { distanceM: 2, point: [3, 5, 1], clearanceM: NaN }
+    ] })
+  });
+  const report = inspectProjection(beam, [{ ...terrain, window: { fromM: 1, toM: 3 } }],
+    createVim3dQuery(run, ridge, { terrainObjectId: '/obj/ridge' }));
+  expect(report.findings).toEqual([
+    expect.objectContaining({ kind: 'insufficient-clearance', clearanceM: 0.25,
+      location: expect.objectContaining({ distanceM: 2 }) }),
+    { kind: 'incomplete-coverage', layer: 'terrain', marginM: 1 }
+  ]);
+});
