@@ -1,5 +1,7 @@
 import { type GeoOrigin, sceneToGeodetic, type Vec3 } from '@vim3d/core';
 
+import { mergeContacts } from './contacts';
+
 export { type BeamFootprint, createHeightfieldQuery, createVim3dQuery, evaluateFixtureBeams, type Vim3dInspectBeam } from './vim3d';
 
 export const evidenceNotice = 'Simulation / scene evidence only. Not laser safety certification.';
@@ -23,6 +25,8 @@ export interface SceneLocation {
   readonly point: Vec3;
   readonly distanceM: number;
   readonly objectId: string;
+  readonly endDistanceM?: number;
+  readonly traces?: ReadonlyArray<{ readonly id: number; readonly fromM: number; readonly toM: number }>;
 }
 
 export interface SampledClearance extends SceneLocation {
@@ -111,7 +115,28 @@ export function inspectProjection(input: AuthoredBeam, rules: readonly Inspectio
 
   const status = findings.some(finding => finding.kind !== 'incomplete-coverage') ? 'issue'
     : findings.length ? 'unknown' : 'no-issues-in-sampled-scope';
-  return { notice: evidenceNotice, beam, status, checks, findings };
+  return { notice: evidenceNotice, beam, status, checks, findings: mergeContactFindings(findings) };
+}
+
+function mergeContactFindings(findings: readonly Finding[]): Finding[] {
+  const groups = new Map<string, { index: number; location: SceneLocation }[]>();
+  const merged = [...findings];
+  const retained = new Set<number>();
+  findings.forEach(({ kind, layer, location }, index) => {
+    if (kind !== 'intersection' || !location) return;
+    const key = `${layer}:${location.objectId}`;
+    const contact = { index, location };
+    const group = groups.get(key);
+    if (group) group.push(contact);
+    else groups.set(key, [contact]);
+  });
+  for (const contacts of groups.values()) {
+    for (const { index, location } of mergeContacts(contacts)) {
+      retained.add(index);
+      merged[index] = { ...merged[index], location };
+    }
+  }
+  return merged.filter(({ kind }, index) => kind !== 'intersection' || retained.has(index));
 }
 
 export function findingsGeoJson(reports: readonly ProjectionReport[], origin: GeoOrigin) {

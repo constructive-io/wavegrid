@@ -16,7 +16,10 @@ it('reports a sampled terrain intersection and low clearance, with valid Vim3D m
   expect(result.status).toBe('issue');
   expect(result.notice).toBe(evidenceNotice);
   expect(result.findings).toEqual([
-    expect.objectContaining({ kind: 'intersection', location: { objectId: '/obj/ridge', distanceM: 1.25, point: [1.25, 5, 1] } }),
+    expect.objectContaining({
+      kind: 'intersection',
+      location: expect.objectContaining({ objectId: '/obj/ridge', distanceM: 1.25, point: [1.25, 5, 1], endDistanceM: 2.75 })
+    }),
     expect.objectContaining({ kind: 'insufficient-clearance', clearanceM: -3 })
   ]);
   const geo = findingsGeoJson([result], { lat: 37, lon: -122, elevation: 0 });
@@ -25,6 +28,32 @@ it('reports a sampled terrain intersection and low clearance, with valid Vim3D m
   const text = issueMarkerCommands([result]).join('\n');
   expect(text).toContain('beam length 1.25');
   expect(compileScene({ path: 'markers.vim3d', text })).toHaveProperty('value');
+});
+
+it('keeps contacts on opposite sides when the center trace stays clear', () => {
+  const banks = new Heightfield({
+    columns: 3, rows: 3, extent: [0, 0, 4, 2], heights: [0, 8, 0, 0, 0, 0, 0, 8, 0]
+  });
+  const report = inspectProjection({ ...beam, envelope: { radiusM: 1, spreadDeg: 0 } },
+    [{ ...terrain, marginM: 0 }, { ...terrain, marginM: 0, window: { fromM: 1.5, toM: 2 } }],
+    createHeightfieldQuery(banks, '/obj/banks'));
+  expect(report.findings.map(({ location }) => location?.point[2]).sort()).toEqual([0, 2]);
+});
+
+it('places an already-submerged entry at the sampled beam position, not on the surface', () => {
+  const report = inspectProjection(beam, [{ ...terrain, window: { fromM: 1.5, toM: 2 } }],
+    createHeightfieldQuery(ridge, '/obj/ridge'));
+  expect(report.findings[0].location?.point).toEqual([1.5, 5, 1]);
+});
+
+it('detects contact on the last covered slope when a grid edge rounds outside', () => {
+  const edge = 1 / 37;
+  const field = new Heightfield({ columns: 2, rows: 2, extent: [0, -1, edge, 1], heights: [0, 1, 0, 1] });
+  const origin = edge * 0.12345;
+  const report = inspectProjection({ ...beam, origin: [origin, 0.999, 0], lengthM: 0.06243243243243244 },
+    [{ ...terrain, marginM: 0 }], createHeightfieldQuery(field, '/obj/edge'));
+  expect(report.findings.map(({ kind }) => kind)).toEqual(['intersection', 'incomplete-coverage']);
+  expect(report.findings[0].location?.distanceM).toBeCloseTo(edge * 0.999 - origin, 12);
 });
 
 it('samples the rendered envelope and checks only the rule window', () => {
@@ -50,11 +79,16 @@ it('reports each distinct terrain contact once across envelope traces', () => {
   const hills = new Heightfield({
     columns: profile.length, rows: 2, extent: [0, 0, 8, 2], heights: [...profile, ...profile]
   });
+  const rules = [
+    { ...terrain, marginM: 0, window: { fromM: 2, toM: 8 } },
+    { ...terrain, marginM: 0, window: { fromM: 0, toM: 2.5 } }
+  ];
   const report = inspectProjection({ ...beam, lengthM: 8, envelope: { radiusM: 0.5, spreadDeg: 0 } },
-    [{ ...terrain, marginM: 0 }], createHeightfieldQuery(hills, '/obj/hills'));
-  expect(report.findings.map(({ location }) => location?.distanceM)).toEqual([1.125, 5.125]);
+    rules, createHeightfieldQuery(hills, '/obj/hills'));
+  const hits = report.findings.map(({ location }) => location).sort((a, b) => a!.distanceM - b!.distanceM);
+  expect(hits.map(hit => [hit?.distanceM, hit?.endDistanceM])).toEqual([[1.125, 2.875], [5.125, 6.875]]);
   expect(findingsGeoJson([report], { lat: 37, lon: -122, elevation: 0 }).features.map(({ properties }) =>
-    properties.distanceM)).toEqual([1.125, 5.125]);
+    properties.distanceM).sort((a, b) => a - b)).toEqual([1.125, 5.125]);
 });
 
 it('never reports complete coverage when a ray exits the terrain, crosses a no-data hole or a requested layer is unavailable', () => {

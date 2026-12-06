@@ -1,5 +1,6 @@
 import { type CompiledScene, evaluateFrame, type Heightfield, type Vec3 } from '@vim3d/core';
 
+import { mergeContacts } from './contacts';
 import type { AuthoredBeam, InspectBeam, LayerEvidence, SampledClearance, SceneLocation } from './index';
 
 export interface BeamFootprint {
@@ -104,9 +105,9 @@ export function createHeightfieldQuery(field: Pick<Heightfield, 'sampleHeight' |
     const spread = Math.tan(envelope.spreadDeg * Math.PI / 180);
     const missing: [number, number][] = [];
     let minimumClearance: SampledClearance | undefined;
-    const contacts: { entry: SceneLocation; endM: number }[] = [];
+    const contacts: { entry: SceneLocation; endM: number; track: number }[] = [];
 
-    for (const offset of offsets) {
+    for (const [track, offset] of offsets.entries()) {
       const pointAt = (distanceM: number): Vec3 => {
         const radius = envelope.radiusM + distanceM * spread;
         return [
@@ -117,13 +118,30 @@ export function createHeightfieldQuery(field: Pick<Heightfield, 'sampleHeight' |
       };
       const breaks = field.segmentBreaks(pointAt(fromM), pointAt(toM));
       const samples = breaks.flatMap((t, i) => i ? [(breaks[i - 1] + t) / 2, t] : [t]);
+      const distanceAt = (t: number) => fromM + t * (toM - fromM);
+      const sampleAt = (t: number) => {
+        const [x, , z] = pointAt(distanceAt(t));
+        return field.sampleHeight(x, z);
+      };
+      const heights = samples.map(sampleAt);
       let previous: SampledClearance | undefined;
       let contact: typeof contacts[number] | undefined;
       let priorDistance = fromM;
-      for (const t of samples) {
-        const distanceM = fromM + t * (toM - fromM);
+      for (const [index, t] of samples.entries()) {
+        const distanceM = distanceAt(t);
         const [x, y, z] = pointAt(distanceM);
-        const ground = field.sampleHeight(x, z);
+        let ground = heights[index];
+        if (ground === null && index % 2 === 0) {
+          // Recover a rounded boundary from two interior samples on the same planar triangle.
+          for (const adjacent of [index - 1, index + 1]) {
+            const midpoint = heights[adjacent];
+            if (midpoint == null) continue;
+            const quarter = sampleAt((t + samples[adjacent]) / 2);
+            if (quarter === null) continue;
+            ground = 2 * quarter - midpoint;
+            break;
+          }
+        }
         if (ground === null || (!previous && distanceM > fromM)) missing.push([priorDistance, distanceM]);
         priorDistance = distanceM;
         if (ground === null) {
@@ -137,8 +155,9 @@ export function createHeightfieldQuery(field: Pick<Heightfield, 'sampleHeight' |
         if (clearanceM <= 0 && !contact) {
           const hitDistance = previous ? crossingDistance(previous, current) : distanceM;
           contact = {
-            entry: { point: hitDistance === distanceM ? current.point : pointAt(hitDistance), distanceM: hitDistance, objectId },
-            endM: distanceM
+            entry: { point: pointAt(hitDistance), distanceM: hitDistance, objectId },
+            endM: distanceM,
+            track
           };
           contacts.push(contact);
         } else if (contact) {
@@ -151,12 +170,9 @@ export function createHeightfieldQuery(field: Pick<Heightfield, 'sampleHeight' |
         previous = current;
       }
     }
-    const intersections: SceneLocation[] = [];
-    let endM = -Infinity;
-    for (const { entry, endM: contactEnd } of contacts.sort((a, b) => a.entry.distanceM - b.entry.distanceM)) {
-      if (entry.distanceM > endM) intersections.push(entry);
-      endM = Math.max(endM, contactEnd);
-    }
+    const intersections = mergeContacts(contacts.map(({ entry, endM, track }) => ({
+      location: { ...entry, endDistanceM: endM, traces: [{ id: track, fromM: entry.distanceM, toM: endM }] }
+    }))).map(({ location }) => location);
     const missingDataRanges: [number, number][] = [];
     for (const range of missing.sort((a, b) => a[0] - b[0])) {
       const last = missingDataRanges[missingDataRanges.length - 1];
