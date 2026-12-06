@@ -1,5 +1,5 @@
 export { composeScene, type SceneLayer, type SceneOverlay } from './compose-scene';
-export { parseSceneContent, parseSceneFile } from './scene-file';
+export { DEFAULT_TARGET_CLEARANCE_M, parseSceneContent, parseSceneFile } from './scene-file';
 export {
   fixturesByFrame,
   FRAME_DECK_HEIGHT,

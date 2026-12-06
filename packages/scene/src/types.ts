@@ -4,6 +4,16 @@ import type { SiteLayout } from './site-layout';
 
 export type Vector3 = [number, number, number];
 
+export type FixtureAimTarget = { longitude: number; latitude: number } | { x: number; z: number };
+
+export interface FixtureAim {
+  mode: 'terrain-clearance';
+  target: FixtureAimTarget;
+  targetClearanceM?: number;
+}
+
+export type ParsedFixtureAim = Required<FixtureAim>;
+
 export interface SceneView {
   name: string;
   position: Vector3;
@@ -60,7 +70,7 @@ export type SceneLayoutSpec =
   | { preset: string; kind?: never }
   | (Pick<LayoutSpec, 'id' | 'name' | 'topology' | 'perimeter'> & {
     kind: 'fixtures';
-    fixtures: NonNullable<LayoutSpec['fixtures']>;
+    fixtures: (NonNullable<LayoutSpec['fixtures']>[number] & { aim?: FixtureAim })[];
     preset?: never;
   });
 
@@ -88,4 +98,5 @@ export interface ParsedSceneFile extends ParsedSceneContent {
   layout: Layout;
   siteLayout?: SiteLayout;
   fixturePositions?: Vector3[];
+  fixtureAims?: Partial<Record<number, ParsedFixtureAim>>;
 }

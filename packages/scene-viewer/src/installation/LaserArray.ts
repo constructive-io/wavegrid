@@ -44,13 +44,15 @@ export class LaserArray {
         color: 0xffffff, transparent: true, opacity, blending: THREE.AdditiveBlending, side, depthWrite: false
       }));
 
-    for (const [id, { x, y, z, kind }] of this.fixtures.entries()) {
+    for (const [id, source] of this.fixtures.entries()) {
+      const { x, y, z, kind, direction } = source;
       const projector = kind === 'projector';
       if (!projector) {
         const beam = beamMesh(beamGeo, 0.12, THREE.DoubleSide);
         const core = beamMesh(coreGeo, 0.5);
         for (const mesh of [beam, core]) {
-          mesh.position.set(x, y + this.beamHeight / 2, z);
+          if (direction) mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...direction));
+          this.positionBeam(mesh, source);
           mesh.userData.beamId = id;
           this.group.add(mesh);
         }
@@ -75,6 +77,12 @@ export class LaserArray {
       coreGeo.dispose();
       glowGeo.dispose();
     }
+  }
+
+  private positionBeam(mesh: THREE.Mesh, { x, y, z, direction }: BeamFixture): void {
+    const [dx, dy, dz] = direction ?? [0, 1, 0];
+    const halfLength = this.beamHeight / 2;
+    mesh.position.set(x + dx * halfLength, y + dy * halfLength, z + dz * halfLength);
   }
 
   /**
@@ -117,12 +125,11 @@ export class LaserArray {
   setBeamHeight(heightFt: number): void {
     this.beamHeight = heightFt * FT;
     for (let i = 0; i < this.beamMeshes.length; i++) {
-      const y = this.fixtures[i].y + this.beamHeight / 2;
       const scale = this.beamHeight / this.baseBeamHeight;
       for (const mesh of [this.beamMeshes[i], this.coreMeshes[i]]) {
         if (!mesh) continue;
         mesh.scale.y = scale;
-        mesh.position.y = y;
+        this.positionBeam(mesh, this.fixtures[i]);
       }
     }
   }
