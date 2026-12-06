@@ -60,7 +60,7 @@ export function OutletPanels({ panels, send, ...status }: OutletPanelsProps) {
                     <button type="button" role="switch" aria-label={outlet.label} aria-checked={outlet.on === true}
                       className={`${button} flex w-full items-center justify-between gap-2 text-left ${outlet.on === true ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200' : ''}`}
                       disabled={!outlet.ready} onClick={() => outletCommands([outlet], !outlet.on).forEach(send)}>
-                      <span className="min-w-min">{outlet.label}</span>
+                      <span className="min-w-min break-normal short-phone:whitespace-nowrap">{outlet.label}</span>
                       <span className="shrink-0 text-xs">{outlet.status}</span>
                     </button>
                   </li>
