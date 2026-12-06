@@ -77,14 +77,16 @@ export function evaluateFixtureBeams(
 ): AuthoredBeam[] {
   const result = evaluate(scene, frame);
   if ('diagnostics' in result) throw new Error(result.diagnostics.map(({ message }) => message).join('\n'));
-  return result.value.objects.flatMap(({ path, beam }) => beam?.enabled && beam.length > 0 &&
-    Number.isFinite(beam.length) && isFixture(path) ? [{
-    id: path,
-    origin: beam.origin,
-    direction: beam.direction,
-    lengthM: beam.length,
-    envelope: { radiusM: beam.width / 2, spreadDeg: beam.spread }
-  }] : []);
+  return result.value.objects.flatMap(({ path, beam }) => {
+    if (!beam?.enabled || beam.length <= 0 || !Number.isFinite(beam.length) || !isFixture(path)) return [];
+    return [{
+      id: path,
+      origin: beam.origin,
+      direction: beam.direction,
+      lengthM: beam.length,
+      envelope: { radiusM: beam.width / 2, spreadDeg: beam.spread }
+    }];
+  });
 }
 
 function cross(a: Vec3, b: Vec3): Vec3 {
