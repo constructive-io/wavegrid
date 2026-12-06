@@ -946,6 +946,9 @@ importers:
 
   packages/vim3d:
     dependencies:
+      '@vim3d/core':
+        specifier: 0.13.0
+        version: 0.13.0
       '@vim3d/parser':
         specifier: 0.3.0
         version: 0.3.0
