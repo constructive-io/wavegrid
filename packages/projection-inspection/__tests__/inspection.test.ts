@@ -33,7 +33,7 @@ it('reports a sampled terrain intersection and low clearance, with valid Vim3D m
 it('reports one contact when a wide beam ends flush with flat terrain', () => {
   const field = new Heightfield({ columns: 2, rows: 2, extent: [0, -1, 4, 3], heights: [0, 0, 0, 0] });
   const report = inspectProjection({
-    ...beam, origin: [2, 3, 1], direction: [0, -1, 0], lengthM: 2, envelope: { radiusM: 1, spreadDeg: 0 }
+    ...beam, origin: [2, 2, 1], direction: [0, -1, 0], lengthM: 2, envelope: { radiusM: 1, spreadDeg: 0 }
   }, [{ ...terrain, marginM: 0 }], createVim3dQuery(field, { terrainObjectId: '/obj/flat', stepM: 0.125 }));
   expect(report.findings.map(({ location }) => location?.distanceM)).toEqual([2]);
 });
@@ -90,9 +90,9 @@ it('reports each distinct terrain contact once across overlapping rule windows',
   const report = inspectProjection({ ...beam, lengthM: 8, envelope: { radiusM: 0.5, spreadDeg: 0 } },
     rules, createVim3dQuery(hills, { terrainObjectId: '/obj/hills', stepM: 0.125 }));
   const hits = report.findings.map(({ location }) => location).sort((a, b) => a!.distanceM - b!.distanceM);
-  expect(hits.map(hit => [hit?.distanceM, hit?.endDistanceM])).toEqual([[0.75, 3.25], [4.75, 7.25]]);
+  expect(hits.map(hit => [hit?.distanceM, hit?.endDistanceM])).toEqual([[1.125, 2.875], [5.125, 6.875]]);
   expect(findingsGeoJson([report], { lat: 37, lon: -122, elevation: 0 }).features.map(({ properties }) =>
-    properties.distanceM).sort((a, b) => a - b)).toEqual([0.75, 4.75]);
+    properties.distanceM).sort((a, b) => a - b)).toEqual([1.125, 5.125]);
 });
 
 it('keeps a continuing contact across a missing outer probe without hiding the coverage gap', () => {
@@ -106,12 +106,21 @@ it('keeps a continuing contact across a missing outer probe without hiding the c
   expect(report.checks[0].evidence.missingDataRanges).toEqual([[2, 2]]);
 });
 
+it('does not end a terrain contact at a station with both clear and missing probes', () => {
+  const field = { sampleHeight: (x: number, z: number) => x !== 2 ? 2 : z === 1 ? null : -10 };
+  const fixture = { ...beam, origin: [0, 1, 0] as const, lengthM: 4, envelope: { radiusM: 1, spreadDeg: 0 } };
+  const report = inspectProjection(fixture, [{ ...terrain, marginM: 0 }],
+    createVim3dQuery(field, { terrainObjectId: '/obj/ridge', stepM: 1 }));
+  expect(report.findings.map(({ kind }) => kind)).toEqual(['intersection', 'incomplete-coverage']);
+  expect(report.findings[0].location).toMatchObject({ distanceM: 0, endDistanceM: 4 });
+  expect(report.checks[0].evidence.missingDataRanges).toEqual([[2, 2]]);
+});
+
 it('keeps separate hit points when another window samples clear terrain across a coverage gap', () => {
   const field = {
     sampleHeight(x: number, z: number) {
       if (x === 2 && z === 1) return null;
-      const distance = Math.hypot(x - 2.5, z);
-      return distance < 1e-9 || Math.abs(distance - 1) < 1e-9 ? -10 : 2;
+      return x === 2 || x === 2.5 ? -10 : 2;
     }
   };
   const fixture = { ...beam, origin: [0, 1, 0] as const, lengthM: 6, envelope: { radiusM: 1, spreadDeg: 0 } };

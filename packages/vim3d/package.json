@@ -24,6 +24,7 @@
     "test": "jest --passWithNoTests"
   },
   "dependencies": {
+    "@vim3d/core": "0.13.1",
     "@vim3d/parser": "0.3.0",
     "@wavegrid/scene": "workspace:*"
   },
