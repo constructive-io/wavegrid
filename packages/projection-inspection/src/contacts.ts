@@ -4,6 +4,10 @@ type Located = { location: SceneLocation };
 const end = (location: SceneLocation) => location.endDistanceM ?? location.distanceM;
 
 function overlaps(a: SceneLocation, b: SceneLocation): boolean {
+  if (end(a) === a.distanceM && end(b) === b.distanceM) {
+    const [x, y, z] = a.point;
+    return Math.hypot(x - b.point[0], y - b.point[1], z - b.point[2]) <= 1e-6;
+  }
   const { traces } = b;
   if (!a.traces || !traces) return true;
   return a.traces.some(left => traces.some(right =>

@@ -40,6 +40,21 @@ it('keeps contacts on opposite sides when the center trace stays clear', () => {
   expect(report.findings.map(({ location }) => location?.point[2]).sort()).toEqual([0, 2]);
 });
 
+it('deduplicates coincident point hits without discarding other hits at the same distance', () => {
+  const hit = { distanceM: 2, objectId: '/obj/banks' };
+  const report = inspectProjection(beam, [{ ...terrain, marginM: 0 }], () => ({
+    terrain: {
+      coverage: 'sampled',
+      intersections: [
+        { ...hit, point: [2, 5, 0] },
+        { ...hit, point: [2, 5, 0.0000001] },
+        { ...hit, point: [2, 5, 2] }
+      ]
+    }
+  }));
+  expect(report.findings.map(({ location }) => location?.point)).toEqual([[2, 5, 0], [2, 5, 2]]);
+});
+
 it('places an already-submerged entry at the sampled beam position, not on the surface', () => {
   const report = inspectProjection(beam, [{ ...terrain, window: { fromM: 1.5, toM: 2 } }],
     createHeightfieldQuery(ridge, '/obj/ridge'));
