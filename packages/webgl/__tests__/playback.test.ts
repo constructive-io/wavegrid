@@ -111,6 +111,38 @@ test('reads the view camera from the scene', () => {
   expect(evaluateDemoFrames({ entry, files: { [entry]: text } }).camera).toBe('/obj/Alternate');
 });
 
+test('evaluates and renders Vim3D 0.5 world and geo:extrude scenes', () => {
+  const text = [
+    'world origin 37.7793 -122.4193 15',
+    'world datetime 2026-06-21T19:00:00Z',
+    'world sky on',
+    'world sun on',
+    'add camera',
+    'name Overview',
+    'view camera Overview',
+    'add geo',
+    'name Pavilion',
+    'node /geo/foot geo:extrude',
+    'set footprint [[0,0],[4,0],[4,3],[0,3]]',
+    'set height 5',
+    'connect /geo/foot/geometry /obj/Pavilion/geometry'
+  ].join('\n');
+  const playback = evaluateDemoFrames({ entry, files: { [entry]: text } });
+  const first = playback.frames[0];
+  expect(first.world).toMatchObject({ sky: true, sunLight: true, origin: { lat: 37.7793, lon: -122.4193, elevation: 15 } });
+  expect(first.world?.sun?.elevation).toBeGreaterThan(0);
+
+  const view = new Vim3DThreeScene();
+  try {
+    view.applyFrameSnapshot(first);
+    const pavilion = view.getObject('/obj/Pavilion');
+    expect(pavilion?.children.some(child => child instanceof Mesh)).toBe(true);
+    expect(view.getCamera('/obj/Overview')).toBeDefined();
+  } finally {
+    view.dispose();
+  }
+});
+
 test('spring channels ease camera movement', () => {
   const { frames } = evaluateDemoFrames(request);
   const cameraAt = (frame: number) =>

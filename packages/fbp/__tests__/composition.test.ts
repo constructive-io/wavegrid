@@ -243,6 +243,26 @@ test('restores without unused host extensions and retains their empty lists for 
   expect(toCombinedStorageGraph(value(fromCombinedStorageGraph(graph, options)))).toEqual(graph);
 });
 
+test('round-trips Vim3D 0.5 world settings and geo:extrude through combined storage', () => {
+  const vim3d = value(compileScene({ path: 'world.vim3d', text: [
+    'world origin 37.7793 -122.4193 15',
+    'world datetime 2026-06-21T19:00:00Z',
+    'world sky on',
+    'world sun on',
+    'add geo',
+    'name Pavilion',
+    'node /geo/foot geo:extrude',
+    'set footprint [[0,0],[4,0],[4,3],[0,3]]',
+    'set height 5',
+    'connect /geo/foot/geometry /obj/Pavilion/geometry'
+  ].join('\n') }));
+  const graph = JSON.parse(serializeStorageGraph(toCombinedStorageGraph({ project, scene, vim3d }))) as Graph;
+  if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));
+  const decoded = value(fromCombinedStorageGraph(graph));
+  expect(decoded.vim3d.world).toEqual(vim3d.world);
+  expect(value(evaluateFrame(decoded.vim3d, 0))).toEqual(value(evaluateFrame(vim3d, 0)));
+});
+
 test('canonicalizes definition graphs recursively before serializing or hashing', async () => {
   if (!globalThis.crypto) Object.defineProperty(globalThis, 'crypto', { value: webcrypto });
   const nodes = [
