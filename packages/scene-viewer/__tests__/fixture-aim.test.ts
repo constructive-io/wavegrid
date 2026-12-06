@@ -45,13 +45,15 @@ it('points the beam and its core at the flat-ground target and keeps the emitter
   }
 });
 
-it('uses supplied endpoint heights and a geographic projection, without inventing missing heights', () => {
+it('checks the corridor with the host sampler and projects geographic targets without inventing missing heights', () => {
   const height = jest.fn((x: number) => x === 13 ? 10 : null);
   const projectTarget = jest.fn(() => ({ x: 30, z: 4 }));
   const preview = previewParsedScene(scene, { height, projectTarget });
   const direction = new Vector3(10, 14, 0).normalize();
   expect(new Vector3(...preview.config.fixtures![0].direction!).distanceTo(direction)).toBeCloseTo(0);
   expect(preview.config.fixtures![2].direction).toBeUndefined();
-  expect(height.mock.calls).toEqual([[13, -4], [30, 4]]);
+  expect(height).toHaveBeenCalledWith(3, -4);
+  expect(height).toHaveBeenCalledWith(30, 4);
+  expect(preview.notice).toContain('corridors have missing elevation data');
   expect(projectTarget).toHaveBeenCalledWith({ longitude: -122, latitude: 37 });
 });
