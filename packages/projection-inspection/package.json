@@ -1,0 +1,24 @@
+{
+  "name": "@wavegrid/projection-inspection",
+  "version": "0.1.0",
+  "description": "Offline projection issue evidence for Vim3D scenes",
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "license": "SEE LICENSE IN LICENSE",
+  "publishConfig": { "access": "public", "directory": "dist" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/wavegrid",
+    "directory": "packages/projection-inspection"
+  },
+  "scripts": {
+    "clean": "makage clean",
+    "build": "makage build",
+    "prepack": "npm run build",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src",
+    "test": "jest"
+  },
+  "dependencies": { "@vim3d/core": "0.11.0" },
+  "devDependencies": { "makage": "^0.3.0" }
+}
