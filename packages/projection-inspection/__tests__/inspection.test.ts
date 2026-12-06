@@ -45,6 +45,18 @@ it('samples the rendered envelope and checks only the rule window', () => {
   expect(covered.findings).toEqual([expect.objectContaining({ kind: 'insufficient-clearance', clearanceM: 0.5 })]);
 });
 
+it('reports each distinct terrain contact once across envelope traces', () => {
+  const profile = [0, 8, 0, 8, 0];
+  const hills = new Heightfield({
+    columns: profile.length, rows: 2, extent: [0, 0, 8, 2], heights: [...profile, ...profile]
+  });
+  const report = inspectProjection({ ...beam, lengthM: 8, envelope: { radiusM: 0.5, spreadDeg: 0 } },
+    [{ ...terrain, marginM: 0 }], createHeightfieldQuery(hills, '/obj/hills'));
+  expect(report.findings.map(({ location }) => location?.distanceM)).toEqual([1.125, 5.125]);
+  expect(findingsGeoJson([report], { lat: 37, lon: -122, elevation: 0 }).features.map(({ properties }) =>
+    properties.distanceM)).toEqual([1.125, 5.125]);
+});
+
 it('never reports complete coverage when a ray exits the terrain, crosses a no-data hole or a requested layer is unavailable', () => {
   const high = { ...beam, origin: [0, 12, 1] } as const;
   const hole = new Heightfield({

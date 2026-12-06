@@ -102,7 +102,7 @@ export function createHeightfieldQuery(field: Pick<Heightfield, 'sampleHeight' |
     const spread = Math.tan(envelope.spreadDeg * Math.PI / 180);
     const missing: [number, number][] = [];
     let minimumClearance: SampledClearance | undefined;
-    let nearest: SceneLocation | undefined;
+    const contacts: { entry: SceneLocation; endM: number }[] = [];
 
     for (const offset of offsets) {
       const pointAt = (distanceM: number): Vec3 => {
@@ -116,6 +116,7 @@ export function createHeightfieldQuery(field: Pick<Heightfield, 'sampleHeight' |
       const breaks = field.segmentBreaks(pointAt(fromM), pointAt(toM));
       const samples = breaks.flatMap((t, i) => i ? [(breaks[i - 1] + t) / 2, t] : [t]);
       let previous: SampledClearance | undefined;
+      let contact: typeof contacts[number] | undefined;
       let priorDistance = fromM;
       for (const t of samples) {
         const distanceM = fromM + t * (toM - fromM);
@@ -125,21 +126,34 @@ export function createHeightfieldQuery(field: Pick<Heightfield, 'sampleHeight' |
         priorDistance = distanceM;
         if (ground === null) {
           previous = undefined;
+          contact = undefined;
           continue;
         }
         const clearanceM = y - ground;
         const current: SampledClearance = { point: [x, ground, z], distanceM, clearanceM, objectId };
         if (!minimumClearance || clearanceM < minimumClearance.clearanceM) minimumClearance = current;
-        if (clearanceM <= 0) {
-          const hitDistance = previous && previous.clearanceM > 0
-            ? previous.distanceM + (distanceM - previous.distanceM) * previous.clearanceM / (previous.clearanceM - clearanceM)
-            : distanceM;
-          if (!nearest || hitDistance < nearest.distanceM) {
-            nearest = { point: hitDistance === distanceM ? current.point : pointAt(hitDistance), distanceM: hitDistance, objectId };
+        if (clearanceM <= 0 && !contact) {
+          const hitDistance = previous ? crossingDistance(previous, current) : distanceM;
+          contact = {
+            entry: { point: hitDistance === distanceM ? current.point : pointAt(hitDistance), distanceM: hitDistance, objectId },
+            endM: distanceM
+          };
+          contacts.push(contact);
+        } else if (contact) {
+          if (clearanceM <= 0) contact.endM = distanceM;
+          else {
+            contact.endM = crossingDistance(previous!, current);
+            contact = undefined;
           }
         }
         previous = current;
       }
+    }
+    const intersections: SceneLocation[] = [];
+    let endM = -Infinity;
+    for (const { entry, endM: contactEnd } of contacts.sort((a, b) => a.entry.distanceM - b.entry.distanceM)) {
+      if (entry.distanceM > endM) intersections.push(entry);
+      endM = Math.max(endM, contactEnd);
     }
     const missingDataRanges: [number, number][] = [];
     for (const range of missing.sort((a, b) => a[0] - b[0])) {
@@ -150,10 +164,14 @@ export function createHeightfieldQuery(field: Pick<Heightfield, 'sampleHeight' |
     return {
       terrain: {
         coverage: minimumClearance ? (missing.length ? 'partial' : 'sampled') : 'unavailable',
-        intersections: nearest ? [nearest] : [],
+        intersections,
         minimumClearance,
         missingDataRanges
       }
     };
   };
+}
+
+function crossingDistance(a: SampledClearance, b: SampledClearance): number {
+  return a.distanceM + (b.distanceM - a.distanceM) * a.clearanceM / (a.clearanceM - b.clearanceM);
 }

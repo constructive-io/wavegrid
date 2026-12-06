@@ -29,7 +29,8 @@ incomplete coverage.
 
 `createHeightfieldQuery(field, objectId)` is a terrain-only adapter. It samples
 Vim3D heightfield triangles along center and four envelope traces, and
-reports vertical clearance in scene metres. Coverage describes those traces
+reports vertical clearance in scene metres and the entry point of each
+distinct sampled terrain contact. Coverage describes those traces
 only, not a continuous cone or anything outside the heightfield. The envelope
 uses a radius in metres and a divergence half-angle in degrees (`beam width`
 is diameter; `beam spread` is half-angle). A partial result can still contain
