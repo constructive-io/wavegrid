@@ -56,11 +56,11 @@ export function OutletPanels({ panels, send, ...status }: OutletPanelsProps) {
               </div>
               <ul className="grid grid-cols-1 gap-2 @sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] short-phone:flex short-phone:shrink-0">
                 {outlets.map(outlet => (
-                  <li key={`${outlet.driver}:${outlet.plugId}`} className="short-phone:min-w-28">
+                  <li key={`${outlet.driver}:${outlet.plugId}`} className="min-w-0 short-phone:min-w-28 short-phone:max-w-48">
                     <button type="button" role="switch" aria-label={outlet.label} aria-checked={outlet.on === true}
                       className={`${button} flex w-full items-center justify-between gap-2 text-left ${outlet.on === true ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200' : ''}`}
                       disabled={!outlet.ready} onClick={() => outletCommands([outlet], !outlet.on).forEach(send)}>
-                      <span className="min-w-min break-normal short-phone:whitespace-nowrap">{outlet.label}</span>
+                      <span className="min-w-0 grow [overflow-wrap:anywhere] short-phone:truncate">{outlet.label}</span>
                       <span className="shrink-0 text-xs">{outlet.status}</span>
                     </button>
                   </li>

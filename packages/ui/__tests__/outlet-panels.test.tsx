@@ -29,6 +29,15 @@ it('renders configured switches and their confirmed outlet states', () => {
   expect(html).not.toContain('disabled=""');
 });
 
+it('preserves the full accessible label while letting long words yield space to the outlet status', () => {
+  const label = 'SupercalifragilisticexpialidociousBubbleStation';
+  const longLabelPanel = { ...panel, outlets: [{ ...panel.outlets[0], label }] };
+  const html = renderToStaticMarkup(<OutletPanels panels={[longLabelPanel]} connected shelly={shelly} send={jest.fn()} />);
+  expect(html).toContain(`aria-label="${label}" aria-checked="true"`);
+  expect(html).toContain(`<span class="min-w-0 grow [overflow-wrap:anywhere] short-phone:truncate">${label}</span><span class="shrink-0 text-xs">On</span>`);
+  expect(html).toContain('short-phone:max-w-48');
+});
+
 it('disables unavailable or sequence-controlled outlets without blocking a ready individual switch', () => {
   const html = renderToStaticMarkup(<OutletPanels panels={[panel]} connected shelly={{ ...shelly, running: 'wave' }}
     jetstream={jetstream} send={jest.fn()} />);
