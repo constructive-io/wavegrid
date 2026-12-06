@@ -5,7 +5,7 @@
  * — same-origin means no `ui.port` / `simulatorUrl` to keep in sync.
  */
 import { isRecord, updateAircraftBasics, validateAircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
-import { type ResolvedConfig, resolveLayout } from '@wavegrid/layout';
+import { type ResolvedConfig, resolveLayout, resolveOutletPanels } from '@wavegrid/layout';
 import { DEFAULT_SESSION_TTL_MS, INTEGRATION_SECRET_NAMES, type IntegrationSecretName, loadProjectPlugins, openStore, readProjectPluginFile, type UserRole } from '@wavegrid/settings';
 import { createStationProjectPolicy, type StationGrant, stationLoginError } from '@wavegrid/stations';
 import * as fs from 'fs';
@@ -16,7 +16,6 @@ import { appendAircraftAudit } from './aircraft-audit';
 import { aircraftSecrets } from './aircraft-secrets';
 import { projectDefinitions } from './fbp-definitions';
 import { signJwt, verifyJwt } from './jwt';
-import { resolveOutletPanels } from './outlet-panels';
 
 export interface HttpAppOptions {
   /** Directory of the built UI (Vite `dist`). Static serving is skipped if unset/missing. */
@@ -233,7 +232,8 @@ function normalizeLightMap(
  */
 export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {}) {
   const layout = resolved.layout;
-  const outletPanels = resolveOutletPanels(resolved.config.outletPanels);
+  const { panels: outletPanels, problems: outletProblems } = resolveOutletPanels(resolved.config.outletPanels);
+  for (const problem of outletProblems) console.warn(`Outlet panel configuration: ${problem}`);
   const stationPolicy = createStationProjectPolicy(resolved.config.stations, layout, resolveLayout);
   const sessionsRevoked = () => opts.onSessionsRevoked?.();
   const uiDir = opts.uiDir && fs.existsSync(opts.uiDir) ? opts.uiDir : null;

@@ -1,5 +1,5 @@
 import { resolveBindings } from '@wavegrid/fixture-bindings';
-import { DEFAULT_CONFIG, resolveLayout, type WavegridConfig } from '@wavegrid/layout';
+import { DEFAULT_CONFIG, resolveLayout, resolveOutletPanels, type WavegridConfig } from '@wavegrid/layout';
 import fs from 'fs';
 import path from 'path';
 
@@ -124,6 +124,7 @@ export function parseProjectFile(raw: unknown): ProjectFile {
     if (raw.config.scene !== undefined && (typeof raw.config.scene !== 'string' || !raw.config.scene.trim())) {
       problems.push('config.scene must be a non-empty path.');
     }
+    problems.push(...resolveOutletPanels(raw.config.outletPanels).problems);
   }
   if (isObject(raw.config) && (raw.config.layout != null || raw.config.bindings !== undefined)) {
     let layout;

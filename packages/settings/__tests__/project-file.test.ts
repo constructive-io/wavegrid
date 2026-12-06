@@ -41,6 +41,22 @@ function writeJson(file: string, data: unknown): void {
 }
 
 describe('project files', () => {
+  it('rejects a misspelled outlet plugId before opening the project', () => {
+    const store = openStore({ baseDir: tmp('wg-pf-store-') });
+    const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');
+    const project = sampleFile();
+    const valid = { label: 'First', driver: 'shelly', plugId: 'first' };
+    const malformed = { label: 'Second', driver: 'jetstream', plugID: 'second' };
+    const outletPanels = [{ id: 'effects', label: 'Effects', outlets: [valid, malformed] }];
+    expect(() => store.openProjectFile(file, { ...project, config: { ...project.config, outletPanels } }))
+      .toThrow('config.outletPanels[0].outlets[1].plugId must be a non-empty string');
+    expect(store.hasProject('venue')).toBe(false);
+
+    outletPanels[0].outlets.pop();
+    store.openProjectFile(file, { ...project, config: { ...project.config, outletPanels } });
+    expect(store.getProjectConfig('venue')?.outletPanels).toEqual(outletPanels);
+  });
+
   it('round-trips fixture bindings and rejects them against a different layout revision', () => {
     const store = openStore({ baseDir: tmp('wg-pf-store-') });
     const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');
