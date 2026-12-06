@@ -32,21 +32,18 @@ const DEFAULT_CONFIG: SandboxConfig = {
 };
 
 /**
- * Milliseconds of CPU time used by this thread when the runtime reports it
- * (Node's `process.threadCpuUsage`), so time the OS spends running other
- * work does not count against a pattern's budget. Falls back to wall clock.
+ * Milliseconds of CPU time used by this thread (Node's `process.threadCpuUsage`),
+ * or null where the runtime does not report it.
  */
 type ThreadCpu = () => { user: number; system: number };
-const budgetClock: () => number = (() => {
+const threadCpuMs: (() => number) | null = (() => {
   const proc = (globalThis as { process?: { threadCpuUsage?: ThreadCpu } }).process;
   const cpu = proc?.threadCpuUsage;
-  if (typeof cpu === 'function') {
-    try {
-      cpu.call(proc);
-      return () => { const u = cpu.call(proc); return (u.user + u.system) / 1000; };
-    } catch { /* present but unsupported on this platform */ }
-  }
-  return () => Date.now();
+  if (typeof cpu !== 'function') return null;
+  try {
+    cpu.call(proc);
+    return () => { const u = cpu.call(proc); return (u.user + u.system) / 1000; };
+  } catch { return null; /* present but unsupported on this platform */ }
 })();
 
 export interface PatternMeta {
@@ -91,12 +88,23 @@ export async function createSandboxEngine(
 
   let runtime: QuickJSRuntime | null = null;
   let vm: QuickJSContext | null = null;
-  let budgetStart = 0;
+  let wallStart = 0;
+  let cpuStart = 0;
   let budgetMs = 0;
-  // A clock that went backwards (counter rollover) also counts as over budget.
+  // A pattern is over budget only when both wall time and thread CPU time say so:
+  // wall time alone also counts OS preemption on a loaded host, and thread CPU time
+  // alone can jump ahead by a scheduler tick. A CPU clock that went backwards
+  // (counter rollover) falls back to wall time.
+  const startBudget = (ms: number): void => {
+    wallStart = Date.now();
+    cpuStart = threadCpuMs ? threadCpuMs() : 0;
+    budgetMs = ms;
+  };
   const overBudget = (): boolean => {
-    const now = budgetClock();
-    return now < budgetStart || now - budgetStart > budgetMs;
+    const wall = Date.now() - wallStart;
+    if (!threadCpuMs || wall <= budgetMs) return wall > budgetMs;
+    const cpu = threadCpuMs() - cpuStart;
+    return cpu < 0 || cpu > budgetMs;
   };
   let meta: PatternMeta = {};
   let params: Record<string, unknown> = {};
@@ -121,14 +129,14 @@ export async function createSandboxEngine(
 
   function evalVoid(code: string, ms: number): void {
     if (!vm) throw new Error('VM not initialised');
-    budgetStart = budgetClock(); budgetMs = ms;
+    startBudget(ms);
     const handle = unwrap(vm.evalCode(code));
     handle.dispose();
   }
 
   function evalVal(code: string, ms: number): unknown {
     if (!vm) throw new Error('VM not initialised');
-    budgetStart = budgetClock(); budgetMs = ms;
+    startBudget(ms);
     const handle = unwrap(vm.evalCode(code));
     const v = vm.dump(handle);
     handle.dispose();
