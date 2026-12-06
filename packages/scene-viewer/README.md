@@ -20,6 +20,13 @@ Mount in a browser with WebGL support. Give the container a size and set
 `updateState` supplies live or simulated fixture values without rebuilding the
 scene. Dispose the viewer when the host unmounts.
 
+`previewParsedScene(scene, { height, projectTarget })` can use a host-supplied
+height sampler and geographic-to-scene projection when pointing fixture
+beams. Without a sampler, it uses the rendered plane at Y=0. If the host
+cannot project a geographic target or supply its sampled height, that beam
+stays vertical and the preview reports a notice. The viewer checks no
+obstacles or corridor clearance.
+
 Use the optional `orbit` viewer settings to tune static and demo exploration:
 `floorY` (default 0 in scene units), `minDistanceRatio` (0.02) and
 `maxDistanceRatio` (1.25) relative to the static rig or playback scene's

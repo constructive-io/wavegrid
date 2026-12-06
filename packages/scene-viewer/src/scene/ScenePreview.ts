@@ -1,5 +1,6 @@
 import type { Layout } from '@wavegrid/layout/client';
 import type { ParsedSceneContent, ParsedSceneFile, SceneEnvironment, SceneNode, SceneView } from '@wavegrid/scene';
+import { resolveFixtureAim, type ResolveFixtureAimOptions } from '@wavegrid/vim3d';
 
 import { DEFAULT_CONFIG, type InstallationConfig } from '../installation/BeamState';
 import { resolveInstallationPreview } from '../installation/ProjectLayout';
@@ -15,7 +16,9 @@ export interface PreviewScene {
   notice?: string;
 }
 
-export function previewParsedScene(scene: ParsedSceneContent | ParsedSceneFile): PreviewScene {
+export type PreviewAimOptions = Partial<Pick<ResolveFixtureAimOptions, 'height' | 'projectTarget'>>;
+
+export function previewParsedScene(scene: ParsedSceneContent | ParsedSceneFile, { height, projectTarget }: PreviewAimOptions = {}): PreviewScene {
   const { name, nodes, camera, environment } = scene;
   if (camera && new Set(camera.map(view => view.name)).size !== camera.length) {
     console.warn('Scene has duplicate camera names. Name refs select the first match; use a zero-based camera index to select another.');
@@ -24,5 +27,31 @@ export function previewParsedScene(scene: ParsedSceneContent | ParsedSceneFile):
     return { name, config: { ...DEFAULT_CONFIG, numCannons: 0, gridColumns: 0, fixtures: [] }, nodes, camera, environment };
   }
   const preview = resolveInstallationPreview(name, scene.layout, scene.siteLayout, scene.fixturePositions);
-  return { ...preview, nodes: [...preview.nodes, ...nodes], camera, environment };
+  let applied = false;
+  let unavailable = false;
+  const fixtures = preview.config.fixtures?.map((fixture, index) => {
+    const aim = scene.fixtureAims?.[index];
+    if (!aim || fixture.kind === 'projector') return fixture;
+    try {
+      const resolved = resolveFixtureAim({
+        aim, origin: [fixture.x, fixture.y, fixture.z], projectTarget, height: height ?? (() => 0)
+      });
+      if (resolved) {
+        applied = true;
+        return { ...fixture, direction: resolved.direction };
+      }
+    } catch {
+      // Unprojectable or degenerate targets don't prevent the scene from opening.
+    }
+    unavailable = true;
+    return fixture;
+  });
+  const notices = [
+    ...(applied && !height ? ['Fixture aim uses the flat preview ground (Y=0); terrain has not been checked.'] : []),
+    ...(unavailable ? ['Some fixture targets could not be resolved; their beams still point straight up.'] : [])
+  ];
+  return {
+    ...preview, config: { ...preview.config, fixtures }, nodes: [...preview.nodes, ...nodes], camera, environment,
+    ...(notices.length ? { notice: notices.join(' ') } : {})
+  };
 }
