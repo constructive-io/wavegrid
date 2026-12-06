@@ -1,6 +1,3 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { parseVim3dScene } from '@wavegrid/vim3d';
 import { Box3, Raycaster, Vector3 } from 'three';
 
@@ -86,18 +83,17 @@ test('opens standalone geometry without fixtures and names the missing companion
   expect(lasers.group.children).toEqual([]);
 });
 
-test('requires the companion for the explicitly marked Civic Center example', async () => {
-  const entry = 'civic-center.vim3d';
-  const dir = join(__dirname, '../../../examples');
-  const selected = file(entry, readFileSync(join(dir, entry), 'utf8'));
+test('requires the companion for an explicitly marked scene', async () => {
+  const entry = 'ring.vim3d';
+  const selected = file(entry, 'vim3d 2\n# wavegrid: requires-companion\nadd cube\n');
   const result = readSelectedScene([vim3dSceneSource], [selected]).catch(previewOpenError);
   await expect(result).resolves.toBe(
-    'Could not open preview: civic-center.vim3d: missing companion civic-center.vim3d.scene.json — select it together with the scene.'
+    'Could not open preview: ring.vim3d: missing companion ring.vim3d.scene.json — select it together with the scene.'
   );
   const paired = await readSelectedScene([vim3dSceneSource], [
-    selected, file(entry + '.scene.json', readFileSync(join(dir, entry + '.scene.json'), 'utf8'))
+    selected, companion(entry)
   ]);
-  expect(paired.config.numCannons).toBe(30);
+  expect(paired.config.numCannons).toBe(6);
   expect(paired.notice).toBeUndefined();
 });
 

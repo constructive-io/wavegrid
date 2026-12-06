@@ -1,6 +1,6 @@
 import { Mesh, MeshStandardMaterial } from 'three';
 
-import example from '../../../examples/civic-center.scene.json';
+import example from '../../../examples/two-frames.scene.json';
 import { createSceneModels } from '../../scene-viewer/src/scene/SceneModels';
 import { getSceneCameraPresets, resolveCameraPreset } from '../../scene-viewer/src/ui/CameraPresets';
 import { StateController } from '../src/control/StateController';
@@ -56,19 +56,19 @@ describe('Wavegrid scene files', () => {
     expect(preview.environment).toEqual(file.environment);
   });
 
-  it('loads the bundled Five Frames scene with the same positions and logical layout as a project', () => {
+  it('loads the bundled scene with the same positions and logical layout as a project', () => {
     const preview = resolveSceneFile(example);
     const project = resolvePreviewProject({
       wavegrid: 'project', version: 1, name: example.name, config: { layout: example.layout }, siteLayout: example.siteLayout
     });
-    expect(preview.layout?.count).toBe(30);
-    expect(preview.frameCount).toBe(5);
+    expect(preview.layout?.count).toBe(4);
+    expect(preview.frameCount).toBe(2);
     expect(preview.layout).toEqual(project.layout);
     expect(preview.config.fixtures).toEqual(project.config.fixtures);
     const { group, setDevicePower } = createSceneModels(preview.nodes);
-    expect(group.children.filter(node => node.name.startsWith('Bubble machine'))).toHaveLength(10);
-    const indicator = (group.getObjectByName('Bubble machine f1-a')?.children[3] as Mesh).material as MeshStandardMaterial;
-    setDevicePower(new Set(['f1-a']));
+    expect(group.children.filter(node => node.name.startsWith('Bubble machine'))).toHaveLength(1);
+    const indicator = (group.getObjectByName('Bubble machine bubble-a')?.children[3] as Mesh).material as MeshStandardMaterial;
+    setDevicePower(new Set(['bubble-a']));
     expect(indicator.emissive.getHex()).not.toBe(0);
     const controller = new StateController(preview.config, preview.layout);
     controller.handleMessage({ type: 'layout', layout: project.layout });

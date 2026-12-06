@@ -1,6 +1,6 @@
 # @wavegrid/scene
 
-A `.scene.json` file describes a browser preview, not a running installation. It contains no routing, login, or device configuration. The [Civic Center example](../../examples/civic-center.scene.json) uses only the geometry and logical layout from the Five Frames project. Mount and bubble-machine placements are preview estimates, not survey data.
+A `.scene.json` file describes a browser preview, not a running installation. It contains no routing, login, or device configuration. See the [Two Frames example](../../examples/two-frames.scene.json) for a fixture layout and frame placements. Illuminate's scenes are maintained in the private [`illuminate-sf/wavegrid-projects` archive](https://github.com/illuminate-sf/wavegrid-projects).
 
 `SceneFileV1` describes the JSON shape for authors. Call `parseSceneFile(input)` on a decoded JSON value to validate it and return a `ParsedSceneFile` with a resolved logical layout, normalized site data, fixture positions when explicit or frame-mounted, and scene nodes and views. The package is renderer-independent: consumers choose how to draw props, frame the scene, or place fixtures when no world positions are supplied.
 
@@ -49,7 +49,7 @@ Wavegrid world vectors are `[x, y, z]` in metres, Y up; node rotations are local
 ## Project bindings
 
 A project can reference a scene with `config.scene`, for example
-`"scene": "scenes/civic-center.scene.json"` in its `.wavegrid` file. The brain
+`"scene": "scenes/two-frames.scene.json"` in its `.wavegrid` file. The brain
 loads it relative to that project's folder. Named nodes and frame IDs can
 appear in `config.bindings.targets`; frames default to their matching logical
 cannons by fixture label. Explicit project bindings override those defaults.
@@ -61,8 +61,8 @@ Wavegrid meshes can set `doubleSided: true` to render both faces of a surface. I
 
 The [WebGL viewer](../webgl/README.md) loads `.vim3d` files using [`@wavegrid/vim3d`](../vim3d/README.md). The adapter checks and expands Vim3D with the upstream `@vim3d/parser`, then converts the static scene into `ParsedSceneContent`, or `ParsedSceneFile` when companion metadata provides a fixture layout. The viewer runs conversion in a worker and stops it if it takes more than five seconds. Both formats are right-handed with Y up. The adapter treats one Vim3D unit as one metre and preserves the corner origin of cubes.
 
-Select [Civic Center](../../examples/civic-center.vim3d) and [its companion](../../examples/civic-center.vim3d.scene.json) together to see the five frames, all 30 fixtures, and ten static bubble-machine props. A companion named `<entry>.vim3d.scene.json` supplies the scene name, logical fixture layout, and optional ground tint; it does not supply geometry. Top-level empty objects named exactly like fixture labels can provide world positions. If any matches, all fixtures need markers.
+A companion named `<entry>.vim3d.scene.json` supplies the scene name, logical fixture layout, and optional ground tint; it does not supply geometry. Select the companion and its entry together. Top-level empty objects named exactly like fixture labels can provide world positions. If any matches, all fixtures need markers.
 
-Without a companion, the viewer opens the geometry with zero fixtures and displays a notice naming the expected file. If a scene needs Wavegrid metadata, add `# wavegrid: requires-companion` on its own line in the entry file, as Civic Center does. This is a Wavegrid convention; other Vim3D readers ignore the comment. A marked entry without its companion shows an error and leaves the current preview unchanged. When selecting multiple `.vim3d` files, the companion identifies which one is the entry.
+Without a companion, the viewer opens the geometry with zero fixtures and displays a notice naming the expected file. If a scene needs Wavegrid metadata, add `# wavegrid: requires-companion` on its own line in the entry file. This is a Wavegrid convention; other Vim3D readers ignore the comment. A marked entry without its companion shows an error and leaves the current preview unchanged. When selecting multiple `.vim3d` files, the companion identifies which one is the entry.
 
-Supported geometry is empty objects and hierarchy (`object child`), cubes, and circular rings. The adapter maps position, translation, rotation, scale, opaque diffuse color, and named camera views with explicit look-at targets. Rings use Wavegrid's fixed 24-segment geometry. Materials, ground, and lighting follow the Wavegrid renderer; Vim3D background, clipping, field of view, and camera up commands are not imported. Unsupported commands (including matrices, asset loads, animation, channels, arbitrary meshes and lights) produce file-and-line errors instead of disappearing silently. Typed site props, survey coordinates, and live `powerId` bindings have no Vim3D equivalents; the Civic Center tent is simplified and the conical tree is omitted.
+Supported geometry is empty objects and hierarchy (`object child`), cubes, and circular rings. The adapter maps position, translation, rotation, scale, opaque diffuse color, and named camera views with explicit look-at targets. Rings use Wavegrid's fixed 24-segment geometry. Materials, ground, and lighting follow the Wavegrid renderer; Vim3D background, clipping, field of view, and camera up commands are not imported. Unsupported commands (including matrices, asset loads, animation, channels, arbitrary meshes and lights) produce file-and-line errors instead of disappearing silently. Typed site props, survey coordinates, and live `powerId` bindings have no Vim3D equivalents.
