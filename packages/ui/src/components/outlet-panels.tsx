@@ -42,25 +42,25 @@ export function OutletPanels({ panels, send, ...status }: OutletPanelsProps) {
         const countOn = outlets.filter(outlet => outlet.on === true).length;
         const unknown = outlets.filter(outlet => outlet.on === null).length;
         return (
-          <details key={panel.id} className="@container rounded-xl border border-border bg-surface">
-            <summary className="min-h-11 cursor-pointer rounded-xl px-3 py-2.5 font-semibold focus-visible:ring-2 focus-visible:ring-accent">
+          <details key={panel.id} className="@container rounded-xl border border-border bg-surface short-phone:relative">
+            <summary className="min-h-11 cursor-pointer rounded-xl px-3 py-2.5 font-semibold focus-visible:ring-2 focus-visible:ring-accent short-phone:w-40 short-phone:truncate short-phone:text-sm/6">
               {panel.label}
-              <span className="ml-2 text-xs font-medium text-text-2">
+              <span className="ml-2 text-xs font-medium text-text-2 short-phone:hidden">
                 {countOn} on · {unknown > 0 ? `${unknown} unavailable` : `${outlets.length} outlets`}
               </span>
             </summary>
-            <section aria-label={panel.label} className="space-y-2 border-t border-border p-3">
-              <div className="grid grid-cols-2 gap-2 @md:flex">
+            <section aria-label={panel.label} className="space-y-2 border-t border-border p-3 short-phone:absolute short-phone:inset-y-0 short-phone:right-0 short-phone:left-40 short-phone:flex short-phone:space-y-0 short-phone:gap-2 short-phone:overflow-x-auto short-phone:overflow-y-hidden short-phone:border-t-0 short-phone:p-0 short-phone:[scrollbar-width:none]">
+              <div className="grid grid-cols-2 gap-2 @md:flex short-phone:flex short-phone:shrink-0 short-phone:whitespace-nowrap">
                 <button type="button" className={button} disabled={!allOn.length} onClick={() => allOn.forEach(send)}>All on</button>
                 <button type="button" className={button} disabled={!allOff.length} onClick={() => allOff.forEach(send)}>All off</button>
               </div>
-              <ul className="grid grid-cols-1 gap-2 @sm:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]">
+              <ul className="grid grid-cols-1 gap-2 @sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] short-phone:flex short-phone:shrink-0">
                 {outlets.map(outlet => (
-                  <li key={`${outlet.driver}:${outlet.plugId}`}>
+                  <li key={`${outlet.driver}:${outlet.plugId}`} className="short-phone:min-w-28">
                     <button type="button" role="switch" aria-label={outlet.label} aria-checked={outlet.on === true}
                       className={`${button} flex w-full items-center justify-between gap-2 text-left ${outlet.on === true ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200' : ''}`}
                       disabled={!outlet.ready} onClick={() => outletCommands([outlet], !outlet.on).forEach(send)}>
-                      <span className="min-w-0 break-words">{outlet.label}</span>
+                      <span className="min-w-min">{outlet.label}</span>
                       <span className="shrink-0 text-xs">{outlet.status}</span>
                     </button>
                   </li>
