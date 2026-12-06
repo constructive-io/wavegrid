@@ -7,6 +7,11 @@ const file: SceneFileV1 = {
   fixturePositions: [[2, 1, -5], [3, 2, 7]]
 };
 
+const withAim = (aim: unknown, label: string | null = 'A1') => ({
+  ...file,
+  layout: { kind: 'fixtures', fixtures: [{ x: -1, y: 0, label: label ?? undefined, aim }, { x: 1, y: 0 }] }
+});
+
 describe('Wavegrid scene file format', () => {
   it('resolves logical fixture metadata separately from explicit world positions', () => {
     const scene = parseSceneFile(file);
@@ -14,6 +19,32 @@ describe('Wavegrid scene file format', () => {
       { index: 0, kind: 'cannon' }, { index: 1, kind: 'projector' }
     ]);
     expect(scene.fixturePositions).toEqual(file.fixturePositions);
+  });
+
+  it('keeps aim metadata out of the logical layout and defaults to 500 ft over the target', () => {
+    const aim = { mode: 'terrain-clearance', target: { longitude: -122.4477, latitude: 37.7544 } };
+    const scene = parseSceneFile(withAim(aim));
+    expect(scene.fixtureAims).toEqual({ 0: { ...aim, targetClearanceM: 152.4 } });
+    expect(scene.layout.fixtures[0]).not.toHaveProperty('aim');
+    expect(parseSceneFile(file).fixtureAims).toBeUndefined();
+  });
+
+  it('supports a local metric target and an explicit clearance', () => {
+    const aim = { mode: 'terrain-clearance', target: { x: 90, z: -120 }, targetClearanceM: 0 };
+    expect(parseSceneFile(withAim(aim)).fixtureAims?.[0]).toEqual(aim);
+    expect(() => parseSceneFile(withAim(aim, null))).toThrow('aim requires a fixture label');
+  });
+
+  it.each<[object, string]>([
+    [{ mode: 'manual' }, 'mode must be terrain-clearance'],
+    [{ target: { x: 4 } }, 'target.z must be a finite number'],
+    [{ target: { longitude: -122, latitude: 91 } }, 'longitude/latitude are out of range'],
+    [{ target: { longitude: -122, latitude: 37, x: 0, z: 0 } }, 'either longitude/latitude or x/z'],
+    [{ targetClearanceM: Infinity }, 'targetClearanceM must be a finite number'],
+    [{ targetClearanceM: -1 }, 'targetClearanceM must be non-negative']
+  ])('rejects invalid preview aim (%j)', (change, error) => {
+    const aim = { mode: 'terrain-clearance', target: { x: 1, z: 2 }, ...change };
+    expect(() => parseSceneFile(withAim(aim))).toThrow(error);
   });
 
   it('resolves frame placements and bubble bindings without a renderer', () => {

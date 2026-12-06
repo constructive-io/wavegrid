@@ -1,14 +1,17 @@
 import { getPresetNames, type Layout, type LayoutSpec, resolveLayout } from '@wavegrid/layout/client';
 
 import { asNumber, asObject, parseSiteLayout, placeFixturesOnFrames } from './site-layout';
-import type { ParsedSceneContent, ParsedSceneFile, SceneNode, SceneView, Vector3 } from './types';
+import type { ParsedFixtureAim, ParsedSceneContent, ParsedSceneFile, SceneNode, SceneView, Vector3 } from './types';
+
+export const DEFAULT_TARGET_CLEARANCE_M = 152.4;
 
 export function parseSceneFile(raw: unknown): ParsedSceneFile {
   const file = asObject(raw, 'scene');
   if (file.wavegrid !== 'scene' || file.version !== 1) {
     throw new Error('Expected a Wavegrid scene file (version 1).');
   }
-  const layout = parseLayout(file.layout);
+  const fixtureAims: NonNullable<ParsedSceneFile['fixtureAims']> = {};
+  const layout = parseLayout(file.layout, fixtureAims);
   if (file.siteLayout !== undefined && file.fixturePositions !== undefined) {
     throw new Error('Specify siteLayout or fixturePositions, not both.');
   }
@@ -19,7 +22,8 @@ export function parseSceneFile(raw: unknown): ParsedSceneFile {
   }
   return {
     ...parseSceneContent(file), layout, siteLayout: site,
-    fixturePositions: positions ?? placeFixturesOnFrames(layout, site?.frames ?? [])
+    fixturePositions: positions ?? placeFixturesOnFrames(layout, site?.frames ?? []),
+    ...(Object.keys(fixtureAims).length > 0 && { fixtureAims })
   };
 }
 
@@ -34,7 +38,7 @@ export function parseSceneContent(raw: unknown): ParsedSceneContent {
   return { name, nodes, camera, environment: { groundColor } };
 }
 
-function parseLayout(raw: unknown): Layout {
+function parseLayout(raw: unknown, fixtureAims: NonNullable<ParsedSceneFile['fixtureAims']>): Layout {
   const layout = asObject(raw, 'layout');
   if (layout.kind === undefined && typeof layout.preset === 'string' && getPresetNames().includes(layout.preset)) {
     return resolveLayout({ preset: layout.preset });
@@ -51,7 +55,7 @@ function parseLayout(raw: unknown): Layout {
     id: optionalString(layout.id, 'layout.id'),
     name: optionalString(layout.name, 'layout.name'),
     perimeter: layout.perimeter === undefined ? undefined : list(layout.perimeter, 'layout.perimeter', index),
-    fixtures: list(layout.fixtures, 'layout.fixtures', (raw, path) => {
+    fixtures: list(layout.fixtures, 'layout.fixtures', (raw, path, fixtureIndex) => {
       const fixture = asObject(raw, path);
       const { kind } = fixture;
       if (kind !== undefined && kind !== 'cannon' && kind !== 'projector') {
@@ -60,14 +64,43 @@ function parseLayout(raw: unknown): Layout {
       const row = optionalIndex(fixture.row, `${path}.row`);
       const col = optionalIndex(fixture.col, `${path}.col`);
       if ((row === undefined) !== (col === undefined)) throw new Error(`${path} must give both row and col or neither.`);
+      const label = optionalString(fixture.label, `${path}.label`);
+      if (fixture.aim !== undefined) {
+        if (label === undefined) throw new Error(`${path}.aim requires a fixture label.`);
+        fixtureAims[fixtureIndex] = parseFixtureAim(fixture.aim, `${path}.aim`);
+      }
       return {
         x: asNumber(fixture.x, `${path}.x`), y: asNumber(fixture.y, `${path}.y`), row, col, kind,
-        label: optionalString(fixture.label, `${path}.label`),
+        label,
         ring: optionalIndex(fixture.ring, `${path}.ring`)
       };
     })
   };
   return resolveLayout(spec);
+}
+
+function parseFixtureAim(raw: unknown, path: string): ParsedFixtureAim {
+  const aim = asObject(raw, path);
+  if (aim.mode !== 'terrain-clearance') throw new Error(`${path}.mode must be terrain-clearance.`);
+  const targetPath = `${path}.target`;
+  const target = asObject(aim.target, targetPath);
+  const geographic = 'longitude' in target || 'latitude' in target;
+  const local = 'x' in target || 'z' in target;
+  if (geographic === local) throw new Error(`${targetPath} must use either longitude/latitude or x/z.`);
+  const targetClearanceM = aim.targetClearanceM === undefined
+    ? DEFAULT_TARGET_CLEARANCE_M
+    : asNumber(aim.targetClearanceM, `${path}.targetClearanceM`);
+  if (targetClearanceM < 0) throw new Error(`${path}.targetClearanceM must be non-negative.`);
+  if (local) return {
+    mode: aim.mode, target: { x: asNumber(target.x, `${targetPath}.x`), z: asNumber(target.z, `${targetPath}.z`) },
+    targetClearanceM
+  };
+  const longitude = asNumber(target.longitude, `${targetPath}.longitude`);
+  const latitude = asNumber(target.latitude, `${targetPath}.latitude`);
+  if (Math.abs(longitude) > 180 || Math.abs(latitude) > 90) {
+    throw new Error(`${targetPath} longitude/latitude are out of range.`);
+  }
+  return { mode: aim.mode, target: { longitude, latitude }, targetClearanceM };
 }
 
 function parseView(raw: unknown, path: string): SceneView {
@@ -137,9 +170,9 @@ function optionalString(value: unknown, path: string): string | undefined {
   return value === undefined ? undefined : nonEmptyString(value, path);
 }
 
-function list<T>(value: unknown, path: string, parse: (entry: unknown, path: string) => T): T[] {
+function list<T>(value: unknown, path: string, parse: (entry: unknown, path: string, index: number) => T): T[] {
   if (!Array.isArray(value)) throw new Error(`${path} must be an array.`);
-  return value.map((entry, i) => parse(entry, `${path}[${i}]`));
+  return value.map((entry, i) => parse(entry, `${path}[${i}]`, i));
 }
 
 function vector(value: unknown, path: string): Vector3 {
