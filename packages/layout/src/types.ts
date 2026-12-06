@@ -258,6 +258,12 @@ export interface JetstreamConfig {
   receiverId?: string;
 }
 
+export interface OutletPanelConfig {
+  id: string;
+  label: string;
+  outlets: { label: string; driver: 'shelly' | 'jetstream'; plugId: string }[];
+}
+
 export interface WavegridConfig {
   layout: LayoutSpec;
   scene?: string;
@@ -266,6 +272,7 @@ export interface WavegridConfig {
   aircraftLockout?: AircraftLockoutSettings;
   shelly?: ShellyConfig;
   jetstream?: JetstreamConfig;
+  outletPanels?: OutletPanelConfig[];
   /**
    * 'auto' derives the run profile from the cannon count:
    * < `simpleModeMax` → 'simple' (one process, LAN-only, no sharding),

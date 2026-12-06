@@ -2,6 +2,12 @@
 @source '../node_modules/@wavegrid/jetstream-ui/esm';
 @source '../node_modules/@wavegrid/shelly-ui/esm';
 
+@custom-variant short-phone {
+  @media (max-width: 767px) and (max-height: 400px) {
+    @slot;
+  }
+}
+
 @theme {
   --color-bg: #050508;
   --color-surface: #0c0c12;

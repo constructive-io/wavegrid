@@ -1,4 +1,4 @@
-import { type Layout, presets } from '@wavegrid/layout/client';
+import { type Layout, type OutletPanelConfig, presets } from '@wavegrid/layout/client';
 import { useEffect, useState } from 'react';
 
 import { coercePlugins, type UIPlugin } from './plugin-data';
@@ -19,6 +19,7 @@ export interface GridConfig {
   plugins: UIPlugin[];
   shellyEnabled?: boolean;
   jetstreamEnabled?: boolean;
+  outletPanels?: OutletPanelConfig[];
 }
 
 /**

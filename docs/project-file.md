@@ -71,6 +71,28 @@ JSON, version 1:
 - Opening validates the whole file, including that the layout resolves, before anything is written.
 - Readers ignore top-level fields they do not know, and opening then saving keeps them, so a file written by a newer Wavegrid (for example with station definitions) survives a round trip through an older one.
 
+## Outlet panels
+
+Projects can add outlet switches to the operator controls above the painting UI
+by setting `config.outletPanels`. Each outlet targets an existing plug ID in
+`config.shelly.plugs` or `config.jetstream.plugs`; it does not configure a host
+or credentials. An outlet without an available plug shows as unavailable.
+
+```json
+"outletPanels": [{
+  "id": "effects",
+  "label": "Effects",
+  "outlets": [
+    { "label": "Frame 1", "driver": "shelly", "plugId": "effects-f1" },
+    { "label": "Frame 2", "driver": "jetstream", "plugId": "effects-f2" }
+  ]
+}]
+```
+
+The panel's **All on** and **All off** buttons target only outlets in that panel,
+and require all of those outlets to be ready. The switches show the state
+reported by the plug driver.
+
 ## Plugins
 
 `"plugins": [{ "path": "programs/my-show" }]` lists plugin folders relative to the

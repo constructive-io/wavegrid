@@ -15,6 +15,7 @@ import { GridDisplay } from '@/components/grid-display';
 import { LoginScreen } from '@/components/login-screen';
 import type { PreviewEasing } from '@/components/mini-grid-preview';
 import { useMotion } from '@/components/motion-tab';
+import { OutletPanels } from '@/components/outlet-panels';
 import { PoolCanvas, type PoolTouchPhase } from '@/components/pool-canvas';
 import { StationModeControl, StationView } from '@/components/station-view';
 import { StatusDot } from '@/components/status-dot';
@@ -720,6 +721,10 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
     );
   }
 
+  const outletPanels = !showAircraftSettings && config.outletPanels && (
+    <OutletPanels panels={config.outletPanels} connected={connection.state === 'open'} shelly={shelly} jetstream={jetstream} send={send} />
+  );
+
   /* ---------- PHONE LAYOUT ---------- */
   if (isPhone) {
     return (
@@ -752,6 +757,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
           </div>
         </header>
         {aircraftControl}
+        {outletPanels}
 
         {/* Always-visible fade slider on mobile */}
         <div className={showAircraftSettings ? 'hidden' : 'flex items-center gap-2 px-4 py-2 shrink-0'} style={{ background: '#0a0a10', borderBottom: '1px solid #1a1a25' }}>
@@ -1027,6 +1033,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
 
         {/* Row 2: master sliders (full width, always visible) */}
         {aircraftControl}
+        {outletPanels}
         <div className={showAircraftSettings ? 'hidden' : 'contents'}>
           <StationModeControl mode={stationMode} open={stationOpen} send={send} />
           <div
