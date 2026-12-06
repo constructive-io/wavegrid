@@ -608,6 +608,17 @@ importers:
         version: 0.3.1
     publishDirectory: dist
 
+  packages/projection-inspection:
+    dependencies:
+      '@vim3d/core':
+        specifier: 0.11.0
+        version: 0.11.0
+    devDependencies:
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
   packages/receiver:
     dependencies:
       '@wavegrid/aircraft-lockout':
@@ -3235,11 +3246,17 @@ packages:
     peerDependencies:
       react: '>= 16.8.0'
 
+  '@vim3d/core@0.11.0':
+    resolution: {integrity: sha512-vY1xhxX5Vp0Sc9CTbWK6yfN0PQBy4CfTUI9zmu0OA8oowkbC04HkSie5kTozcOIC3FXZ69OYt3GXxwVPAJ60mw==}
+
   '@vim3d/core@0.5.0':
     resolution: {integrity: sha512-3PKfV3MXXlhFoS9P7/mehi8w5JWZ+5ImZthpHov9LChWB0xLM/gAGxAU61fL0PJr5E2fpP+J8uhQ5gLZBqM8vQ==}
 
   '@vim3d/parser@0.3.0':
     resolution: {integrity: sha512-a80atWrWZVJcNFxv+/baewgUr7q8HRfw0yuWASz9Zm1CXIl+EhLAGJT4s4e/zyITTD5McSpNUICUSmbHas2FoQ==}
+
+  '@vim3d/parser@0.6.0':
+    resolution: {integrity: sha512-ibjCxto5mf0WytEM+17fBzMKYkW5VfcpBw+XPq5dzqBe0MqFKJs54ho+RfuLh+wZ/F5LAjuFELMLXfldaGIoAQ==}
 
   '@vim3d/threejs@0.5.0':
     resolution: {integrity: sha512-oy1cgvGX6kQtZWdJ2fPhI6GmXsEfTHcPlh2Ky56UjpsinRUCiylAzC7mg25zwFuAAt5DGcrwp1mPmrA54qfDHw==}
@@ -4163,6 +4180,9 @@ packages:
   dunder-proto@1.0.1:
     resolution: {integrity: sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==}
     engines: {node: '>= 0.4'}
+
+  earcut@2.2.4:
+    resolution: {integrity: sha512-/pjZsA1b4RPHbeWZQn66SWS8nZZWLQQ23oE3Eam7aroEFGEvwKAsJfZ9ytiEMycfzXWpca4FA9QIOehf7PocBQ==}
 
   eastasianwidth@0.2.0:
     resolution: {integrity: sha512-I88TYZWc9XiYHRQ4/3c5rjjfgkjhLyW2luGIheGERbNQ6OY7yTybanSpDXZa8y7VUP9YmDcYa+eyq4ca7iLqWA==}
@@ -10165,11 +10185,18 @@ snapshots:
       '@use-gesture/core': 10.3.1
       react: 19.2.7
 
+  '@vim3d/core@0.11.0':
+    dependencies:
+      '@vim3d/parser': 0.6.0
+      earcut: 2.2.4
+
   '@vim3d/core@0.5.0':
     dependencies:
       '@vim3d/parser': 0.3.0
 
   '@vim3d/parser@0.3.0': {}
+
+  '@vim3d/parser@0.6.0': {}
 
   '@vim3d/threejs@0.5.0(three@0.170.0)':
     dependencies:
@@ -11166,6 +11193,8 @@ snapshots:
       call-bind-apply-helpers: 1.0.2
       es-errors: 1.3.0
       gopd: 1.2.0
+
+  earcut@2.2.4: {}
 
   eastasianwidth@0.2.0: {}
 
