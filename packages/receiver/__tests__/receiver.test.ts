@@ -2,9 +2,12 @@ import { generateKeyPairSync } from 'node:crypto';
 
 import { mapGridIndex, resolveLayout } from '@wavegrid/layout';
 import { AIRCRAFT_PERMIT_POLL_MS, type AircraftPermitRequest, createPermitSigner, createPermitVerifier } from '@wavegrid/lockout-permits';
+import { createSandboxEngine } from '@wavegrid/sandbox';
 
 import { CallbackOutput, ConsoleOutput, MultiOutput, WebSocketInput } from '../src/adapters';
 import { Receiver } from '../src/receiver';
+
+jest.mock('@wavegrid/sandbox');
 
 describe('Receiver', () => {
   it('waits for the final blackout to flush before closing each output', async () => {
@@ -156,6 +159,33 @@ describe('Receiver', () => {
     const output = new ConsoleOutput({ logEveryNFrames: 120 });
     const r = new Receiver({ output });
     expect(r.status).toBe('reconnecting');
+  });
+
+  it('sends an all-black frame on the first tick after stopping a lit pattern', async () => {
+    jest.useFakeTimers();
+    const input = new WebSocketInput({ url: 'ws://example.com:9999' });
+    jest.spyOn(input, 'connect').mockImplementation(() => {});
+    const send = jest.fn();
+    const r = new Receiver({ input, output: new CallbackOutput(send), alpha: 0.5, tickMs: 20 });
+    const lit = Array.from({ length: r.getOutputState().length }, () => ({ h: 200, s: 90, b: 80 }));
+    jest.mocked(createSandboxEngine).mockResolvedValueOnce({
+      loadPattern: () => ({}), renderFrame: () => lit, loaded: true,
+      meta: {}, setParam: jest.fn(), dispose: jest.fn()
+    });
+    r.start();
+    try {
+      input.emit('command', {
+        type: 'command', action: 'evalPattern', code: 'test pattern'
+      });
+      await jest.advanceTimersByTimeAsync(20);
+      expect(send.mock.lastCall?.[0].map((cell: { b: number }) => cell.b)).toEqual(lit.map(() => 40));
+      input.emit('command', { type: 'command', action: 'stopPattern' });
+      jest.advanceTimersByTime(20);
+      expect(send.mock.lastCall?.[0].map((cell: { b: number }) => cell.b)).toEqual(lit.map(() => 0));
+    } finally {
+      await r.stop();
+      jest.useRealTimers();
+    }
   });
 
   it('applies station overlay after orientation and before sharding without interrupting animation', () => {

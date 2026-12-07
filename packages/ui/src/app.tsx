@@ -549,8 +549,8 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
     setActiveScene(null);
     setActivePattern(null);
     setShiftActive(false);
-    send({ type: 'animation', name: 'stop' });
     send({ type: 'stopPattern' });
+    send({ type: 'animation', name: 'stop' });
     send({ type: 'shift', vx: 0, vy: 0 });
     send({ type: 'video_layer_clear' });
     flags.stop();

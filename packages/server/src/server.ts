@@ -546,6 +546,12 @@ function broadcastCommand(cmd: Record<string, unknown>) {
   fanout(fullClients(), payload, dropClient);
 }
 
+function stopPattern() {
+  patternEngine.stop();
+  resetGrid(grid);
+  broadcastCommand({ action: 'stopPattern' });
+}
+
 // What UIs need to keep in step with the running pattern (e.g. GracePaint on a
 // freshly opened iPad must update it rather than restart it with defaults).
 function patternStatePayload(): string {
@@ -843,12 +849,16 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   sendToClient(ws, JSON.stringify({ type: 'orientation', ...orientation }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setOrientation', rotation: orientation.rotation, flipH: orientation.flipH, flipV: orientation.flipV }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setSmoothness', value: currentAlpha }));
-  if (extensions.audience(ws) === 'receiver' && !currentAnimation && !activePlaylist && !patternEngine.active && !poolActive &&
-      grid.some(c => c.targetH || c.targetS || c.targetB)) {
-    // The targets are already attack-adjusted; seed them before restoring the live attack.
-    sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAttack', value: 1 }));
-    const cells = grid.map(({ targetH: h, targetS: s, targetB: b }, idx) => ({ idx, h, s, b }));
-    sendToClient(ws, JSON.stringify({ type: 'command', action: 'paint', cells }));
+  if (extensions.audience(ws) === 'receiver' && !currentAnimation && !activePlaylist && !patternEngine.active && !poolActive) {
+    if (grid.some(c => c.targetH || c.targetS || c.targetB)) {
+      // The targets are already attack-adjusted; seed them before restoring the live attack.
+      sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAttack', value: 1 }));
+      const cells = grid.map(({ targetH: h, targetS: s, targetB: b }, idx) => ({ idx, h, s, b }));
+      sendToClient(ws, JSON.stringify({ type: 'command', action: 'paint', cells }));
+    } else {
+      // A reconnecting receiver may still be running a pattern stopped while it was offline.
+      sendToClient(ws, JSON.stringify({ type: 'command', action: 'stopPattern' }));
+    }
   }
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAttack', value: currentAttack }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setSpeed', value: animSpeed }));
@@ -1263,9 +1273,10 @@ function handleMessage(msg: any, ws?: WebSocket) {
     }
     break;
   case 'stopPattern':
-    patternEngine.stop();
-    broadcastCommand({ action: 'stopPattern' });
-    scheduleSave();
+    if (patternEngine.active) {
+      stopPattern();
+      scheduleSave();
+    }
     break;
   case 'saveLook':
     if (looks.save(msg.name, msg.params)) broadcastLooks();
@@ -1301,8 +1312,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
   case 'playlist_stop':
     activePlaylist = null;
     playlistCurrentStep = 0;
-    patternEngine.stop();
-    broadcastCommand({ action: 'stopPattern' });
+    stopPattern();
     broadcastPlaylistState();
     scheduleSave();
     break;
