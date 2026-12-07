@@ -1269,8 +1269,10 @@ function handleMessage(msg: any, ws?: WebSocket) {
     }
     break;
   case 'stopPattern':
-    stopPattern();
-    scheduleSave();
+    if (patternEngine.active) {
+      stopPattern();
+      scheduleSave();
+    }
     break;
   case 'saveLook':
     if (looks.save(msg.name, msg.params)) broadcastLooks();

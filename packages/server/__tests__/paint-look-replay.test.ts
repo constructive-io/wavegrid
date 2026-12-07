@@ -180,6 +180,21 @@ describe('Paint look replay after a brain restart', () => {
     expect(await until(restoredUi.packets, patternState)).toMatchObject({ active: true, code, params });
   });
 
+  it('preserves static paint after the toolbar stop sequence and restart', async () => {
+    const ui = operator(await start());
+    await until(ui.packets, looksState);
+    const stroke = { h: 120, s: 100, b: 80 };
+    ui.send({ type: 'cannon', index: 0, ...stroke });
+    ui.send({ type: 'stopPattern' });
+    ui.send({ type: 'animation', name: 'stop' });
+    await until(ui.packets, packet => packet.action === 'stop');
+    stop();
+
+    const restored = receiver(await start());
+    expect(await until(restored.packets, packet => packet.action === 'paint'))
+      .toMatchObject({ cells: expect.arrayContaining([{ idx: 0, ...stroke }]) });
+  });
+
   it('keeps a saved look available without activating it after a deliberate stop', async () => {
     const ui = operator(await start());
     await until(ui.packets, looksState);
