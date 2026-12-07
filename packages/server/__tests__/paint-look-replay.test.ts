@@ -58,7 +58,11 @@ describe('Paint look replay after a brain restart', () => {
     socket.on('message', raw => packets.push(JSON.parse(raw.toString())));
     return {
       packets,
-      send: (packet: Packet) => socket.send(JSON.stringify(packet))
+      send: (packet: Packet) => socket.send(JSON.stringify(packet)),
+      disconnect: () => new Promise<void>(resolve => {
+        socket.once('close', () => resolve());
+        socket.close();
+      })
     };
   }
 
@@ -234,6 +238,27 @@ describe('Paint look replay after a brain restart', () => {
     const restored = receiver(await start());
     await until(restored.packets, looksState);
     expect(restored.packets.find(evalPattern)).toMatchObject({ code, params });
+  });
+
+  it('sends Stop to a receiver that reconnects after missing the pattern blackout', async () => {
+    const port = await start();
+    const ui = operator(port);
+    const live = receiver(port);
+    const stopPattern = (packet: Packet) => packet.type === 'command' && packet.action === 'stopPattern';
+    await until(ui.packets, looksState);
+    await until(live.packets, looksState);
+    ui.send({ type: 'evalPattern', code, params });
+    await until(live.packets, evalPattern);
+    live.packets.length = 0;
+    await live.disconnect();
+    ui.send({ type: 'stopPattern' });
+    await until(ui.packets, stopPattern);
+    expect(live.packets.some(stopPattern)).toBe(false);
+
+    const reconnected = receiver(port);
+    await until(reconnected.packets, looksState);
+    expect(reconnected.packets.some(stopPattern)).toBe(true);
+    expect(reconnected.packets.some(evalPattern)).toBe(false);
   });
 
   it('uses the saved speed for both the restored preview and receiver handoff', async () => {

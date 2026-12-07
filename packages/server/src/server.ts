@@ -849,12 +849,16 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   sendToClient(ws, JSON.stringify({ type: 'orientation', ...orientation }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setOrientation', rotation: orientation.rotation, flipH: orientation.flipH, flipV: orientation.flipV }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setSmoothness', value: currentAlpha }));
-  if (extensions.audience(ws) === 'receiver' && !currentAnimation && !activePlaylist && !patternEngine.active && !poolActive &&
-      grid.some(c => c.targetH || c.targetS || c.targetB)) {
-    // The targets are already attack-adjusted; seed them before restoring the live attack.
-    sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAttack', value: 1 }));
-    const cells = grid.map(({ targetH: h, targetS: s, targetB: b }, idx) => ({ idx, h, s, b }));
-    sendToClient(ws, JSON.stringify({ type: 'command', action: 'paint', cells }));
+  if (extensions.audience(ws) === 'receiver' && !currentAnimation && !activePlaylist && !patternEngine.active && !poolActive) {
+    if (grid.some(c => c.targetH || c.targetS || c.targetB)) {
+      // The targets are already attack-adjusted; seed them before restoring the live attack.
+      sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAttack', value: 1 }));
+      const cells = grid.map(({ targetH: h, targetS: s, targetB: b }, idx) => ({ idx, h, s, b }));
+      sendToClient(ws, JSON.stringify({ type: 'command', action: 'paint', cells }));
+    } else {
+      // A reconnecting receiver may still be running a pattern stopped while it was offline.
+      sendToClient(ws, JSON.stringify({ type: 'command', action: 'stopPattern' }));
+    }
   }
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAttack', value: currentAttack }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setSpeed', value: animSpeed }));
