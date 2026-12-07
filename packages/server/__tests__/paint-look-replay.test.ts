@@ -58,7 +58,11 @@ describe('Paint look replay after a brain restart', () => {
     socket.on('message', raw => packets.push(JSON.parse(raw.toString())));
     return {
       packets,
-      send: (packet: Packet) => socket.send(JSON.stringify(packet))
+      send: (packet: Packet) => socket.send(JSON.stringify(packet)),
+      disconnect: () => new Promise<void>(resolve => {
+        socket.once('close', () => resolve());
+        socket.close();
+      })
     };
   }
 
@@ -180,19 +184,42 @@ describe('Paint look replay after a brain restart', () => {
     expect(await until(restoredUi.packets, patternState)).toMatchObject({ active: true, code, params });
   });
 
+  it('preserves static paint after the toolbar stop sequence and restart', async () => {
+    const ui = operator(await start());
+    await until(ui.packets, looksState);
+    const stroke = { h: 120, s: 100, b: 80 };
+    ui.send({ type: 'cannon', index: 0, ...stroke });
+    ui.send({ type: 'stopPattern' });
+    ui.send({ type: 'animation', name: 'stop' });
+    await until(ui.packets, packet => packet.action === 'stop');
+    stop();
+
+    const restored = receiver(await start());
+    expect(await until(restored.packets, packet => packet.action === 'paint'))
+      .toMatchObject({ cells: expect.arrayContaining([{ idx: 0, ...stroke }]) });
+  });
+
   it('keeps a saved look available without activating it after a deliberate stop', async () => {
     const ui = operator(await start());
     await until(ui.packets, looksState);
     ui.send({ type: 'evalPattern', code, params });
     await until(ui.packets, packet => patternState(packet) && packet.active === true);
+    await until(ui.packets, packet => packet.type === 'state' &&
+      Array.isArray(packet.grid) && packet.grid.some(cell => cell.b > 0));
     ui.send({ type: 'saveLook', name: 'Blue window', params });
     ui.send({ type: 'stopPattern' });
-    await until(ui.packets, packet => packet.type === 'command' && packet.action === 'stopPattern');
+    const stopped = await until(ui.packets, packet => packet.type === 'command' && packet.action === 'stopPattern');
+    const stopIndex = ui.packets.indexOf(stopped);
+    const nextState = await until(ui.packets, packet =>
+      packet.type === 'state' && ui.packets.indexOf(packet) > stopIndex);
+    const stoppedGrid = nextState.grid as { b: number }[];
+    expect(stoppedGrid.map(cell => cell.b)).toEqual(stoppedGrid.map(() => 0));
     stop();
 
     const restored = receiver(await start());
     expect(await until(restored.packets, looksState)).toMatchObject({ looks: [{ name: 'Blue window' }] });
     expect(restored.packets.some(evalPattern)).toBe(false);
+    expect(restored.packets.some(packet => packet.action === 'paint')).toBe(false);
   });
 
   it('does not let an old operator socket overwrite the shutdown snapshot', async () => {
@@ -211,6 +238,27 @@ describe('Paint look replay after a brain restart', () => {
     const restored = receiver(await start());
     await until(restored.packets, looksState);
     expect(restored.packets.find(evalPattern)).toMatchObject({ code, params });
+  });
+
+  it('sends Stop to a receiver that reconnects after missing the pattern blackout', async () => {
+    const port = await start();
+    const ui = operator(port);
+    const live = receiver(port);
+    const stopPattern = (packet: Packet) => packet.type === 'command' && packet.action === 'stopPattern';
+    await until(ui.packets, looksState);
+    await until(live.packets, looksState);
+    ui.send({ type: 'evalPattern', code, params });
+    await until(live.packets, evalPattern);
+    live.packets.length = 0;
+    await live.disconnect();
+    ui.send({ type: 'stopPattern' });
+    await until(ui.packets, stopPattern);
+    expect(live.packets.some(stopPattern)).toBe(false);
+
+    const reconnected = receiver(port);
+    await until(reconnected.packets, looksState);
+    expect(reconnected.packets.some(stopPattern)).toBe(true);
+    expect(reconnected.packets.some(evalPattern)).toBe(false);
   });
 
   it('uses the saved speed for both the restored preview and receiver handoff', async () => {
