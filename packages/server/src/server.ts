@@ -546,6 +546,12 @@ function broadcastCommand(cmd: Record<string, unknown>) {
   fanout(fullClients(), payload, dropClient);
 }
 
+function stopPattern() {
+  patternEngine.stop();
+  resetGrid(grid);
+  broadcastCommand({ action: 'stopPattern' });
+}
+
 // What UIs need to keep in step with the running pattern (e.g. GracePaint on a
 // freshly opened iPad must update it rather than restart it with defaults).
 function patternStatePayload(): string {
@@ -1263,8 +1269,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
     }
     break;
   case 'stopPattern':
-    patternEngine.stop();
-    broadcastCommand({ action: 'stopPattern' });
+    stopPattern();
     scheduleSave();
     break;
   case 'saveLook':
@@ -1301,8 +1306,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
   case 'playlist_stop':
     activePlaylist = null;
     playlistCurrentStep = 0;
-    patternEngine.stop();
-    broadcastCommand({ action: 'stopPattern' });
+    stopPattern();
     broadcastPlaylistState();
     scheduleSave();
     break;

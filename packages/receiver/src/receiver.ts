@@ -312,6 +312,7 @@ export class Receiver {
       if (cmd.action === 'stop' || cmd.action === 'stopPattern') {
         handleCommand(this._animState, cmd);
         this.disposeSandbox();
+        if (cmd.action === 'stopPattern' && this.grid) resetFilteredGrid(this.grid);
         return;
       }
 
