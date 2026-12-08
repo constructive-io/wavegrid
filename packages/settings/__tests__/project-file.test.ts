@@ -57,6 +57,19 @@ describe('project files', () => {
     expect(store.getProjectConfig('venue')?.outletPanels).toEqual(outletPanels);
   });
 
+  it('keeps hidden UI features and rejects unknown ones before opening the project', () => {
+    const store = openStore({ baseDir: tmp('wg-pf-store-') });
+    const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');
+    const project = sampleFile();
+    expect(() => store.openProjectFile(file, { ...project, config: { ...project.config, ui: { features: { planes: false } } } }))
+      .toThrow('config.ui.features.planes is not a UI feature');
+    expect(store.hasProject('venue')).toBe(false);
+
+    const ui = { features: { aircraft: false, outlets: false } };
+    store.openProjectFile(file, { ...project, config: { ...project.config, ui } });
+    expect(store.getProjectConfig('venue')?.ui).toEqual(ui);
+  });
+
   it('round-trips fixture bindings and rejects them against a different layout revision', () => {
     const store = openStore({ baseDir: tmp('wg-pf-store-') });
     const file = path.join(tmp('wg-pf-repo-'), 'venue.wavegrid');

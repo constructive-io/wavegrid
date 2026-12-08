@@ -41,6 +41,19 @@ describe('runConfigSet', () => {
     expect(store.getProjectConfig('ring-demo')?.layout).toEqual({ preset: 'ring-6' });
   });
 
+  it('hides and shows operator UI features while keeping the UI port', async () => {
+    isolate();
+    const store = getStore();
+    store.createProject('p', { layout: { preset: 'grid-7x7' }, ui: { port: 4000 } });
+
+    await runConfigSet('ui.features.aircraft', 'false', {});
+    await runConfigSet('ui.features.outlets', 'off', {});
+    expect(store.getProjectConfig('p')?.ui).toEqual({ port: 4000, features: { aircraft: false, outlets: false } });
+
+    await runConfigSet('ui.features.aircraft', 'true', {});
+    expect(store.getProjectConfig('p')?.ui?.features).toEqual({ aircraft: true, outlets: false });
+  });
+
   it('sets the server port and preserves the host', async () => {
     isolate();
     const store = getStore();

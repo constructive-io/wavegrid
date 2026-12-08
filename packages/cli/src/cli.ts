@@ -52,7 +52,7 @@ ${c.bold('Projects')} — manage and edit projects
   projects create [name]        Create a project (generates secrets once)
   projects use <name>           Set the active project
   projects config               Print the resolved config + provenance
-  projects config set <k> <v>   Set a field (layout, mode, port, host, ui-port)
+  projects config set <k> <v>   Set a field (layout, mode, port, host, ui-port, ui.features.<id>)
   projects secrets list|init|set List / generate / set the project's secrets
   projects users list|add|rm    Manage UI login users
   projects keys ls|new|rm       Named access keys (per-person or shared passphrases)
