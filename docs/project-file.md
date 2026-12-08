@@ -93,6 +93,27 @@ The panel's **All on** and **All off** buttons target only outlets in that panel
 and require all of those outlets to be ready. The switches show the state
 reported by the plug driver.
 
+## Operator UI features
+
+`config.ui.features` hides operator-UI surfaces a show is not using yet. Every
+feature is shown unless it is set to `false`. Hiding a feature only removes it
+from the UI: its server-side service keeps running, so the aircraft monitor still
+logs and audits, and outlet drivers still poll their plugs.
+
+| Feature | Hides |
+|---|---|
+| `aircraft` | The aircraft status bar, warnings, alert sound and settings |
+| `outlets` | Outlet panels (such as bubble machines) and the Power and Jetstream tabs |
+
+```json
+"ui": { "features": { "aircraft": false, "outlets": false } }
+```
+
+Turn one back on with `wavegrid projects config set ui.features.aircraft true`,
+or under **Operator UI** in the desktop project config, then restart the show.
+Unknown feature names and non-boolean values are rejected when the project file
+is opened.
+
 ## Plugins
 
 `"plugins": [{ "path": "programs/my-show" }]` lists plugin folders relative to the

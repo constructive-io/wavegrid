@@ -74,6 +74,31 @@ describe('createHttpApp', () => {
     expect(body.numCannons).toBe(layout.count);
     expect(body.layout).toBeDefined();
     expect(body.plugins).toEqual([]);
+    expect(body.features).toEqual({ aircraft: true, outlets: true });
+  });
+
+  it('GET /api/config leaves hidden outlet panels and power tabs out of the UI config', async () => {
+    const resolved = loadWavegridConfig();
+    const outletPanels = [{ id: 'bubbles', label: 'Bubble machines', outlets: [{ label: 'Frame 1', driver: 'shelly' as const, plugId: 'b1' }] }];
+    const configFor = async (features: { aircraft?: boolean; outlets?: boolean }) => {
+      const handle = createHttpApp({ ...resolved, config: { ...resolved.config, outletPanels, ui: { ...resolved.config.ui, features } } },
+        { uiDir: null, shellyEnabled: true, jetstreamEnabled: true });
+      const server = http.createServer((req, res) => { void handle(req, res); });
+      await new Promise<void>(r => server.listen(0, r));
+      const addr = server.address();
+      try {
+        return await (await fetch(`http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}/api/config`)).json();
+      } finally {
+        await new Promise<void>(r => server.close(() => r()));
+      }
+    };
+    const shown = await configFor({});
+    expect(shown).toMatchObject({ features: { aircraft: true, outlets: true }, shellyEnabled: true, jetstreamEnabled: true, outletPanels });
+    const hidden = await configFor({ aircraft: false, outlets: false });
+    expect(hidden.features).toEqual({ aircraft: false, outlets: false });
+    expect(hidden).not.toHaveProperty('outletPanels');
+    expect(hidden).not.toHaveProperty('shellyEnabled');
+    expect(hidden).not.toHaveProperty('jetstreamEnabled');
   });
 
   it('serves generated FBP forms to project admins without exposing the project document', async () => {

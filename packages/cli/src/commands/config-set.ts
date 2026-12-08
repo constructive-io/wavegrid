@@ -1,5 +1,5 @@
 import { validateAircraftLockout } from '@wavegrid/aircraft-lockout';
-import { DEFAULT_CONFIG, LAYOUT_SPEC_FORMS, parseBrainUrl, parseLayoutSpec, resolveLayout, type WavegridConfig } from '@wavegrid/layout';
+import { DEFAULT_CONFIG, LAYOUT_SPEC_FORMS, parseBrainUrl, parseLayoutSpec, resolveLayout, UI_FEATURES, type WavegridConfig } from '@wavegrid/layout';
 import type { Inquirerer, Question } from 'inquirerer';
 import c from 'yanse';
 
@@ -48,6 +48,13 @@ const SETTERS: Record<string, (config: Partial<WavegridConfig>, value: string) =
   }
 };
 
+for (const feature of UI_FEATURES) {
+  SETTERS[`ui.features.${feature.id}`] = (config, value) => {
+    const ui = { ...DEFAULT_CONFIG.ui, ...config.ui };
+    config.ui = { ...ui, features: { ...ui.features, [feature.id]: boolOrThrow(feature.id, value) } };
+  };
+}
+
 // `preset` is an alias for `layout`.
 SETTERS.preset = SETTERS.layout;
 
@@ -61,7 +68,11 @@ const KEY_CHOICES = [
   { value: 'sync', description: 'Config sync across devices: true | false' },
   { value: 'aircraftLockout', description: 'Aircraft lockout policy JSON (no credentials); restart the show to apply' },
   { value: 'aircraftLockout.enabled', description: 'Enable/disable the saved aircraft lockout policy on next show start' },
-  { value: 'receiver.server', description: 'Remote brain this laptop’s receiver dials (ws:// or wss://); empty = local' }
+  { value: 'receiver.server', description: 'Remote brain this laptop’s receiver dials (ws:// or wss://); empty = local' },
+  ...UI_FEATURES.map(feature => ({
+    value: `ui.features.${feature.id}`,
+    description: `Show ${feature.label.toLowerCase()} in the operator UI: true | false (the service keeps running when hidden); restart the show to apply`
+  }))
 ];
 
 function boolOrThrow(key: string, value: string): boolean {
@@ -94,8 +105,8 @@ async function promptValue(prompter: Inquirerer, key: string): Promise<string> {
     question = { type: 'list', name: 'value', message: 'Run mode', options: ['auto', 'simple', 'distributed'], required: true };
   } else if (key === 'port' || key === 'ui-port') {
     question = { type: 'number', name: 'value', message: key === 'port' ? 'Server port' : 'UI port', required: true };
-  } else if (key === 'sync') {
-    question = { type: 'list', name: 'value', message: 'Config sync across devices', options: ['true', 'false'], required: true };
+  } else if (key === 'sync' || key.startsWith('ui.features.')) {
+    question = { type: 'list', name: 'value', message: key === 'sync' ? 'Config sync across devices' : 'Show in the operator UI', options: ['true', 'false'], required: true };
   } else {
     question = { type: 'text', name: 'value', message: 'Value', required: true };
   }

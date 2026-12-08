@@ -5,7 +5,7 @@
  * — same-origin means no `ui.port` / `simulatorUrl` to keep in sync.
  */
 import { isRecord, updateAircraftBasics, validateAircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
-import { type ResolvedConfig, resolveLayout, resolveOutletPanels } from '@wavegrid/layout';
+import { type ResolvedConfig, resolveLayout, resolveOutletPanels, resolveUiFeatures } from '@wavegrid/layout';
 import { DEFAULT_SESSION_TTL_MS, INTEGRATION_SECRET_NAMES, type IntegrationSecretName, loadProjectPlugins, openStore, readProjectPluginFile, type UserRole } from '@wavegrid/settings';
 import { createStationProjectPolicy, type StationGrant, stationLoginError } from '@wavegrid/stations';
 import * as fs from 'fs';
@@ -234,6 +234,8 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
   const layout = resolved.layout;
   const { panels: outletPanels, problems: outletProblems } = resolveOutletPanels(resolved.config.outletPanels);
   for (const problem of outletProblems) console.warn(`Outlet panel configuration: ${problem}`);
+  const { features, problems: featureProblems } = resolveUiFeatures(resolved.config.ui?.features);
+  for (const problem of featureProblems) console.warn(`UI feature configuration: ${problem}`);
   const stationPolicy = createStationProjectPolicy(resolved.config.stations, layout, resolveLayout);
   const sessionsRevoked = () => opts.onSessionsRevoked?.();
   const uiDir = opts.uiDir && fs.existsSync(opts.uiDir) ? opts.uiDir : null;
@@ -318,9 +320,10 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
         layout,
         numCannons: layout.count,
         gridColumns: layout.cols,
-        ...(opts.shellyEnabled ? { shellyEnabled: true } : {}),
-        ...(opts.jetstreamEnabled ? { jetstreamEnabled: true } : {}),
-        ...(outletPanels.length > 0 ? { outletPanels } : {}),
+        features,
+        ...(features.outlets && opts.shellyEnabled ? { shellyEnabled: true } : {}),
+        ...(features.outlets && opts.jetstreamEnabled ? { jetstreamEnabled: true } : {}),
+        ...(features.outlets && outletPanels.length > 0 ? { outletPanels } : {}),
         plugins
       });
       return;

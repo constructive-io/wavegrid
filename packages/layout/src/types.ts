@@ -149,8 +149,15 @@ export interface ServerConfig {
   port: number;
 }
 
+/** Operator-UI surfaces a project can hide; see `UI_FEATURES`. */
+export type UiFeatureId = 'aircraft' | 'outlets';
+
+/** Per-feature visibility; an unset feature is shown. */
+export type UiFeatures = Partial<Record<UiFeatureId, boolean>>;
+
 export interface UiConfig {
   port: number;
+  features?: UiFeatures;
 }
 
 /** A contiguous cannon range this receiver drives in distributed mode. */
