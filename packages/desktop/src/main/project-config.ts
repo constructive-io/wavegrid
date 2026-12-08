@@ -9,6 +9,8 @@ import {
   parseBrainUrl,
   parseLayoutSpec,
   resolveLayout,
+  resolveUiFeatures,
+  UI_FEATURE_IDS,
   type WavegridConfig
 } from '@wavegrid/layout';
 import type { ProjectConfig } from '@wavegrid/settings';
@@ -109,6 +111,7 @@ export function toEditable(stored: ProjectConfig | null): EditableConfig {
     alpha: stored?.receiver?.alpha ?? DEFAULT_CONFIG.receiver.alpha,
     fallbackDelay: stored?.receiver?.fallbackDelay ?? DEFAULT_CONFIG.receiver.fallbackDelay,
     receiverServer: stored?.receiver?.server ?? '',
+    uiFeatures: resolveUiFeatures(stored?.ui?.features).features,
     layoutLabel: resolved.name,
     cannonCount: resolved.count,
     ...(stored?.aircraftLockout !== undefined ? { aircraftLockout: stored.aircraftLockout } : {}),
@@ -138,7 +141,16 @@ export function applyEditable(existing: ProjectConfig | null, edit: EditableConf
     mode: edit.mode,
     simpleModeMax: edit.simpleModeMax,
     server: { host: edit.serverHost, port: edit.serverPort },
-    ui: { port: edit.uiPort },
+    ui: uiConfig(prev.ui, edit),
     receiver
   };
+}
+
+/** Store only hidden features: a shown feature is the default and needs no entry. */
+function uiConfig(prev: ProjectConfig['ui'], edit: EditableConfig): WavegridConfig['ui'] {
+  const ui: WavegridConfig['ui'] = { ...prev, port: edit.uiPort };
+  const hidden = Object.fromEntries(UI_FEATURE_IDS.filter(id => edit.uiFeatures?.[id] === false).map(id => [id, false]));
+  if (Object.keys(hidden).length) ui.features = hidden;
+  else delete ui.features;
+  return ui;
 }

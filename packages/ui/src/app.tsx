@@ -24,7 +24,7 @@ import type { PluginPaint, RegisterPluginPaint } from '@/lib/plugin-view-bridge'
 import { registryFor, tabById, type TabDef, tabsFor, type ToolContentProps } from '@/lib/tab-registry';
 import { useAudio } from '@/lib/use-audio';
 import { stationToken, useAuth } from '@/lib/use-auth';
-import { useConfig } from '@/lib/use-config';
+import { uiFeatureEnabled, useConfig } from '@/lib/use-config';
 import { useIsPhone } from '@/lib/use-media-query';
 import { usePluginAudio } from '@/lib/use-plugin-audio';
 import { useSocket } from '@/lib/use-socket';
@@ -279,14 +279,17 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
     useCallback(() => setConfigRev((n) => n + 1), [])
   );
   const isPhone = useIsPhone();
-  const aircraftSound = useAircraftSound(connection.state === 'open' ? aircraftLockout?.warning : undefined, !!user);
+  const aircraftEnabled = uiFeatureEnabled(config, 'aircraft');
+  const outletsEnabled = uiFeatureEnabled(config, 'outlets');
+  const aircraftStatus = aircraftEnabled ? aircraftLockout : undefined;
+  const aircraftSound = useAircraftSound(connection.state === 'open' ? aircraftStatus?.warning : undefined, !!user);
   const [aircraftSettingsOpen, setAircraftSettingsOpen] = useState(false);
   const [aircraftToolbarSlot, setAircraftToolbarSlot] = useState<HTMLDivElement | null>(null);
   const aircraftAdminToken = auth.role === 'admin' ? token : null;
-  const showAircraftSettings = !!aircraftAdminToken &&
-    keepAircraftSettingsOpen(aircraftSettingsOpen, aircraftLockout, connection.state === 'open');
+  const showAircraftSettings = aircraftEnabled && !!aircraftAdminToken &&
+    keepAircraftSettingsOpen(aircraftSettingsOpen, aircraftStatus, connection.state === 'open');
   const operatorClass = showAircraftSettings ? 'flex flex-col overflow-clip' : 'flex flex-col';
-  const aircraftControl = <AircraftLockoutControl status={aircraftLockout} connected={connection.state === 'open'}
+  const aircraftControl = aircraftEnabled && <AircraftLockoutControl status={aircraftStatus} connected={connection.state === 'open'}
     adminToken={aircraftAdminToken} send={send} sound={aircraftSound}
     settingsOpen={showAircraftSettings} onSettingsOpenChange={setAircraftSettingsOpen} toolbarContainer={aircraftToolbarSlot} />;
 
@@ -294,8 +297,9 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const GRID_COLUMNS = config?.gridColumns ?? 7;
   const FIXTURES = config?.layout?.fixtures;
   const LAYOUT = config?.layout ?? FALLBACK_LAYOUT;
-  const registry = useMemo(() => registryFor(config?.plugins ?? [], config?.shellyEnabled === true, aircraftAdminToken, config?.jetstreamEnabled === true),
-    [config?.plugins, config?.shellyEnabled, config?.jetstreamEnabled, aircraftAdminToken]);
+  const registry = useMemo(() => registryFor(config?.plugins ?? [], outletsEnabled && config?.shellyEnabled === true, aircraftAdminToken,
+    outletsEnabled && config?.jetstreamEnabled === true),
+  [config?.plugins, config?.shellyEnabled, config?.jetstreamEnabled, outletsEnabled, aircraftAdminToken]);
   const tabs = useMemo(() => tabsFor(LAYOUT, registry), [LAYOUT, registry]);
 
   const [tab, setTab] = useState<string>(() => {
@@ -721,7 +725,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
     );
   }
 
-  const outletPanels = !showAircraftSettings && config.outletPanels && (
+  const outletPanels = outletsEnabled && !showAircraftSettings && config.outletPanels && (
     <OutletPanels panels={config.outletPanels} connected={connection.state === 'open'} shelly={shelly} jetstream={jetstream} send={send} />
   );
 

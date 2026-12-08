@@ -154,6 +154,15 @@ describe('editable round-trip', () => {
     expect(cleared.receiver).not.toHaveProperty('server');
   });
 
+  it('stores only hidden operator UI features and keeps the rest of the UI config', () => {
+    const shown = toEditable({ ui: { port: 4000 } });
+    expect(shown.uiFeatures).toEqual({ aircraft: true, outlets: true });
+    const hidden = applyEditable({ ui: { port: 4000 } }, { ...shown, uiFeatures: { aircraft: false, outlets: true } });
+    expect(hidden.ui).toEqual({ port: 4000, features: { aircraft: false } });
+    expect(toEditable(hidden).uiFeatures).toEqual({ aircraft: false, outlets: true });
+    expect(applyEditable(hidden, toEditable(null)).ui).toEqual({ port: 3003 });
+  });
+
   it('rejects a non-ws receiver brain URL', () => {
     expect(() => applyEditable(null, { ...toEditable(null), receiverServer: 'http://grace.hipzap.com' }))
       .toThrow(/ws:\/\//);

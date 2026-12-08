@@ -1,3 +1,4 @@
+import { UI_FEATURES } from '@wavegrid/layout/client';
 import { RotateCcw, Save, SlidersHorizontal } from 'lucide-react';
 import * as React from 'react';
 
@@ -221,7 +222,34 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
           <TabsTrigger value='network'>Network</TabsTrigger>
           <TabsTrigger value='receiver'>Receiver</TabsTrigger>
           <TabsTrigger value='aircraft' className='min-h-11'>Aircraft safety</TabsTrigger>
+          <TabsTrigger value='operator-ui' className='min-h-11'>Operator UI</TabsTrigger>
         </TabsList>
+
+        <TabsContent value='operator-ui' className='flex flex-col gap-4 pt-4'>
+          <section className='max-w-2xl space-y-4 rounded-3xl border bg-card p-4 sm:p-6'>
+            <header>
+              <h2 className='text-xl font-semibold tracking-tight'>Operator UI</h2>
+              <p className='text-muted-foreground mt-1 text-sm'>
+                Hidden features keep running in the background. Restart the brain after saving to apply changes.
+              </p>
+            </header>
+            {UI_FEATURES.map(feature => (
+              <label key={feature.id} htmlFor={`cfg-feature-${feature.id}`} className='flex min-h-11 cursor-pointer items-start gap-3'>
+                <input
+                  id={`cfg-feature-${feature.id}`}
+                  type='checkbox'
+                  className='mt-1 size-5 accent-sky-400'
+                  checked={draft.uiFeatures[feature.id]}
+                  onChange={event => set({ uiFeatures: { ...draft.uiFeatures, [feature.id]: event.target.checked } })}
+                />
+                <span>
+                  <span className='block text-sm font-medium'>Show {feature.label.toLowerCase()}</span>
+                  <span className='text-muted-foreground block text-sm'>{feature.description}</span>
+                </span>
+              </label>
+            ))}
+          </section>
+        </TabsContent>
 
         <TabsContent value='aircraft' className='flex flex-col gap-4 pt-4'>
           <section className='max-w-2xl space-y-4 rounded-3xl border bg-card p-4 sm:p-6'>

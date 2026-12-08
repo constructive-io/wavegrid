@@ -79,6 +79,8 @@ export interface EditableConfig {
   alpha: number;
   fallbackDelay: number;
   receiverServer: string;
+  /** Operator-UI surfaces shown; a hidden one keeps its service running. */
+  uiFeatures: Record<import('@wavegrid/layout').UiFeatureId, boolean>;
   /** Resolved layout summary for display (name + cannon count). */
   layoutLabel: string;
   cannonCount: number;

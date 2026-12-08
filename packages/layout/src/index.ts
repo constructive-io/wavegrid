@@ -24,6 +24,8 @@ export type {
   SyncConfig,
   Topology,
   UiConfig,
+  UiFeatureId,
+  UiFeatures,
   WavegridConfig
 } from './types';
 
@@ -52,6 +54,7 @@ export { getPresetNames, presets, resolveLayout } from './presets';
 // Human-writable layout shorthand ("annulus:25@0.4", "rings:12,8,4,1", …)
 export { LAYOUT_SPEC_FORMS, parseLayoutSpec } from './layout-spec';
 export { resolveOutletPanels } from './outlet-panels';
+export { isUiFeatureId, resolveUiFeatures, UI_FEATURE_IDS, UI_FEATURES, type UiFeatureDef } from './ui-features';
 
 // Light-map helpers (physical correction layer) + auto-map heuristics
 export {

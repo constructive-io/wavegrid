@@ -1,4 +1,4 @@
-import { type Layout, type OutletPanelConfig, presets } from '@wavegrid/layout/client';
+import { type Layout, type OutletPanelConfig, presets, type UiFeatureId } from '@wavegrid/layout/client';
 import { useEffect, useState } from 'react';
 
 import { coercePlugins, type UIPlugin } from './plugin-data';
@@ -20,6 +20,13 @@ export interface GridConfig {
   shellyEnabled?: boolean;
   jetstreamEnabled?: boolean;
   outletPanels?: OutletPanelConfig[];
+  /** Operator-UI surfaces the project shows; a missing entry is shown. */
+  features?: Partial<Record<UiFeatureId, boolean>>;
+}
+
+/** Whether the project shows a UI feature. Hidden until the config has loaded. */
+export function uiFeatureEnabled(config: GridConfig | null, id: UiFeatureId): boolean {
+  return !!config && config.features?.[id] !== false;
 }
 
 /**
