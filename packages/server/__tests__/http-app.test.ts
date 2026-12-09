@@ -2,7 +2,7 @@ import type { AircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
 import { bindingLayoutKey } from '@wavegrid/fixture-bindings';
 import { loadWavegridConfig, resolveLayout } from '@wavegrid/layout';
 import { openStore } from '@wavegrid/settings';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import * as http from 'http';
 import { tmpdir } from 'os';
 import { join } from 'path';
@@ -57,6 +57,7 @@ describe('createHttpApp', () => {
     mkdirSync(join(ui, 'assets'), { recursive: true });
     writeFileSync(join(ui, 'index.html'), '<!doctype html><div id="root"></div>');
     writeFileSync(join(ui, 'assets', 'app.js'), 'console.log("hi")');
+    cpSync(join(__dirname, '../../ui/public'), ui, { recursive: true });
 
     ({ base, close, layout } = await boot(ui));
   });
@@ -315,6 +316,35 @@ describe('createHttpApp', () => {
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('javascript');
     expect(await res.text()).toContain('hi');
+  });
+
+  it('serves the fullscreen home-screen manifest and icons without a session', async () => {
+    const res = await fetch(`${base}/manifest.webmanifest`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toMatch(/^application\/manifest\+json\b/);
+    const manifest = await res.json();
+    expect(manifest).toMatchObject({
+      start_url: '/',
+      scope: '/',
+      display: 'fullscreen',
+      display_override: ['fullscreen', 'standalone'],
+      icons: expect.arrayContaining([
+        { src: expect.any(String), sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: expect.any(String), sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: expect.any(String), sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+        { src: expect.any(String), sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        { src: expect.any(String), sizes: 'any', type: 'image/svg+xml', purpose: 'any' }
+      ])
+    });
+    for (const { src, type } of [
+      ...manifest.icons,
+      { src: '/apple-touch-icon.png', type: 'image/png' },
+      { src: '/favicon.ico', type: 'image/x-icon' }
+    ]) {
+      const icon = await fetch(new URL(src, base), { method: 'HEAD' });
+      expect(icon.status).toBe(200);
+      expect(icon.headers.get('content-type')).toBe(type);
+    }
   });
 
   it('rejects bad credentials and accepts good ones', async () => {
