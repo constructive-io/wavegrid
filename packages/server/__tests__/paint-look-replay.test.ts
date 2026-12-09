@@ -199,27 +199,31 @@ describe('Paint look replay after a brain restart', () => {
       .toMatchObject({ cells: expect.arrayContaining([{ idx: 0, ...stroke }]) });
   });
 
-  it('keeps a saved look available without activating it after a deliberate stop', async () => {
+  it('keeps the last pattern frame and the saved look without activating it after a stop and restart', async () => {
     const ui = operator(await start());
     await until(ui.packets, looksState);
+    ui.send({ type: 'smoothness', value: 1 });
     ui.send({ type: 'evalPattern', code, params });
     await until(ui.packets, packet => patternState(packet) && packet.active === true);
-    await until(ui.packets, packet => packet.type === 'state' &&
-      Array.isArray(packet.grid) && packet.grid.some(cell => cell.b > 0));
+    const lastFrame = await until(ui.packets, packet => packet.type === 'state' &&
+      Array.isArray(packet.grid) && packet.grid[0]?.b === params.level);
     ui.send({ type: 'saveLook', name: 'Blue window', params });
     ui.send({ type: 'stopPattern' });
     const stopped = await until(ui.packets, packet => packet.type === 'command' && packet.action === 'stopPattern');
     const stopIndex = ui.packets.indexOf(stopped);
     const nextState = await until(ui.packets, packet =>
       packet.type === 'state' && ui.packets.indexOf(packet) > stopIndex);
-    const stoppedGrid = nextState.grid as { b: number }[];
-    expect(stoppedGrid.map(cell => cell.b)).toEqual(stoppedGrid.map(() => 0));
+    expect(nextState.grid).toEqual(lastFrame.grid);
     stop();
 
-    const restored = receiver(await start());
+    const port = await start();
+    const restored = receiver(port);
+    const restoredUi = operator(port);
     expect(await until(restored.packets, looksState)).toMatchObject({ looks: [{ name: 'Blue window' }] });
     expect(restored.packets.some(evalPattern)).toBe(false);
-    expect(restored.packets.some(packet => packet.action === 'paint')).toBe(false);
+    expect(await until(restoredUi.packets, patternState)).toMatchObject({ active: false });
+    expect(await until(restoredUi.packets, packet => packet.type === 'state'))
+      .toMatchObject({ grid: lastFrame.grid });
   });
 
   it('does not let an old operator socket overwrite the shutdown snapshot', async () => {
@@ -240,7 +244,7 @@ describe('Paint look replay after a brain restart', () => {
     expect(restored.packets.find(evalPattern)).toMatchObject({ code, params });
   });
 
-  it('sends Stop to a receiver that reconnects after missing the pattern blackout', async () => {
+  it('stops a reconnecting receiver’s stale pattern and replays the last frame', async () => {
     const port = await start();
     const ui = operator(port);
     const live = receiver(port);
@@ -249,6 +253,8 @@ describe('Paint look replay after a brain restart', () => {
     await until(live.packets, looksState);
     ui.send({ type: 'evalPattern', code, params });
     await until(live.packets, evalPattern);
+    await until(ui.packets, packet => packet.type === 'state' &&
+      Array.isArray(packet.grid) && packet.grid[0]?.b > 0);
     live.packets.length = 0;
     await live.disconnect();
     ui.send({ type: 'stopPattern' });
@@ -257,8 +263,40 @@ describe('Paint look replay after a brain restart', () => {
 
     const reconnected = receiver(port);
     await until(reconnected.packets, looksState);
-    expect(reconnected.packets.some(stopPattern)).toBe(true);
+    const stopIndex = reconnected.packets.findIndex(stopPattern);
+    const paintIndex = reconnected.packets.findIndex(packet => packet.action === 'paint');
+    expect(stopIndex).toBeGreaterThanOrEqual(0);
+    expect(paintIndex).toBeGreaterThan(stopIndex);
+    expect(reconnected.packets[paintIndex]).toMatchObject({
+      cells: expect.arrayContaining([{ idx: 0, h: 200, s: 90, b: params.level }])
+    });
     expect(reconnected.packets.some(evalPattern)).toBe(false);
+  });
+
+  it.each([false, true])('replays a missed Clear to a reconnecting receiver (restart: %s)', async restart => {
+    let port = await start();
+    const ui = operator(port);
+    const live = receiver(port);
+    const clear = (packet: Packet) => packet.type === 'command' && packet.action === 'clear';
+    await until(ui.packets, looksState);
+    await until(live.packets, looksState);
+    expect(live.packets.some(clear)).toBe(false);
+
+    ui.send({ type: 'cannon', index: 0, h: 120, s: 100, b: 80 });
+    await until(live.packets, packet => packet.action === 'paint');
+    await live.disconnect();
+    ui.send({ type: 'clear' });
+    await until(ui.packets, clear);
+    expect(live.packets.some(clear)).toBe(false);
+    if (restart) {
+      stop();
+      port = await start();
+    }
+
+    const reconnected = receiver(port);
+    await until(reconnected.packets, looksState);
+    expect(reconnected.packets.some(clear)).toBe(true);
+    expect(reconnected.packets.some(packet => packet.action === 'paint')).toBe(false);
   });
 
   it('uses the saved speed for both the restored preview and receiver handoff', async () => {

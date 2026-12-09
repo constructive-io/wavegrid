@@ -161,15 +161,16 @@ describe('Receiver', () => {
     expect(r.status).toBe('reconnecting');
   });
 
-  it('sends an all-black frame on the first tick after stopping a lit pattern', async () => {
+  it('stops rendering and keeps sending the last pattern frame', async () => {
     jest.useFakeTimers();
     const input = new WebSocketInput({ url: 'ws://example.com:9999' });
     jest.spyOn(input, 'connect').mockImplementation(() => {});
     const send = jest.fn();
     const r = new Receiver({ input, output: new CallbackOutput(send), alpha: 0.5, tickMs: 20 });
     const lit = Array.from({ length: r.getOutputState().length }, () => ({ h: 200, s: 90, b: 80 }));
+    const renderFrame = jest.fn(() => lit);
     jest.mocked(createSandboxEngine).mockResolvedValueOnce({
-      loadPattern: () => ({}), renderFrame: () => lit, loaded: true,
+      loadPattern: () => ({}), renderFrame, loaded: true,
       meta: {}, setParam: jest.fn(), dispose: jest.fn()
     });
     r.start();
@@ -181,7 +182,10 @@ describe('Receiver', () => {
       expect(send.mock.lastCall?.[0].map((cell: { b: number }) => cell.b)).toEqual(lit.map(() => 40));
       input.emit('command', { type: 'command', action: 'stopPattern' });
       jest.advanceTimersByTime(20);
-      expect(send.mock.lastCall?.[0].map((cell: { b: number }) => cell.b)).toEqual(lit.map(() => 0));
+      expect(send.mock.lastCall?.[0].map((cell: { b: number }) => cell.b)).toEqual(lit.map(() => 60));
+      jest.advanceTimersByTime(1000);
+      expect(send.mock.lastCall?.[0]).toEqual(lit);
+      expect(renderFrame).toHaveBeenCalledTimes(1);
     } finally {
       await r.stop();
       jest.useRealTimers();

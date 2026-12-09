@@ -121,6 +121,7 @@ interface PersistedState {
   shiftVx: number;
   shiftVy: number;
   grid: Array<{ h: number; s: number; b: number }>;
+  hasClearedGrid?: boolean;
   playlist: PlaylistDef | null;
   pattern?: { code: string; params: Record<string, unknown> };
   poolSettings?: PoolSettings;
@@ -150,6 +151,7 @@ function saveState() {
     shiftVx,
     shiftVy,
     grid: grid.map(c => ({ h: c.targetH, s: c.targetS, b: c.targetB })),
+    hasClearedGrid,
     playlist: activePlaylist,
     ...(!activePlaylist && code !== null ? { pattern: { code, params: patternEngine.currentParams } } : {}),
     poolSettings: pool.settings
@@ -168,6 +170,7 @@ function scheduleSave() {
 
 // ── Grid & state variables ────────────────────────────────────────
 const grid = createGrid(NUM_CANNONS);
+let hasClearedGrid = false;
 let currentAlpha = DEFAULT_ALPHA;
 let currentAttack = 1.0;
 let masterBrightness = 100;
@@ -302,6 +305,7 @@ if (restored) {
   shiftVx = restored.shiftVx ?? 0;
   shiftVy = restored.shiftVy ?? 0;
   if (restored.poolSettings) pool.settings = { ...DEFAULT_POOL_SETTINGS, ...restored.poolSettings };
+  hasClearedGrid = restored.hasClearedGrid ?? false;
   if (Array.isArray(restored.grid)) {
     for (let i = 0; i < Math.min(restored.grid.length, grid.length); i++) {
       const c = restored.grid[i];
@@ -548,7 +552,6 @@ function broadcastCommand(cmd: Record<string, unknown>) {
 
 function stopPattern() {
   patternEngine.stop();
-  resetGrid(grid);
   broadcastCommand({ action: 'stopPattern' });
 }
 
@@ -850,14 +853,14 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setOrientation', rotation: orientation.rotation, flipH: orientation.flipH, flipV: orientation.flipV }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setSmoothness', value: currentAlpha }));
   if (extensions.audience(ws) === 'receiver' && !currentAnimation && !activePlaylist && !patternEngine.active && !poolActive) {
-    if (grid.some(c => c.targetH || c.targetS || c.targetB)) {
+    const hasPixels = grid.some(c => c.targetH || c.targetS || c.targetB);
+    // An explicitly cleared grid must blank stale receiver output, unlike a fresh idle grid.
+    sendToClient(ws, JSON.stringify({ type: 'command', action: hasClearedGrid && !hasPixels ? 'clear' : 'stopPattern' }));
+    if (hasPixels) {
       // The targets are already attack-adjusted; seed them before restoring the live attack.
       sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAttack', value: 1 }));
       const cells = grid.map(({ targetH: h, targetS: s, targetB: b }, idx) => ({ idx, h, s, b }));
       sendToClient(ws, JSON.stringify({ type: 'command', action: 'paint', cells }));
-    } else {
-      // A reconnecting receiver may still be running a pattern stopped while it was offline.
-      sendToClient(ws, JSON.stringify({ type: 'command', action: 'stopPattern' }));
     }
   }
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAttack', value: currentAttack }));
@@ -1199,6 +1202,7 @@ function handleMessage(msg: any, ws?: WebSocket) {
     patternEngine.stop();
     deactivatePool();
     resetGrid(grid);
+    hasClearedGrid = true;
     broadcastCommand({ action: 'clear' });
     previewPhysicalIndex = null;
     if (calibrationMode) broadcastCalibrationPreview();
