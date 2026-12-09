@@ -36,10 +36,8 @@ describe('sidebar navigation', () => {
     const everything = [...NAV_GROUPS.flatMap((g) => g.routes), ...UNLISTED_ROUTES];
     expect(everything).not.toContain('nova');
     expect(everything).not.toContain('osc');
-    expect(everything).not.toContain('traffic');
     expect(isRoute('nova')).toBe(false);
     expect(isRoute('osc')).toBe(false);
-    expect(isRoute('traffic')).toBe(false);
   });
 
   it('labels every route', () => {

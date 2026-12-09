@@ -24,5 +24,5 @@ deploy/light-map.json
 deploy/traefik/dynamic.toml
 deploy/traefik/acme.json
 
-# python bytecode from the traffic toolkit
+# python bytecode
 **/__pycache__/

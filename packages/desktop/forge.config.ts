@@ -37,10 +37,7 @@ const config: Omit<ForgeConfig, 'makers'> = {
     name: 'Wavegrid Desktop',
     // Constructive company mark (assets/icon.{icns,ico}) until Wavegrid has its own.
     icon: './assets/icon',
-    asar: true,
-    // The traffic toolkit is shell + python the main process spawns, so it has to
-    // sit outside the asar archive; it lands at <resources>/traffic.
-    extraResource: ['../../tools/traffic']
+    asar: true
   },
   rebuildConfig: {},
   plugins: [

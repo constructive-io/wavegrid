@@ -39,9 +39,6 @@ jobs:
       - name: Test
         run: pnpm -r --if-present run test
 
-      - name: Test traffic toolkit
-        run: python3 -m unittest discover -s tools/traffic/lib -p '*_test.py'
-
       - name: Check npm publish metadata and OIDC helper
         run: |
           pnpm run check:publish

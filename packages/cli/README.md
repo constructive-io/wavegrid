@@ -120,10 +120,6 @@ settings — `[OSC] PortIn` in BEYOND.ini is the value it actually binds; `proje
 osc` defaults to 8000, BEYOND's factory port) and the zone has to be under live
 control.
 
-This is aimed output on a configured target, unrelated to
-[`tools/traffic`](../../tools/traffic), which observes BEYOND ⇄ FB4 traffic and
-transmits nothing except its `bin/replay` experiment, run by hand.
-
 ### `wavegrid config` (or `wavegrid --print-config`)
 
 Resolves the configuration and prints it with per-key provenance so it is obvious

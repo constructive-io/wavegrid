@@ -64,9 +64,6 @@ pnpm build
 | [`packages/jetstream-ui`](packages/jetstream-ui/README.md) | `@wavegrid/jetstream-ui` | Touch-first operator controls and energy telemetry |
 | `packages/webgl` | `@wavegrid/webgl` | Three.js 3D scene viewer — volumetric laser beams, bloom, camera presets |
 
-| Tool | Description |
-|------|-------------|
-| `tools/traffic` | Passive capture and byte-level analysis of Pangolin BEYOND ⇄ FB4 traffic, on Wireshark's CLI. Run from a terminal — see [tools/traffic/README.md](tools/traffic/README.md). Observation, plus one hand-run experiment (`bin/replay`) that sends BEYOND's own plaintext live-control lines. |
 
 ## Architecture
 
