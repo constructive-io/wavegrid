@@ -273,6 +273,32 @@ describe('Paint look replay after a brain restart', () => {
     expect(reconnected.packets.some(evalPattern)).toBe(false);
   });
 
+  it.each([false, true])('replays a missed Clear to a reconnecting receiver (restart: %s)', async restart => {
+    let port = await start();
+    const ui = operator(port);
+    const live = receiver(port);
+    const clear = (packet: Packet) => packet.type === 'command' && packet.action === 'clear';
+    await until(ui.packets, looksState);
+    await until(live.packets, looksState);
+    expect(live.packets.some(clear)).toBe(false);
+
+    ui.send({ type: 'cannon', index: 0, h: 120, s: 100, b: 80 });
+    await until(live.packets, packet => packet.action === 'paint');
+    await live.disconnect();
+    ui.send({ type: 'clear' });
+    await until(ui.packets, clear);
+    expect(live.packets.some(clear)).toBe(false);
+    if (restart) {
+      stop();
+      port = await start();
+    }
+
+    const reconnected = receiver(port);
+    await until(reconnected.packets, looksState);
+    expect(reconnected.packets.some(clear)).toBe(true);
+    expect(reconnected.packets.some(packet => packet.action === 'paint')).toBe(false);
+  });
+
   it('uses the saved speed for both the restored preview and receiver handoff', async () => {
     const timedCode = '({ render(ctx) { ctx.set(0, 200, 90, ctx.t >= 40 ? 80 : 0); } })';
     writeFileSync(join(root, 'server-0.json'), JSON.stringify({
