@@ -56,8 +56,9 @@ export function detectRoi(frame: CameraFrame, dark: CameraFrame, threshold = 0.0
     }
   }
   const queue = new Uint32Array(active.length);
-  let best: Roi | undefined;
-  let bestSize = 0;
+  const minComponentPixels = Math.min(3, minPixels);
+  let total = 0;
+  let signalLeft = width, signalRight = -1, signalTop = height, signalBottom = -1;
   for (let p = 0; p < active.length; p++) {
     if (!active[p]) continue;
     queue[0] = p;
@@ -80,13 +81,19 @@ export function detectRoi(frame: CameraFrame, dark: CameraFrame, threshold = 0.0
         }
       }
     }
-    if (count > bestSize) {
-      bestSize = count;
-      best = { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+    if (count >= minComponentPixels) {
+      total += count;
+      signalLeft = Math.min(signalLeft, left);
+      signalTop = Math.min(signalTop, top);
+      signalRight = Math.max(signalRight, right);
+      signalBottom = Math.max(signalBottom, bottom);
     }
   }
-  if (!best || bestSize < minPixels) throw new Error('Insufficient signal to detect a fixture in the camera frame');
-  return best;
+  if (!total || total < minPixels) throw new Error('Insufficient signal to detect a fixture in the camera frame');
+  return {
+    x: signalLeft, y: signalTop,
+    width: signalRight - signalLeft + 1, height: signalBottom - signalTop + 1
+  };
 }
 
 export function measureRoi(frame: CameraFrame, dark: CameraFrame, roi: Roi): Rgb {
