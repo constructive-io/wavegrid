@@ -1,0 +1,13 @@
+import { type CameraFrame, detectRoi } from '../src';
+
+test('detects the connected fixture without including isolated hot pixels', () => {
+  const width = 18;
+  const height = 12;
+  const dark: CameraFrame = { width, height, pixels: new Uint8Array(width * height * 3).fill(80) };
+  const frame: CameraFrame = { ...dark, pixels: dark.pixels.slice() };
+  for (let y = 4; y < 8; y++) {
+    for (let x = 6; x < 11; x++) frame.pixels[(y * width + x) * 3] = 150;
+  }
+  for (const pixel of [0, 8, width * 9 + 2, width * height - 1]) frame.pixels[pixel * 3] = 91;
+  expect(detectRoi(frame, dark)).toEqual({ x: 6, y: 4, width: 5, height: 4 });
+});

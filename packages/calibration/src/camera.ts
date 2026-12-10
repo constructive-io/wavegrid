@@ -47,21 +47,46 @@ function checkPair(frame: CameraFrame, dark: CameraFrame): void {
 
 export function detectRoi(frame: CameraFrame, dark: CameraFrame, threshold = 0.018, minPixels = 4): Roi {
   checkPair(frame, dark);
-  let left = frame.width, right = -1, top = frame.height, bottom = -1, count = 0;
-  for (let y = 0; y < frame.height; y++) {
-    for (let x = 0; x < frame.width; x++) {
-      const i = (y * frame.width + x) * 3;
-      if (CHANNELS.some(c => LINEAR_BYTES[frame.pixels[i + c]] - LINEAR_BYTES[dark.pixels[i + c]] >= threshold)) {
-        left = Math.min(left, x);
-        top = Math.min(top, y);
-        right = Math.max(right, x);
-        bottom = Math.max(bottom, y);
-        count++;
-      }
+  const { width, height } = frame;
+  const active = new Uint8Array(width * height);
+  for (let p = 0; p < active.length; p++) {
+    const i = p * 3;
+    if (CHANNELS.some(c => LINEAR_BYTES[frame.pixels[i + c]] - LINEAR_BYTES[dark.pixels[i + c]] >= threshold)) {
+      active[p] = 1;
     }
   }
-  if (count < minPixels) throw new Error('Insufficient signal to detect a fixture in the camera frame');
-  return { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+  const queue = new Uint32Array(active.length);
+  let best: Roi | undefined;
+  let bestSize = 0;
+  for (let p = 0; p < active.length; p++) {
+    if (!active[p]) continue;
+    queue[0] = p;
+    active[p] = 0;
+    let count = 1;
+    let left = width, right = -1, top = height, bottom = -1;
+    for (let head = 0; head < count; head++) {
+      const x = queue[head] % width;
+      const y = Math.floor(queue[head] / width);
+      left = Math.min(left, x);
+      top = Math.min(top, y);
+      right = Math.max(right, x);
+      bottom = Math.max(bottom, y);
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(height - 1, y + 1); ny++) {
+        for (let nx = Math.max(0, x - 1); nx <= Math.min(width - 1, x + 1); nx++) {
+          const neighbor = ny * width + nx;
+          if (!active[neighbor]) continue;
+          active[neighbor] = 0;
+          queue[count++] = neighbor;
+        }
+      }
+    }
+    if (count > bestSize) {
+      bestSize = count;
+      best = { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+    }
+  }
+  if (!best || bestSize < minPixels) throw new Error('Insufficient signal to detect a fixture in the camera frame');
+  return best;
 }
 
 export function measureRoi(frame: CameraFrame, dark: CameraFrame, roi: Roi): Rgb {
