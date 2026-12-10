@@ -3,6 +3,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 
 import { run } from '../src/cli';
+import * as menu from '../src/commands/menu';
 
 test('calibrate runs an offline demo and writes an SVG camera preview', async () => {
   const root = mkdtempSync(join(tmpdir(), 'wg-calibration-'));
@@ -32,5 +33,24 @@ test('calibrate has no live or implicit simulation mode', async () => {
     expect(log).toHaveBeenCalledTimes(1);
   } finally {
     log.mockRestore();
+  }
+});
+
+test('selecting calibration from the interactive menu runs the simulation', async () => {
+  const tty = Object.getOwnPropertyDescriptor(process.stdin, 'isTTY');
+  Object.defineProperty(process.stdin, 'isTTY', { configurable: true, value: true });
+  const pick = jest.spyOn(menu, 'pickCommand').mockResolvedValue('calibrate');
+  const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+  try {
+    await run([]);
+    expect(pick).toHaveBeenCalledWith(expect.anything(), expect.arrayContaining([
+      expect.objectContaining({ value: 'calibrate' })
+    ]));
+    expect(JSON.parse(log.mock.calls[0][0]).profile.converged).toBe(true);
+  } finally {
+    log.mockRestore();
+    pick.mockRestore();
+    if (tty) Object.defineProperty(process.stdin, 'isTTY', tty);
+    else delete (process.stdin as Partial<typeof process.stdin>).isTTY;
   }
 });

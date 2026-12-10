@@ -606,7 +606,7 @@ export async function run(argvInput: string[] = process.argv.slice(2)): Promise<
       await runDoctor(flags);
       break;
     case 'calibrate':
-      await runCalibrate(positionals.slice(1), flags);
+      await runCalibrate(positionals.slice(1), given ? flags : { ...flags, simulate: true });
       break;
     case 'signals':
       // `listen` runs until Ctrl-C; keep the prompter attached so the signal
