@@ -1,0 +1,27 @@
+{
+  "name": "@wavegrid/calibration",
+  "version": "0.1.0",
+  "description": "Camera-driven RGB projector calibration and simulation",
+  "main": "index.js",
+  "module": "esm/index.js",
+  "types": "index.d.ts",
+  "license": "SEE LICENSE IN LICENSE",
+  "publishConfig": { "access": "public", "directory": "dist" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/constructive-io/wavegrid",
+    "directory": "packages/calibration"
+  },
+  "scripts": {
+    "clean": "makage clean",
+    "build": "makage build && node -e \"require('node:fs').copyFileSync('src/profile.schema.json', 'dist/profile.schema.json')\"",
+    "prepack": "npm run build",
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src",
+    "test": "jest",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "makage": "^0.3.0"
+  }
+}

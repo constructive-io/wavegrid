@@ -181,11 +181,24 @@ importers:
         specifier: ^6.3.5
         version: 6.4.3(@types/node@25.9.3)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.49.2)(tsx@4.23.15)(yaml@2.9.0)
 
+  packages/calibration:
+    devDependencies:
+      ajv:
+        specifier: 8.20.0
+        version: 8.20.0
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
   packages/cli:
     dependencies:
       '@wavegrid/aircraft-lockout':
         specifier: workspace:*
         version: link:../aircraft-lockout/dist
+      '@wavegrid/calibration':
+        specifier: workspace:*
+        version: link:../calibration/dist
       '@wavegrid/discovery':
         specifier: workspace:*
         version: link:../discovery/dist

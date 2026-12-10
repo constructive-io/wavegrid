@@ -42,6 +42,7 @@
   ],
   "dependencies": {
     "@wavegrid/aircraft-lockout": "workspace:*",
+    "@wavegrid/calibration": "workspace:*",
     "@wavegrid/discovery": "workspace:*",
     "@wavegrid/doctor": "workspace:*",
     "@wavegrid/jetstream": "workspace:*",

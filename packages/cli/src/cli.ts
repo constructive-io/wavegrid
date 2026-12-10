@@ -1,6 +1,7 @@
 import { Inquirerer } from 'inquirerer';
 import c from 'yanse';
 
+import { runCalibrate } from './commands/calibrate';
 import { runConfigSet } from './commands/config-set';
 import { runDevicesAssign, runDevicesList, runDevicesRemove, runDevicesRename } from './commands/devices';
 import { runDoctor } from './commands/doctor';
@@ -80,6 +81,7 @@ ${c.bold('Run')}
   server                        Run the brain only — server + UI + API + WebSocket (no receiver)
   receiver                      Run a receiver only — connects to a brain, drives its shard
   doctor                        Diagnose this laptop + the whole installation
+  calibrate --simulate          Calibrate virtual projectors, with optional --preview <file.svg>
 
 ${c.bold('Signals')} — hand-driven OSC for debugging Pangolin
   signals send <addr> [args]    Send one OSC message to the configured target
@@ -119,6 +121,7 @@ const COMMANDS: SubCommand[] = [
   { value: 'server', description: 'Run the brain only — server + UI + API + WebSocket (no receiver)' },
   { value: 'receiver', description: 'Run a receiver only — connects to a brain, drives its shard' },
   { value: 'doctor', description: 'Diagnose this laptop + the whole installation' },
+  { value: 'calibrate', description: 'Calibrate a simulated camera and projector rig' },
   { value: 'signals', description: 'Hand-driven OSC: send one message, probe zones, listen to a port' }
 ];
 
@@ -253,6 +256,7 @@ const KNOWN_COMMANDS = [
   'devices',
   'env',
   'doctor',
+  'calibrate',
   'signals'
 ];
 
@@ -600,6 +604,9 @@ export async function run(argvInput: string[] = process.argv.slice(2)): Promise<
       break;
     case 'doctor':
       await runDoctor(flags);
+      break;
+    case 'calibrate':
+      await runCalibrate(positionals.slice(1), given ? flags : { ...flags, simulate: true });
       break;
     case 'signals':
       // `listen` runs until Ctrl-C; keep the prompter attached so the signal
