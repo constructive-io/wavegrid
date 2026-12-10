@@ -26,14 +26,15 @@ test('detects an isolated fixture, subtracts ambient, and rejects dark or clippe
   const dark = await rig.capture();
   await rig.show(id, [0, 0.7, 0]);
   const lit = await rig.capture();
-  expect(detectRoi(lit, dark)).toEqual(roi);
-  const rgb = measureRoi(lit, dark, roi);
+  const signal = detectRoi(lit, dark);
+  expect(signal.bounds).toEqual(roi);
+  const rgb = measureRoi(lit, dark, signal);
   expect(rgb[1]).toBeGreaterThan(0.45);
   expect(rgb[0]).toBeLessThan(0.04);
   expect(() => detectRoi(dark, dark)).toThrow('Insufficient signal');
   lit.pixels[(roi.y * lit.width + roi.x) * 3] = 255;
-  expect(() => measureRoi(lit, dark, roi)).toThrow('clipped');
-  expect(() => measureRoi(lit, dark, { ...roi, x: lit.width })).toThrow('outside');
+  expect(() => measureRoi(lit, dark, signal)).toThrow('clipped');
+  expect(() => measureRoi(lit, dark, { ...signal, bounds: { ...roi, x: lit.width } })).toThrow('outside');
 });
 
 test.each([[283, 'D65'], [1073, 'D65'], [7301, 'D50']] as const)(

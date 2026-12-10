@@ -2,9 +2,9 @@ import {
   type CalibrationEmitter,
   type CameraFrame,
   type CameraSource,
+  combineRois,
   detectRoi,
   measureRoi,
-  type Roi,
   validateFrame
 } from './camera';
 import {
@@ -43,16 +43,6 @@ function responseSolver([red, green, blue]: Rgb[]): (rgb: Rgb) => Rgb {
     throw new Error('Camera cannot distinguish three independent fixture primaries');
   }
   return rgb => [dot(rgb, inverse[0]) / determinant, dot(rgb, inverse[1]) / determinant, dot(rgb, inverse[2]) / determinant];
-}
-
-function enclose(rois: Roi[]): Roi {
-  const x = Math.min(...rois.map(r => r.x));
-  const y = Math.min(...rois.map(r => r.y));
-  return {
-    x, y,
-    width: Math.max(...rois.map(r => r.x + r.width)) - x,
-    height: Math.max(...rois.map(r => r.y + r.height)) - y
-  };
 }
 
 function describeWhite(rgb: Rgb, target: Xyz): WhiteMeasurement {
@@ -94,7 +84,7 @@ export async function calibrate(
           await emitter.show(id, mapRgb([0, 0, 0], (_, i) => i === c ? PROBE : 0));
           frames.push(await snapshot(camera));
         }
-        const roi = enclose(frames.map(frame => detectRoi(frame, dark, detectionThreshold)));
+        const roi = combineRois(dark, frames.map(frame => detectRoi(frame, dark, detectionThreshold)));
         const solve = responseSolver(frames.map(frame => mapRgb(measureRoi(frame, dark, roi), v => v / PROBE)));
         const unitDrive = solve(targetDirection);
         if (unitDrive.some(v => v < 0)) {
@@ -122,7 +112,7 @@ export async function calibrate(
         const after = describeWhite(measured, targetXyz);
         const converged = after.deltaE76 <= deltaETolerance && after.relativeYError <= relativeYTolerance;
         if (converged || iterations === maxIterations) {
-          fixtures.push({ id, roi, gains, before, after, iterations, converged });
+          fixtures.push({ id, roi: roi.bounds, gains, before, after, iterations, converged });
           break;
         }
         const correction = solve(subtract(targetRgb, measured));
