@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Wavegrid Calibration Profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "camera", "target", "fixtures", "converged"],
+  "properties": {
+    "version": { "const": 1 },
+    "camera": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": { "width": { "$ref": "#/$defs/size" }, "height": { "$ref": "#/$defs/size" } }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["whitePoint", "xyY", "deltaETolerance", "relativeYTolerance"],
+      "properties": {
+        "whitePoint": { "enum": ["D65", "D50"] },
+        "xyY": { "$ref": "#/$defs/xyY" },
+        "deltaETolerance": { "type": "number", "exclusiveMinimum": 0 },
+        "relativeYTolerance": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "fixtures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "roi", "gains", "before", "after", "iterations", "converged"],
+        "properties": {
+          "id": { "type": "string", "pattern": "\\S" },
+          "roi": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "y", "width", "height"],
+            "properties": {
+              "x": { "type": "integer", "minimum": 0 },
+              "y": { "type": "integer", "minimum": 0 },
+              "width": { "$ref": "#/$defs/size" },
+              "height": { "$ref": "#/$defs/size" }
+            }
+          },
+          "gains": { "$ref": "#/$defs/rgb" },
+          "before": { "$ref": "#/$defs/measurement" },
+          "after": { "$ref": "#/$defs/measurement" },
+          "iterations": { "$ref": "#/$defs/size" },
+          "converged": { "type": "boolean" }
+        }
+      }
+    },
+    "converged": { "type": "boolean" }
+  },
+  "$defs": {
+    "size": { "type": "integer", "minimum": 1 },
+    "rgb": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "items": { "type": "number", "minimum": 0, "maximum": 1 }
+    },
+    "xyY": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "items": { "type": "number", "minimum": 0, "maximum": 1 }
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["xyY", "deltaE76", "relativeYError"],
+      "properties": {
+        "xyY": { "$ref": "#/$defs/xyY" },
+        "deltaE76": { "type": "number", "minimum": 0 },
+        "relativeYError": { "type": "number", "minimum": 0 }
+      }
+    }
+  }
+}
