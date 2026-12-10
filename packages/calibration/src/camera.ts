@@ -51,6 +51,12 @@ function checkPair(frame: CameraFrame, dark: CameraFrame): void {
   }
 }
 
+function assertUnclipped(frame: CameraFrame, dark: CameraFrame, offset: number): void {
+  if (CHANNELS.some(c => frame.pixels[offset + c] === 255 || dark.pixels[offset + c] === 255)) {
+    throw new Error('Camera clipped in fixture ROI; reduce exposure and retry');
+  }
+}
+
 export function detectRoi(frame: CameraFrame, dark: CameraFrame, threshold = 0.018, minPixels = 4): SignalRoi {
   checkPair(frame, dark);
   const { width, height } = frame;
@@ -58,6 +64,7 @@ export function detectRoi(frame: CameraFrame, dark: CameraFrame, threshold = 0.0
   for (let p = 0; p < active.length; p++) {
     const i = p * 3;
     if (CHANNELS.some(c => LINEAR_BYTES[frame.pixels[i + c]] - LINEAR_BYTES[dark.pixels[i + c]] >= threshold)) {
+      assertUnclipped(frame, dark, i);
       active[p] = 1;
     }
   }
@@ -143,11 +150,9 @@ export function measureRoi(frame: CameraFrame, dark: CameraFrame, roi: SignalRoi
   const total: [number, number, number] = [0, 0, 0];
   for (const pixel of pixels) {
     if (pixel >= frame.width * frame.height) throw new Error('ROI pixel is outside the camera frame');
+    assertUnclipped(frame, dark, pixel * 3);
     for (let c = 0; c < 3; c++) {
       const i = pixel * 3 + c;
-      if (frame.pixels[i] === 255 || dark.pixels[i] === 255) {
-        throw new Error('Camera clipped in fixture ROI; reduce exposure and retry');
-      }
       total[c] += LINEAR_BYTES[frame.pixels[i]] - LINEAR_BYTES[dark.pixels[i]];
     }
   }

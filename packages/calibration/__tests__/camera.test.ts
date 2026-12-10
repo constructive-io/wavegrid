@@ -39,6 +39,18 @@ test('ignores a distant noise cluster smaller than a tenth of the main signal', 
   expect(measureRoi(frame, dark, roi)[0]).toBeCloseTo(srgbToLinear(150 / 255) - srgbToLinear(80 / 255), 8);
 });
 
+test.each([1, 3])('rejects clipped signal even before a %i-pixel component can be filtered', count => {
+  const width = 20;
+  const height = 16;
+  const dark: CameraFrame = { width, height, pixels: new Uint8Array(width * height * 3).fill(80) };
+  const frame: CameraFrame = { ...dark, pixels: dark.pixels.slice() };
+  for (let y = 5; y < 11; y++) {
+    for (let x = 7; x < 13; x++) frame.pixels[(y * width + x) * 3] = 150;
+  }
+  for (const pixel of [0, 1, width].slice(0, count)) frame.pixels[pixel * 3] = 255;
+  expect(() => detectRoi(frame, dark)).toThrow('Camera clipped in fixture ROI');
+});
+
 test('measures separated signal spots without checking or averaging background pixels between them', () => {
   const width = 16;
   const height = 8;
