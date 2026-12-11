@@ -18,11 +18,14 @@ export function createAircraftInterlock(
 ): AircraftInterlock {
   const budgets = new WeakMap<BrainConnection, { tokens: number; updatedAt: number }>();
   let latched = true;
+  // An operator's suspension outlasts a clear sky, even when resuming is automatic.
+  let manual = false;
   let wasInhibited = false;
   const hardware = (command: string) => audit({ type: 'hardware', atMs: clock(), command });
 
   function assess(status: AircraftMonitorStatus): boolean {
     if (status.inhibited || !signPermit) latched = true;
+    else if (config.autoOn && !manual) latched = false;
     if (latched && !wasInhibited) {
       revoke(AIRCRAFT_PERMIT_REVOKE);
       hardware('revoke-permits');
@@ -55,7 +58,7 @@ export function createAircraftInterlock(
       const fresh = status.lastSnapshotAtMs !== undefined && clock() < status.lastSnapshotAtMs + config.maxSnapshotAgeMs;
       const accepted = suspended || (!status.inhibited && fresh && !!signPermit);
       audit({ type: 'operator', atMs: clock(), actor, action: suspended ? 'manual-suspend' : 'confirm-resume', accepted });
-      if (accepted) latched = suspended;
+      if (accepted) latched = manual = suspended;
       assess(status);
     }
   };

@@ -1,4 +1,4 @@
-import { Activity, AlertTriangle, Cog, Cpu, FolderKanban, Lightbulb, MonitorPlay, Radio, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
+import { Activity, AlertTriangle, Cog, Cpu, FolderKanban, Lightbulb, MonitorPlay, Plane, Radio, ShieldCheck, SlidersHorizontal, X } from 'lucide-react';
 import * as React from 'react';
 
 import { type AppLinkRenderer } from '@/components/ui/app-bar';
@@ -25,6 +25,7 @@ import {
   useTransfer
 } from '@/renderer/lib/use-wavegrid';
 import { AccessRoute } from '@/renderer/routes/access-route';
+import { AircraftRoute } from '@/renderer/routes/aircraft-route';
 import { ConfigRoute } from '@/renderer/routes/config-route';
 import { DevicesRoute } from '@/renderer/routes/devices-route';
 import { LightsRoute } from '@/renderer/routes/lights-route';
@@ -46,6 +47,7 @@ const ROUTE_ICON: Record<Route, AppIcon> = {
   access: ShieldCheck,
   lights: Lightbulb,
   output: Radio,
+  aircraft: Plane,
   devices: Cpu,
   settings: Cog
 };
@@ -514,6 +516,17 @@ export function App() {
           onSave={(target) => withBusy(() => saveOsc(target))}
           busy={busy}
           status={status}
+        />
+      )}
+      {route === 'aircraft' && (
+        <AircraftRoute
+          project={editingProject}
+          brainLive={status.running && status.role !== 'receiver' && status.project === editingProject}
+          onRestartBrain={async () => {
+            if (!editingProject) return;
+            await window.wavegrid.brain.stop();
+            await window.wavegrid.brain.start(editingProject);
+          }}
         />
       )}
       {route === 'settings' && (

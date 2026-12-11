@@ -321,13 +321,15 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   const airspace = connected && status?.airspace && Object.hasOwn(LABELS, status.airspace) ? status.airspace : 'UNKNOWN';
   const mode = connected ? status?.mode : undefined;
   const modeLabel = mode === 'WARNING_ONLY' ? WARNINGS_ONLY
-    : mode === 'AUTO_OFF_MANUAL_ON' ? 'Auto-off, manual resume' : 'Mode unknown';
+    : mode === 'AUTO_OFF_MANUAL_ON' ? 'Auto-off, manual resume'
+      : mode === 'AUTO_OFF_AUTO_ON' ? 'Auto-off, auto resume' : 'Mode unknown';
+  const controlsOutput = mode === 'AUTO_OFF_MANUAL_ON' || mode === 'AUTO_OFF_AUTO_ON';
   const warning = connected ? status?.warning : undefined;
   const reporting = !!warning && report?.warningId === warning.id;
   const disclosure = useAircraftDisclosure({
     airspace, warning,
     pinned: settingsOpen || detailsOpen || reporting || sound.unavailable ||
-      !!(connected && (status?.configurationError || status?.auditUnavailable || mode === 'AUTO_OFF_MANUAL_ON'))
+      !!(connected && (status?.configurationError || status?.auditUnavailable || controlsOutput))
   });
   const radius = connected && status?.radiusNm ? `${Number((status.radiusNm * MILES_PER_NM).toFixed(3))} mi` : undefined;
   const summary = airspace === 'CLEAR' ? 'Clear'
@@ -388,7 +390,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
         {warning.acknowledgementRequired ? 'Acknowledge warning' : 'Acknowledge'}
       </button>}>
       {warning?.acknowledgedBy && <p className="mt-2 text-sm text-slate-300">Acknowledged by {warning.acknowledgedBy}</p>}
-      {connected && status?.mode === 'AUTO_OFF_MANUAL_ON' && <button type="button" className={SECONDARY_ACTION}
+      {connected && status && controlsOutput && <button type="button" className={SECONDARY_ACTION}
         onClick={() => send({ type: 'aircraft_manual_blackout', inhibited: !status.inhibited })}>
         {status.inhibited ? 'Confirm resume' : 'Suspend output'}
       </button>}
@@ -418,7 +420,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
             </span>}
         </p>
         {mode === 'WARNING_ONLY' && status?.configuredMode && status.configuredMode !== 'WARNING_ONLY' && <p>
-          {status.configuredMode} is simulation only
+          {status.configuredMode} is replay only
         </p>}
         {connected && !!status?.missingTrackIds?.length && <p>Position no longer reported for {status.missingTrackIds.length} nearby track(s).</p>}
         {connected && !!status?.providers?.length && <p>

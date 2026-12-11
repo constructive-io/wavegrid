@@ -1,0 +1,43 @@
+/* The basemap is OpenStreetMap's standard style, inverted so it sits in the dark
+   shell and leaves colour free for aircraft and the two rings. */
+.wg-air-map--dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.55);
+}
+.wg-air-map--dark .leaflet-container { background: #0b1220; }
+.wg-air-map .leaflet-control-attribution { background: rgb(11 18 32 / 0.75); color: #cbd5e1; }
+.wg-air-map .leaflet-control-attribution a { color: #93c5fd; }
+.wg-air-map .leaflet-bar a { background: #111827; color: #e5e7eb; border-color: #334155; }
+.wg-air-map .leaflet-bar a:hover { background: #1f2937; }
+.wg-air-map .leaflet-control-scale-line { background: rgb(11 18 32 / 0.75); color: #e5e7eb; border-color: #94a3b8; text-shadow: none; }
+
+.wg-plane { cursor: pointer; }
+/* Grips: the site dot and one on each ring. Larger than they look, to be easy to catch. */
+.wg-grip { cursor: grab; display: grid; place-items: center; }
+.wg-grip:active { cursor: grabbing; }
+.wg-grip span {
+  display: block; width: 100%; height: 100%; border-radius: 9999px; background: #0b1220;
+  border: 3px solid; box-shadow: 0 0 0 2px rgb(255 255 255 / 0.25); transition: transform 0.12s ease;
+}
+.wg-grip:hover span, .wg-grip:active span { transform: scale(1.35); }
+.wg-grip--fixed { cursor: default; }
+.wg-grip--fixed:hover span { transform: none; }
+.wg-ring-label {
+  white-space: nowrap; transform: translate(-50%, -100%); padding: 1px 6px; border-radius: 9999px;
+  font: 600 11px/1.4 system-ui, sans-serif; background: rgb(11 18 32 / 0.85); pointer-events: none;
+}
+.wg-plane-tip {
+  background: rgb(11 18 32 / 0.92); color: #f1f5f9; border: 1px solid #334155; box-shadow: none;
+  font: 500 12px/1.3 system-ui, sans-serif;
+}
+.wg-plane-tip::before { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Only while new positions arrive: a permanent transition would make every
+     marker slide after a zoom. */
+  .wg-air-map--glide .wg-plane { transition: transform 1.2s linear; }
+  .wg-plane-alert { animation: wg-plane-pulse 1.4s ease-out infinite; transform-origin: 13px 13px; }
+}
+@keyframes wg-plane-pulse {
+  from { opacity: 0.9; r: 6px; }
+  to { opacity: 0; r: 13px; }
+}

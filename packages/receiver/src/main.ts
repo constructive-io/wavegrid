@@ -18,7 +18,7 @@
 import { liveAircraftPolicyId } from '@wavegrid/aircraft-lockout';
 import { createJetstreamReceiverHandler, directJetstreamExecutor, parseJetstreamConfig } from '@wavegrid/jetstream';
 import { DEFAULT_BEYOND_PORT, loadWavegridConfig, type ResolvedConfig } from '@wavegrid/layout';
-import { AIRCRAFT_PUBLIC_KEY_FILE, loadPermitVerifier } from '@wavegrid/lockout-permits';
+import { AIRCRAFT_PUBLIC_KEY_FILE, loadPermitVerifier, permitKeyFiles } from '@wavegrid/lockout-permits';
 import { BeyondOscOutput, createRoutedOutput, FB4OscOutput } from '@wavegrid/osc';
 import { loadBrainAuthenticator } from '@wavegrid/receiver-auth';
 import { openStore } from '@wavegrid/settings';
@@ -193,7 +193,9 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig(), o
   let verifyAircraftPermit;
   if (aircraftPolicy) {
     try {
-      verifyAircraftPermit = loadPermitVerifier(process.env[AIRCRAFT_PUBLIC_KEY_FILE] ?? '');
+      // A brain on this machine leaves its public key beside the shared state.
+      verifyAircraftPermit = loadPermitVerifier(process.env[AIRCRAFT_PUBLIC_KEY_FILE] ??
+        (process.env.WG_STATE_DIR ? permitKeyFiles(process.env.WG_STATE_DIR).publicKey : ''));
     } catch {
       console.warn(`  ⚠ Aircraft permits unavailable: configure the brain's Ed25519 public key via ${AIRCRAFT_PUBLIC_KEY_FILE}`);
     }

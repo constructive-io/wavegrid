@@ -1,5 +1,6 @@
-import { createPrivateKey, createPublicKey, randomBytes, sign, verify } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { createPrivateKey, createPublicKey, generateKeyPairSync, randomBytes, sign, verify } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 export const AIRCRAFT_PERMIT_MS = 1500;
 export const AIRCRAFT_PERMIT_POLL_MS = 125;
@@ -75,6 +76,26 @@ export function createPermitVerifier(pem: string | Buffer): PermitVerifier {
   const key = createPublicKey(pem);
   if (key.asymmetricKeyType !== 'ed25519') throw new Error('Expected an Ed25519 public key');
   return permit => isAircraftPermit(permit) && verify(null, payload(permit), key, Buffer.from(permit.signature, 'hex'));
+}
+
+/** Where a brain keeps its permit keys when no key file is configured. */
+export function permitKeyFiles(dir: string) {
+  return { privateKey: join(dir, 'aircraft-permit.key'), publicKey: join(dir, 'aircraft-permit.pub') };
+}
+
+/** The brain's permit keys in `dir`, created on first use. Receivers need a copy of the public one. */
+export function ensurePermitKeys(dir: string) {
+  const files = permitKeyFiles(dir);
+  if (!existsSync(files.privateKey)) {
+    const pair = generateKeyPairSync('ed25519', {
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' }
+    });
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(files.privateKey, pair.privateKey, { mode: 0o600 });
+    writeFileSync(files.publicKey, pair.publicKey);
+  }
+  return files;
 }
 
 export function loadPermitSigner(filename: string): PermitSigner {

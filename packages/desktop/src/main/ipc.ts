@@ -4,6 +4,7 @@ import { openStore } from '@wavegrid/settings';
 import { resolveStations } from '@wavegrid/stations';
 import { ipcMain } from 'electron';
 
+import { aircraftAdmin, saveAircraftAdmin } from '@/main/aircraft';
 import {
   sendToBrain,
   startBrain,
@@ -34,6 +35,7 @@ import {
 } from '@/main/project-config';
 import { exportProjectToFile, importProjectFromFile } from '@/main/transfer';
 import type {
+  AircraftAdminPatch,
   DeviceInfo,
   DiscoveredBrainInfo,
   EditableConfig,
@@ -131,6 +133,9 @@ export function registerAllIpc(): void {
   // change without dropping the server, the laser UI, or connected clients.
   ipcMain.handle('brain:startReceiver', () => startLocalReceiver());
   ipcMain.handle('brain:stopReceiver', () => stopLocalReceiver());
+
+  ipcMain.handle('aircraft:get', (_e, project: string) => aircraftAdmin(project));
+  ipcMain.handle('aircraft:save', (_e, project: string, patch: AircraftAdminPatch) => saveAircraftAdmin(project, patch));
 
   ipcMain.handle('doctor:report', (_e, project: string) => buildDoctorReport(project));
   ipcMain.handle('doctor:network', () => buildNetworkReport());

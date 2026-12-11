@@ -14,12 +14,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import {
-  aircraftPolicyEditor, canEditPolicyBasics, editPolicyBasics, editPolicyJson, validatePolicyEditor
-} from '@/renderer/lib/aircraft-policy';
 import type { EditableConfig, LayoutChoice } from '@/types/ipc';
-
-import { AircraftBasicsFields } from '../../../../ui/src/components/aircraft-basics';
 
 type Shape = 'preset' | 'grid' | 'ring' | 'annulus' | 'rings' | 'filledRing' | 'fixtures';
 
@@ -104,11 +99,9 @@ interface ConfigRouteProps {
 export function ConfigRoute({ project, presets, config, loading, onSave, busy }: ConfigRouteProps) {
   const [draft, setDraft] = React.useState<EditableConfig | null>(config);
   const [saved, setSaved] = React.useState(false);
-  const [aircraftEditor, setAircraftEditor] = React.useState(() => aircraftPolicyEditor(config?.aircraftLockout));
 
   React.useEffect(() => {
     setDraft(config);
-    setAircraftEditor(aircraftPolicyEditor(config?.aircraftLockout));
     setSaved(false);
   }, [config]);
 
@@ -158,13 +151,7 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
             Number(draft.layout.innerRadius) >= 0 &&
             Number(draft.layout.innerRadius) < 1
               : Number(draft.layout.count) >= 1;
-  const savedAircraft = aircraftPolicyEditor(config?.aircraftLockout);
-  const { json: aircraftJson, basics: aircraftDraft, advancedEdited } = aircraftEditor;
-  const basicsEditable = canEditPolicyBasics(aircraftEditor);
-  const { policy: aircraftConfig, basics: aircraftBasics, basicsDirty, basicError, advancedError } =
-    validatePolicyEditor(aircraftEditor, config?.aircraftLockout);
   const valid =
-    !advancedError && !basicError &&
     layoutValid &&
     Number.isInteger(numeric(String(draft.serverPort))) &&
     draft.serverPort > 0 &&
@@ -179,13 +166,12 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
     Number.isInteger(draft.simpleModeMax) &&
     draft.simpleModeMax > 0;
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(config) || advancedEdited || basicsDirty;
+  const dirty = JSON.stringify(draft) !== JSON.stringify(config);
 
   const save = async () => {
     const next = { ...draft };
+    // The aircraft policy has its own screen; never write a stale copy from here.
     delete next.aircraftLockout;
-    if (advancedEdited) next.aircraftLockout = aircraftConfig;
-    else if (basicsDirty) next.aircraftBasics = aircraftBasics;
     try {
       await onSave(next);
       setSaved(true);
@@ -204,7 +190,7 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
         <div className='flex items-center gap-2'>
           {saved && !dirty && <span className='text-muted-foreground text-xs'>Saved</span>}
           {dirty && (
-            <Button variant='ghost' size='sm' disabled={busy} onClick={() => { setDraft(config); setAircraftEditor(savedAircraft); }}>
+            <Button variant='ghost' size='sm' disabled={busy} onClick={() => setDraft(config)}>
               <RotateCcw />
               Revert
             </Button>
@@ -221,7 +207,6 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
           <TabsTrigger value='layout'>Layout</TabsTrigger>
           <TabsTrigger value='network'>Network</TabsTrigger>
           <TabsTrigger value='receiver'>Receiver</TabsTrigger>
-          <TabsTrigger value='aircraft' className='min-h-11'>Aircraft safety</TabsTrigger>
           <TabsTrigger value='operator-ui' className='min-h-11'>Operator UI</TabsTrigger>
         </TabsList>
 
@@ -248,36 +233,6 @@ export function ConfigRoute({ project, presets, config, loading, onSave, busy }:
                 </span>
               </label>
             ))}
-          </section>
-        </TabsContent>
-
-        <TabsContent value='aircraft' className='flex flex-col gap-4 pt-4'>
-          <section className='max-w-2xl space-y-4 rounded-3xl border bg-card p-4 sm:p-6'>
-            <header>
-              <div className='flex flex-wrap items-center gap-x-3 gap-y-1'>
-                <h2 className='text-xl font-semibold tracking-tight'>Monitoring settings</h2>
-                <span className='rounded-full border bg-white/5 px-2.5 py-1 text-xs font-medium'>Warnings only</span>
-              </div>
-              <p className='text-muted-foreground mt-1 text-sm'>Restart the brain after saving to apply changes.</p>
-            </header>
-            <AircraftBasicsFields value={aircraftDraft} disabled={!basicsEditable} errorId={basicError ? 'cfg-aircraft-basics-error' : undefined}
-              onChange={change => setAircraftEditor(editor => editPolicyBasics(editor, change))} />
-            {basicError && <p id='cfg-aircraft-basics-error' role='alert' className='text-destructive text-sm'>{basicError}</p>}
-            <details className='space-y-3 rounded-2xl border bg-white/[0.035] px-4'>
-              <summary className='min-h-11 cursor-pointer rounded-xl py-3 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-sky-300'>Advanced</summary>
-              <p className='text-muted-foreground text-sm'>Use Settings on the Show screen as an admin for guided setup and API credentials.</p>
-              <Label htmlFor='cfg-aircraft'>Policy JSON (no credentials)</Label>
-              <textarea
-                id='cfg-aircraft'
-                className='border-input w-full rounded-xl border bg-black/20 p-3 font-mono text-sm focus-visible:ring-2 focus-visible:ring-sky-300'
-                rows={12}
-                value={aircraftJson}
-                onChange={event => setAircraftEditor(editPolicyJson(aircraftEditor, event.target.value, savedAircraft.json))}
-                aria-invalid={!!advancedError}
-                aria-describedby={advancedError ? 'cfg-aircraft-error' : undefined}
-              />
-              {advancedError && <p id='cfg-aircraft-error' role='alert' className='text-destructive pb-3 text-sm'>{advancedError}</p>}
-            </details>
           </section>
         </TabsContent>
 

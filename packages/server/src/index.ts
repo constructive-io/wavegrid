@@ -1,3 +1,5 @@
+export { appendAircraftAudit } from './aircraft-audit';
+export { aircraftSecrets } from './aircraft-secrets';
 export type { AnimationFn } from './animations';
 export { animations, getAnimationNames } from './animations';
 export type { CoverageResult, ShardRange } from './coverage';

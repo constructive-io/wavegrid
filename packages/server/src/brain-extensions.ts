@@ -3,7 +3,7 @@ import { type BrainExtensionContext, createBrainExtensionHost } from '@wavegrid/
 import type { BindingIndex } from '@wavegrid/fixture-bindings';
 import { jetstreamExtension, parseJetstreamConfig } from '@wavegrid/jetstream';
 import { type JetstreamConfig, type ResolvedConfig, resolveLayout, type ShellyConfig } from '@wavegrid/layout';
-import { AIRCRAFT_PRIVATE_KEY_FILE, loadPermitSigner } from '@wavegrid/lockout-permits';
+import { AIRCRAFT_PRIVATE_KEY_FILE, ensurePermitKeys, loadPermitSigner } from '@wavegrid/lockout-permits';
 import { openStore } from '@wavegrid/settings';
 import { parseShellyConfig, shellyExtension } from '@wavegrid/shelly';
 import { stationExtension } from '@wavegrid/stations';
@@ -48,13 +48,17 @@ export function loadBrainExtensions(
       console.log(`  ◈ ${new Date().toISOString()} Aircraft safety [${aircraftProject?.project ?? 'local'}]: ${status.airspace}` +
         (status.source ? ` (${status.source}, snapshot ${status.lastSnapshotAtMs ?? 'unknown'})` : '') +
         (status.configurationError ? ` · ${status.configurationError}` : '') +
-        (status.configuredMode && status.configuredMode !== status.mode ? ` · ${status.configuredMode} is simulation only` : '') +
+        (status.configuredMode && status.configuredMode !== status.mode ? ` · ${status.configuredMode} is replay only` : '') +
         (status.auditUnavailable ? ' · Audit write failed; check logs directory' : ''));
     }, {
       createInterlock: (id, config, audit) => {
         let signPermit;
         try {
-          signPermit = loadPermitSigner(process.env[AIRCRAFT_PRIVATE_KEY_FILE] ?? '');
+          // A configured key file wins; otherwise the brain keeps its own pair beside its state.
+          const stateDir = process.env.WG_STATE_DIR ??
+            (aircraftProject?.project ? aircraftProject.store.stateDir(aircraftProject.project) : undefined);
+          signPermit = loadPermitSigner(process.env[AIRCRAFT_PRIVATE_KEY_FILE] ??
+            (stateDir ? ensurePermitKeys(stateDir).privateKey : ''));
         } catch {
           console.warn(`  ⚠ Aircraft permits unavailable: configure an Ed25519 private key via ${AIRCRAFT_PRIVATE_KEY_FILE}`);
         }

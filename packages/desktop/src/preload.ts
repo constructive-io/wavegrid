@@ -1,10 +1,15 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
-import type { AccessKeyInfo, BrainStatus, DeviceInfo, DiscoveredBrainInfo, DoctorReport, EditableConfig, ExportResult, ImportRequest, ImportSummary, LaserSyncState, LightMapView, NetworkReport, NewProjectInput, OscDebugState, OscSignalResult, OscTarget, ProjectSummary, RequiredSecretInfo, SessionInfo, ShardRange, StoreClearResult, StoreInfo, UserAccount, UserRole, WavegridApi, WavegridLaser } from '@/types/ipc';
+import type { AccessKeyInfo, AircraftAdminPatch, AircraftAdminView, BrainStatus, DeviceInfo, DiscoveredBrainInfo, DoctorReport, EditableConfig, ExportResult, ImportRequest, ImportSummary, LaserSyncState, LightMapView, NetworkReport, NewProjectInput, OscDebugState, OscSignalResult, OscTarget, ProjectSummary, RequiredSecretInfo, SessionInfo, ShardRange, StoreClearResult, StoreInfo, UserAccount, UserRole, WavegridApi, WavegridLaser } from '@/types/ipc';
 
 // The single, narrow bridge exposed to the renderer. The renderer never imports
 // @wavegrid/settings or `fs`; everything goes through these typed calls.
 const api: WavegridApi = {
+  aircraft: {
+    get: (project) => ipcRenderer.invoke('aircraft:get', project) as Promise<AircraftAdminView | null>,
+    save: (project, patch: AircraftAdminPatch) =>
+      ipcRenderer.invoke('aircraft:save', project, patch) as Promise<AircraftAdminView | null>
+  },
   brain: {
     status: () => ipcRenderer.invoke('brain:status'),
     start: (project) => ipcRenderer.invoke('brain:start', project),

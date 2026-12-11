@@ -10,6 +10,8 @@ export interface AircraftLockoutConfig {
   enabled: boolean;
   autoOff: boolean;
   autoOn: boolean;
+  /** Apply `autoOff`/`autoOn` to live output. Off: they only drive replays. */
+  liveAutomation: boolean;
   site: AircraftSite;
   radiusNm: number;
   warningRadiusNm: number;
@@ -82,6 +84,8 @@ export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
   const autoOff = boolean('autoOff', false);
   const autoOn = boolean('autoOn', false);
   if (autoOn && !autoOff) return fail('autoOn requires autoOff');
+  const liveAutomation = boolean('liveAutomation', false);
+  if (liveAutomation && !autoOff) return fail('liveAutomation requires autoOff');
   const number = (key: string, min: number, max: number, fallback?: number) => {
     const n = value[key] === undefined ? fallback : value[key];
     return inRange(n, min, max) ? n : fail(`${key} must be between ${min} and ${max}`);
@@ -122,7 +126,7 @@ export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
     } else return fail('unknown provider');
   }
   return {
-    enabled, autoOff, autoOn, site: { lat: site.lat as number, lon: site.lon as number }, radiusNm, warningRadiusNm,
+    enabled, autoOff, autoOn, liveAutomation, site: { lat: site.lat as number, lon: site.lon as number }, radiusNm, warningRadiusNm,
     altitudeCeilingFt: typeof altitudeCeilingFt === 'number' ? altitudeCeilingFt : undefined,
     altitudeReference: altitudeReference === 'barometric' || altitudeReference === 'geometric' ? altitudeReference : undefined,
     pollIntervalMs, maxSnapshotAgeMs, maxPositionAgeMs,

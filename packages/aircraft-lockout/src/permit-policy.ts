@@ -1,8 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { aircraftMode, validateAircraftLockout } from './config';
-
-const LIVE_AIRCRAFT_AUTOMATION_APPROVED = false;
+import { validateAircraftLockout } from './config';
 
 export function aircraftPolicyId(value: unknown): string {
   try {
@@ -12,11 +10,16 @@ export function aircraftPolicyId(value: unknown): string {
   }
 }
 
+/**
+ * The policy id when the saved policy asks for live output control, which is
+ * off unless `liveAutomation` is set. Brain and receivers both derive it from
+ * their own copy of the policy, so the copies must match exactly.
+ */
 export function liveAircraftPolicyId(value: unknown): string | undefined {
-  if (!LIVE_AIRCRAFT_AUTOMATION_APPROVED || value === undefined) return;
+  if (value === undefined) return;
   try {
     const config = validateAircraftLockout(value);
-    if (config.enabled && aircraftMode(config) === 'AUTO_OFF_MANUAL_ON') return aircraftPolicyId(config);
+    if (config.enabled && config.liveAutomation && config.autoOff) return aircraftPolicyId(config);
   } catch {
     return;
   }

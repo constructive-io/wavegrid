@@ -6,6 +6,10 @@
  * — the switcher in the sidebar header owns choosing one and links to the
  * manage screen.
  *
+ * Aircraft monitoring is set up here, in the shell, and not in the artist UI:
+ * it is an admin's job (site, feeds, keys, request budget), while the show the
+ * brain serves only carries the operator's status button and warning card.
+ *
  * Two things deliberately absent: Nova, which belongs to the artist UI the show
  * serves rather than to the shell around it, and OSC debugging, which is a tab
  * of Output — you go there because of where you send, so that is where the tool
@@ -19,6 +23,7 @@ export type Route =
   | 'access'
   | 'lights'
   | 'output'
+  | 'aircraft'
   | 'devices'
   | 'settings';
 
@@ -30,6 +35,7 @@ export const ROUTE_LABEL: Record<Route, string> = {
   access: 'People & Keys',
   lights: 'Lights',
   output: 'Output',
+  aircraft: 'Aircraft',
   devices: 'Devices',
   settings: 'Settings'
 };
@@ -44,7 +50,7 @@ export interface NavGroup {
 
 export const NAV_GROUPS: NavGroup[] = [
   { id: 'run', label: 'Run', routes: ['show', 'status'] },
-  { id: 'setup', label: 'Set up', routes: ['config', 'lights', 'output'] },
+  { id: 'setup', label: 'Set up', routes: ['config', 'lights', 'output', 'aircraft'] },
   { id: 'advanced', label: 'Advanced', routes: ['devices', 'access', 'settings'] }
 ];
 

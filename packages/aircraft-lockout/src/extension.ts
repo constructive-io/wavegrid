@@ -12,7 +12,7 @@ const HEARTBEAT_MS = 250;
 export interface AircraftLiveStatus extends AircraftMonitorStatus {
   radiusNm?: number;
   configuredMode?: ReturnType<typeof aircraftMode>;
-  mode: 'WARNING_ONLY' | 'AUTO_OFF_MANUAL_ON';
+  mode: ReturnType<typeof aircraftMode>;
   configurationError?: string;
   auditUnavailable?: boolean;
 }
@@ -60,7 +60,7 @@ export function aircraftExtension<Store>(
         const configuredMode = config ? aircraftMode(config) : undefined;
         const policy = liveAircraftPolicyId(value);
         const interlock = policy && config ? createInterlock?.(policy, config, writeAudit) : undefined;
-        const mode = policy ? 'AUTO_OFF_MANUAL_ON' : 'WARNING_ONLY';
+        const mode = policy && config ? aircraftMode(config) : 'WARNING_ONLY';
         let current: AircraftLiveStatus = {
           reason: enabled ? 'feed-unavailable' : 'disabled', airspace: enabled ? 'UNKNOWN' : 'DISABLED',
           inhibited: !!policy, mode, configuredMode, configurationError, radiusNm: config?.radiusNm

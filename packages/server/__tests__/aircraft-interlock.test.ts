@@ -8,15 +8,43 @@ import {
 
 import { createAircraftInterlock } from '../src/aircraft-interlock';
 
-it('keeps the release gate closed for every configuration', () => {
+it('controls live output only when the policy asks for it', () => {
+  const base = { site: { lat: 0, lon: 0 }, radiusNm: 2 };
   for (const flags of [{}, { autoOff: true }, { autoOff: true, autoOn: true }]) {
-    const policy = { site: { lat: 0, lon: 0 }, radiusNm: 2, ...flags };
-    expect(aircraftPolicyId(policy)).toMatch(/^[a-f0-9]{64}$/);
-    expect(liveAircraftPolicyId(policy)).toBeUndefined();
+    expect(aircraftPolicyId({ ...base, ...flags })).toMatch(/^[a-f0-9]{64}$/);
+    expect(liveAircraftPolicyId({ ...base, ...flags })).toBeUndefined();
   }
+  for (const flags of [{ autoOff: true }, { autoOff: true, autoOn: true }]) {
+    const live = { ...base, ...flags, liveAutomation: true };
+    expect(liveAircraftPolicyId(live)).toBe(aircraftPolicyId(live));
+    expect(liveAircraftPolicyId({ ...live, enabled: false })).toBeUndefined();
+  }
+  expect(() => validateAircraftLockout({ ...base, liveAutomation: true })).toThrow('liveAutomation requires autoOff');
 });
 
-it('tests the dormant signed permit and manual resume path without enabling hardware', () => {
+it('resumes by itself when auto-on is chosen, but not past an operator suspension', () => {
+  const config = validateAircraftLockout({ site: { lat: 0, lon: 0 }, radiusNm: 2, autoOff: true, autoOn: true, liveAutomation: true });
+  const { privateKey } = generateKeyPairSync('ed25519', {
+    privateKeyEncoding: { type: 'pkcs8', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' }
+  });
+  const sign = createPermitSigner(privateKey);
+  const interlock = createAircraftInterlock(aircraftPolicyId(config), config, jest.fn(), jest.fn(), sign, () => 16000, () => 0);
+  const clear = { reason: 'clear', airspace: 'CLEAR', inhibited: false, lastSnapshotAtMs: 1500 } as const;
+  const unsafe = { ...clear, reason: 'aircraft-nearby', airspace: 'POTENTIAL_HAZARD', inhibited: true } as const;
+
+  expect(interlock.assess(clear)).toBe(false);
+  expect(interlock.assess(unsafe)).toBe(true);
+  expect(interlock.assess(clear)).toBe(false);
+  interlock.setSuspended(true, 'operator', clear);
+  expect(interlock.assess(clear)).toBe(true);
+  interlock.setSuspended(false, 'operator', clear);
+  expect(interlock.assess(clear)).toBe(false);
+  // No signing key: never resumes.
+  const keyless = createAircraftInterlock(aircraftPolicyId(config), config, jest.fn(), jest.fn(), undefined, () => 16000, () => 0);
+  expect(keyless.assess(clear)).toBe(true);
+});
+
+it('grants signed permits only after an operator confirms resume', () => {
   const config = validateAircraftLockout({ site: { lat: 0, lon: 0 }, radiusNm: 2, autoOff: true });
   const policy = aircraftPolicyId(config);
   const { privateKey, publicKey } = generateKeyPairSync('ed25519', {

@@ -86,6 +86,69 @@ export interface EditableConfig {
   cannonCount: number;
 }
 
+/** Whether a provider credential is set, without ever carrying its value. */
+export interface AircraftSecretStatus {
+  set: boolean;
+  last4?: string;
+  /** Supplied by an environment variable on the brain; not editable here. */
+  environment: boolean;
+}
+
+/** One aircraft position from the newest feed snapshot, for the map. */
+export interface AircraftMapTrack {
+  id: string;
+  lat: number;
+  lon: number;
+  altitudeFt?: number;
+  speedKt?: number;
+  headingDeg?: number;
+  /** Earlier reported positions, oldest first, as [lat, lon]. Excludes the current one. */
+  trail?: [number, number][];
+}
+
+/** What the aircraft feed has been doing, from the brain's audit log. */
+export interface AircraftFeedActivity {
+  /** Start of the current quota day (00:00 UTC), in epoch milliseconds. */
+  windowStartMs: number;
+  /** Successful requests per remote provider since `windowStartMs`. */
+  requestsToday: Record<string, number>;
+  /** Times a provider started refusing requests since `windowStartMs`. */
+  rateLimitedToday: number;
+  airspace?: string;
+  reason?: string;
+  airspaceAtMs?: number;
+  lastPoll?: { atMs: number; source: string; ok: boolean; tracks?: number; diagnostic?: string };
+  /** Positions from the newest successful snapshot, and when it was taken. */
+  tracks?: AircraftMapTrack[];
+  tracksAtMs?: number;
+}
+
+/** Everything the Aircraft screen shows for one project. */
+export interface AircraftAdminView {
+  project: string;
+  /** `local`: this laptop's store. `remote`: the brain this project joins. */
+  location: 'local' | 'remote';
+  brainUrl?: string;
+  config?: import('@wavegrid/aircraft-lockout').AircraftLockoutSettings;
+  configured: boolean;
+  secrets: Record<string, AircraftSecretStatus>;
+  /** Whether operators see the aircraft button in the Show UI. */
+  showInOperatorUi: boolean;
+  /** Only known for a local brain, whose audit log is on this disk. */
+  activity?: AircraftFeedActivity;
+  /** Why a remote brain's settings could not be read or saved. */
+  error?: string;
+}
+
+/** One change to save. `config` replaces the whole policy. */
+export interface AircraftAdminPatch {
+  config?: unknown;
+  basics?: unknown;
+  enabled?: boolean;
+  secrets?: Record<string, string | null>;
+  showInOperatorUi?: boolean;
+}
+
 /** Where a project bundle was written, and what travelled with it. */
 export interface ExportResult {
   path: string;
@@ -388,6 +451,12 @@ export interface LaserSyncState {
 }
 
 export interface WavegridApi {
+  aircraft: {
+    /** The project's aircraft policy, credential status and feed activity. */
+    get(project: string): Promise<AircraftAdminView | null>;
+    /** Save one change. Rejects with a readable message when it is invalid. */
+    save(project: string, patch: AircraftAdminPatch): Promise<AircraftAdminView | null>;
+  };
   brain: {
     status(): Promise<BrainStatus>;
     start(project: string): Promise<BrainStatus>;
