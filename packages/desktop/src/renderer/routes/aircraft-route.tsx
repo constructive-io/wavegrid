@@ -328,7 +328,7 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
           <AircraftMap lat={number(draft.lat)} lon={number(draft.lon)} radiusNm={mapRadiusNm} warningRadiusNm={mapWarningNm} lookaheadSec={number(draft.lookaheadSec) ?? 30}
             tracks={view?.activity?.tracks} onPick={(lat, lon) => set({ lat: String(lat), lon: String(lon) })}
             onRadius={nm => set({
-              radiusMi: (nm * 1852 / 1609.344).toFixed(2),
+              radiusMi: (nm * 1852 / 1609.344).toFixed(3),
               // A typed warning radius may not end up inside the protected one.
               ...(draft.warningRadiusNm.trim() !== '' && Number(draft.warningRadiusNm) < nm ? { warningRadiusNm: (Math.ceil(nm * 10) / 10).toFixed(1) } : {})
             })}

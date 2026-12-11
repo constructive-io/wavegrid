@@ -20,6 +20,9 @@ const ICON = 26;
 const WORLD: L.LatLngExpression = [20, 0];
 const GLIDE_MS = 1300;
 const HUD_KEY = 'wavegrid-aircraft-map-controls';
+/** A small protected zone reads better in feet than in hundredths of a mile. */
+const protectedText = (nm: number) => nm * MILES_PER_NM < 0.25
+  ? `${Math.round(nm * METERS_PER_NM / 0.3048 / 10) * 10} ft` : `${Number((nm * MILES_PER_NM).toFixed(2))} mi`;
 
 /** A round grip on a ring, or the site itself: something to take hold of. */
 function grip(colour: string, label: string, size = 16): L.DivIcon {
@@ -218,7 +221,7 @@ export function AircraftMap({ lat, lon, radiusNm, warningRadiusNm, lookaheadSec 
         const origin = live.current.centre;
         if (!origin) return;
         bearings.current.protected = bearingDeg(origin, to);
-        resize.current.onRadius?.(Math.max(0.05, distanceNm(origin, to)));
+        resize.current.onRadius?.(Math.max(0.02, distanceNm(origin, to)));
       });
       hold(made.warningGrip, 'warning', to => {
         const origin = live.current.centre;
@@ -248,7 +251,7 @@ export function AircraftMap({ lat, lon, radiusNm, warningRadiusNm, lookaheadSec 
     show(g.protectedGrip, !!protectedNm && editable && !!onRadius);
     if (protectedNm) {
       g.protected.setLatLng(at).setRadius(protectedNm * METERS_PER_NM);
-      g.protectedLabel.setLatLng(north(protectedNm)).setIcon(ringLabel(`Protected · ${Number((protectedNm * MILES_PER_NM).toFixed(2))} mi`, PROTECTED));
+      g.protectedLabel.setLatLng(north(protectedNm)).setIcon(ringLabel(`Protected · ${protectedText(protectedNm)}`, PROTECTED));
       if (dragging.current !== 'protected') g.protectedGrip.setLatLng(onRing(protectedNm, bearings.current.protected));
     }
     if (dragging.current !== 'site') g.dot.setLatLng(at);
@@ -404,10 +407,10 @@ export function AircraftMap({ lat, lon, radiusNm, warningRadiusNm, lookaheadSec 
                 <label className='block'>
                   <span className='flex items-baseline justify-between'>
                     <span className='font-medium' style={{ color: PROTECTED }}>Protected radius</span>
-                    <span className='tabular-nums'>{protectedNm ? `${(protectedNm * MILES_PER_NM).toFixed(2)} mi` : 'not set'}</span>
+                    <span className='tabular-nums'>{protectedNm ? protectedText(protectedNm) : 'not set'}</span>
                   </span>
-                  <input type='range' className='mt-1 w-full accent-red-400' min={0.1} max={10} step={0.05}
-                    value={protectedNm ? Math.min(10, protectedNm * MILES_PER_NM) : 0.1}
+                  <input type='range' className='mt-1 w-full accent-red-400' min={0.02} max={10} step={0.01}
+                    value={protectedNm ? Math.min(10, protectedNm * MILES_PER_NM) : 0.02}
                     onChange={event => onRadius(Number(event.target.value) / MILES_PER_NM)} />
                 </label>
               )}
