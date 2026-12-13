@@ -163,6 +163,7 @@ export function useSocket(
     orientation: snapshot.orientation,
     playlistState: snapshot.playlistState,
     settings: snapshot.settings,
+    paintBrush: snapshot.paintBrush,
     pool: snapshot.pool,
     pattern: snapshot.pattern,
     looks: snapshot.looks,

@@ -82,6 +82,53 @@ describe('Paint look replay after a brain restart', () => {
   const operator = (port: number) => connect(port, `token=${signJwt('operator')}`);
   const receiver = (port: number) => connect(port, `key=${receiverKey}`);
 
+  it('syncs paint properties and rig settings to operators live, on join, and after a restart', async () => {
+    const port = await start();
+    const first = operator(port);
+    const second = operator(port);
+    const live = receiver(port);
+    const brushState = (packet: Packet) => packet.type === 'paint_brush';
+    const settings = (packet: Packet) => packet.type === 'settings';
+    const defaultBrush = { h: 220, s: 90, b: 100, brushSize: 1, softEdge: false, trailFade: false, basicBlack: false };
+    expect(await until(first.packets, brushState)).toEqual({ type: 'paint_brush', brush: defaultBrush });
+    expect(await until(second.packets, settings)).toMatchObject({ alpha: 10 ** -1.35, speed: 1 });
+    expect(await until(live.packets, settings)).toMatchObject({ alpha: 10 ** -1.35, speed: 1 });
+
+    const firstPatch = { h: 90, s: 45, b: 0, brushSize: 4, softEdge: true, trailFade: true };
+    first.send({ type: 'paint_brush', brush: firstPatch });
+    await Promise.all([first, second].map(async client => {
+      expect(await until(client.packets, packet => brushState(packet) && (packet.brush as typeof defaultBrush).brushSize === 4))
+        .toEqual({ type: 'paint_brush', brush: { ...defaultBrush, ...firstPatch } });
+    }));
+    const finalBrush = { ...defaultBrush, ...firstPatch, basicBlack: true };
+    second.send({ type: 'paint_brush', brush: { basicBlack: true, h: 'invalid' } });
+    expect(await until(first.packets, packet => brushState(packet) && (packet.brush as typeof defaultBrush).basicBlack))
+      .toEqual({ type: 'paint_brush', brush: finalBrush });
+
+    first.send({ type: 'smoothness', value: 0.2 });
+    first.send({ type: 'anim_speed', value: 2 });
+    second.send({ type: 'attack', value: 0.5 });
+    second.send({ type: 'master_brightness', value: 0.8 });
+    const finalSettings = { alpha: 0.2, speed: 2, attack: 0.5, masterBrightness: 80 };
+    for (const client of [first, second]) {
+      for (const [key, value] of Object.entries(finalSettings)) {
+        expect(await until(client.packets, packet => settings(packet) && packet[key] === value)).toMatchObject({ [key]: value });
+      }
+      expect(await until(client.packets, packet => settings(packet) &&
+        Object.entries(finalSettings).every(([key, value]) => packet[key] === value))).toMatchObject(finalSettings);
+    }
+    expect(await until(live.packets, packet => packet.action === 'setSmoothness' && packet.value === 0.2)).toMatchObject({ type: 'command' });
+    expect(await until(live.packets, packet => packet.action === 'setSpeed' && packet.value === 2)).toMatchObject({ type: 'command' });
+    expect(live.packets.some(brushState)).toBe(false);
+
+    for (const runningPort of [port, 0]) {
+      if (!runningPort) stop();
+      const joining = operator(runningPort || await start());
+      expect(await until(joining.packets, brushState)).toEqual({ type: 'paint_brush', brush: finalBrush });
+      expect(await until(joining.packets, settings)).toMatchObject(finalSettings);
+    }
+  });
+
   it('marks identification frames and rejects tablet paint while identifying', async () => {
     const port = await start();
     const ui = operator(port);

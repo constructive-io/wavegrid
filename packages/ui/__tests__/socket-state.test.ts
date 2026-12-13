@@ -1,4 +1,5 @@
 import {
+  alphaToFade,
   applySocketMessage,
   beginConnection,
   createSocketSnapshot,
@@ -93,6 +94,27 @@ describe('socket state snapshots', () => {
   it.each([undefined, 'invalid', Infinity])('defaults missing or invalid master brightness (%s) to full', masterBrightness => {
     const synced = applySocketMessage(createSocketSnapshot(0), { type: 'settings', masterBrightness }, 1);
     expect(synced.settings).toMatchObject({ masterBrightness: 100 });
+  });
+
+  it('applies each live brush and master settings snapshot without a reconnect', () => {
+    const initial = createSocketSnapshot();
+    const starting = applySocketMessage(initial, { type: 'settings' }, 1);
+    expect(alphaToFade(starting.settings!.alpha)).toBe(50);
+    expect(starting.settings?.speed).toBe(1);
+
+    const brush = { h: 44, s: 70, b: 50, brushSize: 3, softEdge: true, trailFade: true, basicBlack: true };
+    const painted = applySocketMessage(starting, { type: 'paint_brush', brush }, 2);
+    expect(painted.paintBrush).toEqual(brush);
+    const tuned = applySocketMessage(painted, { type: 'settings', alpha: 0.2, speed: 2, attack: 0.7, masterBrightness: 80 }, 3);
+    expect(tuned.settings).toMatchObject({ alpha: 0.2, speed: 2, attack: 0.7, masterBrightness: 80 });
+    expect(tuned.paintBrush).toEqual(brush);
+
+    const updatedBrush = { ...brush, brushSize: 2, b: 0, basicBlack: false };
+    const updated = applySocketMessage(tuned, { type: 'paint_brush', brush: updatedBrush }, 4);
+    expect(updated.paintBrush).toEqual(updatedBrush);
+    expect(updated.settings).toBe(tuned.settings);
+    expect(updated.epoch).toBe(initial.epoch);
+    expect(beginConnection(updated).paintBrush).toEqual(initial.paintBrush);
   });
 
   it('signals sync messages and detects a silent feed', () => {
