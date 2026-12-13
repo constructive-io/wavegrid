@@ -21,7 +21,7 @@ import { StationModeControl, StationView } from '@/components/station-view';
 import { StatusDot } from '@/components/status-dot';
 import type { GraceAudioOutput } from '@/lib/grace-audio';
 import type { PluginPaint, RegisterPluginPaint } from '@/lib/plugin-view-bridge';
-import { registryFor, tabById, type TabDef, tabsFor, type ToolContentProps } from '@/lib/tab-registry';
+import { ADVANCED_PAINT_TAB, registryFor, tabById, type TabDef, tabsFor, type ToolContentProps } from '@/lib/tab-registry';
 import { useAudio } from '@/lib/use-audio';
 import { stationToken, useAuth } from '@/lib/use-auth';
 import { uiFeatureEnabled, useConfig } from '@/lib/use-config';
@@ -307,7 +307,9 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
     const saved = localStorage.getItem('wavegrid-tab');
     return saved || 'paint';
   });
+  const simplePaint = tab === 'paint';
   const pluginPaintEnabled = !!config?.plugins.some(plugin => plugin.tabs.some(t => t.id === tab && t.paint && t.view));
+  const gridMode = pluginPaintEnabled || tab === ADVANCED_PAINT_TAB ? 'paint' : tab.includes('/') ? 'patterns' : tab;
   const pluginPaint = useRef<((paint: PluginPaint) => void) | null>(null);
   const registerPluginPaint: RegisterPluginPaint = useCallback(handler => { pluginPaint.current = handler; }, []);
   // Beside the grid, not under it: the parameters are read while looking at the
@@ -320,6 +322,13 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const setHue = useCallback((h: number) => setPaintColor(color => updatePaintColor(color, { h })), []);
   const setSat = useCallback((s: number) => setPaintColor(color => updatePaintColor(color, { s })), []);
   const setBright = useCallback((b: number) => setPaintColor(color => updatePaintColor(color, { b })), []);
+  const [simplePaintBlack, setSimplePaintBlack] = useState(false);
+  const setSimplePaintBright = useCallback((b: number) => setSimplePaintBlack(b === 0), []);
+  const setSimplePaintHue = useCallback((h: number) => {
+    setSimplePaintBlack(false);
+    setHue(h);
+  }, [setHue]);
+  const brushBrightness = simplePaint ? (simplePaintBlack ? 0 : DEFAULT_PAINT.b) : bright;
   const [brushSize, setBrushSize] = useState(1);
   const [softEdge, setSoftEdge] = useState(false);
   const [trailFade, setTrailFade] = useState(false);
@@ -502,12 +511,13 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
         pluginPaint.current?.({ index, h, s, b });
         return;
       }
+      if (simplePaint) trailFadeEntriesRef.current.delete(index);
       send(cannonMessage(index, { h, s, b }));
-      if (trailFade && b > 0) {
+      if (!simplePaint && trailFade && b > 0) {
         scheduleTrailFade(index, h, s, b);
       }
     },
-    [scheduleTrailFade, send, trailFade, pluginPaintEnabled]
+    [scheduleTrailFade, send, trailFade, pluginPaintEnabled, simplePaint]
   );
 
   const flags = useFlagAnimation(send);
@@ -682,8 +692,9 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const toolContentProps = {
     registry, pattern, registerPluginPaint,
     shelly, jetstream, connected: connection.state === 'open',
-    hue, sat, bright, brushSize, softEdge, trailFade,
-    setHue, setSat, setBright, setBrushSize, setSoftEdge, setTrailFade,
+    hue, sat, bright: brushBrightness, brushSize, softEdge, trailFade,
+    setHue: simplePaint ? setSimplePaintHue : setHue, setSat,
+    setBright: simplePaint ? setSimplePaintBright : setBright, setBrushSize, setSoftEdge, setTrailFade,
     gradient, dropsConfig, setDropsConfig,
     poolSettings, setPoolSettings: handlePoolSettings,
     onPoolRelease: handlePoolRelease, onPoolStop: handlePoolStop,
@@ -935,10 +946,10 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
                 fixtures={FIXTURES}
                 currentHue={hue}
                 currentSat={sat}
-                currentBright={bright}
-                mode={pluginPaintEnabled ? 'paint' : tab.includes('/') ? 'patterns' : tab}
-                brushSize={brushSize}
-                softEdge={softEdge}
+                currentBright={brushBrightness}
+                mode={gridMode}
+                brushSize={simplePaint ? 1 : brushSize}
+                softEdge={!simplePaint && softEdge}
                 motionPath={motion.state.path}
                 viewFlip={viewFlip && hasOrientation ? orientation : null}
                 onCannon={handleCannon}
@@ -1082,10 +1093,10 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
               fixtures={FIXTURES}
               currentHue={hue}
               currentSat={sat}
-              currentBright={bright}
-              mode={pluginPaintEnabled ? 'paint' : tab.includes('/') ? 'patterns' : tab}
-              brushSize={brushSize}
-              softEdge={softEdge}
+              currentBright={brushBrightness}
+              mode={gridMode}
+              brushSize={simplePaint ? 1 : brushSize}
+              softEdge={!simplePaint && softEdge}
               motionPath={motion.state.path}
               viewFlip={viewFlip && hasOrientation ? orientation : null}
               onCannon={handleCannon}
