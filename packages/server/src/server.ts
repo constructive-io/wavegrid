@@ -24,11 +24,12 @@ import { animations } from './animations';
 import { loadBrainExtensions, resolveJetstreamConfig, resolveShellyConfig } from './brain-extensions';
 import { computeCoverage } from './coverage';
 import type { BlendMode, CannonState, Orientation, Rotation } from './grid';
-import { compositeLayer, createGrid, DEFAULT_ALPHA, defaultOrientation, mapGridToUi, remapGridForUi, resetGrid, setCannonTarget, shiftGrid, tickGrid } from './grid';
+import { compositeLayer, createGrid, defaultOrientation, mapGridToUi, remapGridForUi, resetGrid, setCannonTarget, shiftGrid, tickGrid } from './grid';
 import { createHttpApp, lanVisitors, resolveUiDir } from './http-app';
 import { fanout, fanoutLossy, type LivenessState,selectRevokedSockets, sweepLiveness, WS_CLOSE_SESSION_REVOKED, WS_REASON_SESSION_REVOKED } from './hub';
 import { verifyJwt } from './jwt';
 import { LookStore } from './looks';
+import { DEFAULT_PAINT_BRUSH, type PaintBrush, readPaintBrushPatch } from './paint-brush';
 import { ServerPatternEngine } from './pattern-engine';
 import { compilePlaylist, type PlaylistDef, type PlaylistStep } from './playlist-compiler';
 import type {
@@ -125,6 +126,7 @@ interface PersistedState {
   playlist: PlaylistDef | null;
   pattern?: { code: string; params: Record<string, unknown> };
   poolSettings?: PoolSettings;
+  paintBrush?: PaintBrush;
 }
 
 function loadPersistedState(): PersistedState | null {
@@ -154,7 +156,8 @@ function saveState() {
     hasClearedGrid,
     playlist: activePlaylist,
     ...(!activePlaylist && code !== null ? { pattern: { code, params: patternEngine.currentParams } } : {}),
-    poolSettings: pool.settings
+    poolSettings: pool.settings,
+    paintBrush
   };
   try {
     fs.mkdirSync(STATE_DIR, { recursive: true });
@@ -171,12 +174,13 @@ function scheduleSave() {
 // ── Grid & state variables ────────────────────────────────────────
 const grid = createGrid(NUM_CANNONS);
 let hasClearedGrid = false;
-let currentAlpha = DEFAULT_ALPHA;
+let currentAlpha = Math.pow(10, -2.7 * (50 / 100));
 let currentAttack = 1.0;
 let masterBrightness = 100;
 let currentAnimation: string | null = null;
 let animationTick = 0;
 let animSpeed = 1.0;
+let paintBrush = { ...DEFAULT_PAINT_BRUSH };
 let audioLayer: CannonState[] | null = null;
 let audioBlend: BlendMode = 'replace';
 let videoLayer: CannonState[] | null = null;
@@ -301,6 +305,7 @@ if (restored) {
   currentAlpha = restored.currentAlpha ?? currentAlpha;
   currentAttack = restored.currentAttack ?? currentAttack;
   masterBrightness = restored.masterBrightness ?? masterBrightness;
+  paintBrush = { ...paintBrush, ...readPaintBrushPatch(restored.paintBrush) };
   if (restored.orientation) orientation = { ...defaultOrientation(), ...restored.orientation };
   shiftVx = restored.shiftVx ?? 0;
   shiftVy = restored.shiftVy ?? 0;
@@ -548,6 +553,18 @@ function broadcastOrientation() {
 function broadcastCommand(cmd: Record<string, unknown>) {
   const payload = JSON.stringify({ type: 'command', ...cmd });
   fanout(fullClients(), payload, dropClient);
+}
+
+function settingsPayload() {
+  return { type: 'settings', alpha: currentAlpha, attack: currentAttack, speed: animSpeed, animation: currentAnimation, masterBrightness };
+}
+
+function paintBrushPayload() {
+  return { type: 'paint_brush', brush: paintBrush };
+}
+
+function broadcastOperatorState(payload: Record<string, unknown>) {
+  fanout([...fullClients()].filter(ws => extensions.audience(ws) === 'operator'), JSON.stringify(payload), dropClient);
 }
 
 function stopPattern() {
@@ -865,14 +882,8 @@ wss.on('connection', (ws, req: http.IncomingMessage) => {
   }
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAttack', value: currentAttack }));
   sendToClient(ws, JSON.stringify({ type: 'command', action: 'setSpeed', value: animSpeed }));
-  sendToClient(ws, JSON.stringify({
-    type: 'settings',
-    alpha: currentAlpha,
-    attack: currentAttack,
-    speed: animSpeed,
-    animation: currentAnimation,
-    masterBrightness
-  }));
+  sendToClient(ws, JSON.stringify(settingsPayload()));
+  if (extensions.audience(ws) === 'operator') sendToClient(ws, JSON.stringify(paintBrushPayload()));
   if (currentAnimation) {
     sendToClient(ws, JSON.stringify({ type: 'command', action: 'setAnimation', name: currentAnimation, speed: animSpeed }));
   }
@@ -1047,6 +1058,16 @@ function handleMessage(msg: any, ws?: WebSocket) {
     }
     break;
   }
+  case 'paint_brush': {
+    if (ws && extensions.audience(ws) !== 'operator') break;
+    const patch = readPaintBrushPatch(msg.brush);
+    if (Object.keys(patch).length) {
+      paintBrush = { ...paintBrush, ...patch };
+      broadcastOperatorState(paintBrushPayload());
+      scheduleSave();
+    }
+    break;
+  }
   case 'target': {
     if (calibrationMode || (ws && extensions.audience(ws) !== 'operator')) break;
     const target = resolveTarget(msg, bindings);
@@ -1073,9 +1094,12 @@ function handleMessage(msg: any, ws?: WebSocket) {
     }
     break;
   case 'master_brightness':
-    masterBrightness = msg.value * 100;
-    broadcastCommand({ action: 'setBrightness', value: masterBrightness });
-    scheduleSave();
+    if (typeof msg.value === 'number' && Number.isFinite(msg.value)) {
+      masterBrightness = Math.max(0, Math.min(1, msg.value)) * 100;
+      broadcastCommand({ action: 'setBrightness', value: masterBrightness });
+      broadcastOperatorState(settingsPayload());
+      scheduleSave();
+    }
     break;
   case 'scene':
     if (msg.name && scenes[msg.name]) {
@@ -1183,16 +1207,18 @@ function handleMessage(msg: any, ws?: WebSocket) {
     broadcastState();
     break;
   case 'smoothness':
-    if (typeof msg.value === 'number') {
+    if (typeof msg.value === 'number' && Number.isFinite(msg.value)) {
       currentAlpha = msg.value;
       broadcastCommand({ action: 'setSmoothness', value: msg.value });
+      broadcastOperatorState(settingsPayload());
       scheduleSave();
     }
     break;
   case 'attack':
-    if (typeof msg.value === 'number') {
+    if (typeof msg.value === 'number' && Number.isFinite(msg.value)) {
       currentAttack = msg.value;
       broadcastCommand({ action: 'setAttack', value: msg.value });
+      broadcastOperatorState(settingsPayload());
       scheduleSave();
     }
     break;
@@ -1243,10 +1269,11 @@ function handleMessage(msg: any, ws?: WebSocket) {
     scheduleSave();
     break;
   case 'anim_speed':
-    if (typeof msg.value === 'number') {
+    if (typeof msg.value === 'number' && Number.isFinite(msg.value)) {
       animSpeed = Math.max(0.001, Math.min(5.0, msg.value));
       patternEngine.speed = animSpeed;
       broadcastCommand({ action: 'setSpeed', value: animSpeed });
+      broadcastOperatorState(settingsPayload());
       scheduleSave();
     }
     break;

@@ -3,6 +3,7 @@ import { type JetstreamStatusMessage, parseJetstreamStatus } from '@wavegrid/jet
 import type { PoolSnapshot } from '@wavegrid/pool';
 import { parseShellyStatus, type ShellyStatusMessage } from '@wavegrid/shelly-ui';
 import { isStationMode, type StationMode, type StationProjection } from '@wavegrid/stations';
+import { DEFAULT_PAINT } from '@wavegrid/tablet-controller';
 
 /** The server-run pool, as broadcast for viewers to draw. */
 export interface PoolState extends PoolSnapshot {
@@ -40,6 +41,21 @@ export interface Settings {
   animation: string | null;
   masterBrightness: number;
 }
+
+export interface PaintBrush extends CannonColor {
+  brushSize: number;
+  softEdge: boolean;
+  trailFade: boolean;
+  basicBlack: boolean;
+}
+
+export const DEFAULT_PAINT_BRUSH: Readonly<PaintBrush> = {
+  ...DEFAULT_PAINT, brushSize: 1, softEdge: false, trailFade: false, basicBlack: false
+};
+
+export const DEFAULT_FADE = 50;
+export const fadeToAlpha = (fade: number) => Math.pow(10, -2.7 * (fade / 100));
+export const alphaToFade = (alpha: number) => Math.round(Math.max(0, Math.min(100, -100 * Math.log10(alpha) / 2.7)));
 
 /** The pattern the brain is running (its source + live `ctx.p`), or inactive. */
 export interface PatternState {
@@ -126,6 +142,7 @@ export interface SocketSnapshot {
   orientation: Orientation;
   playlistState: PlaylistState | null;
   settings: Settings | null;
+  paintBrush: PaintBrush;
   pool: PoolState | null;
   pattern: PatternState | null;
   looks: Look[];
@@ -144,6 +161,7 @@ export function createSocketSnapshot(now = 0): SocketSnapshot {
     orientation: { rotation: 0, flipH: false, flipV: false },
     playlistState: null,
     settings: null,
+    paintBrush: DEFAULT_PAINT_BRUSH,
     pool: null,
     pattern: null,
     looks: [],
@@ -226,7 +244,7 @@ export function applySocketMessage(
     return {
       ...snapshot,
       settings: {
-        alpha: typeof message.alpha === 'number' ? message.alpha : 0.06,
+        alpha: typeof message.alpha === 'number' ? message.alpha : fadeToAlpha(DEFAULT_FADE),
         attack: typeof message.attack === 'number' ? message.attack : 1.0,
         speed: typeof message.speed === 'number' ? message.speed : 1.0,
         animation: typeof message.animation === 'string' ? message.animation : null,
@@ -235,6 +253,13 @@ export function applySocketMessage(
       },
       lastMessageAt: now
     };
+  case 'paint_brush': {
+    const brush = message.brush as Partial<PaintBrush> | undefined;
+    if (!brush || typeof brush !== 'object' ||
+      ![brush.h, brush.s, brush.b, brush.brushSize].every(Number.isFinite) ||
+      typeof brush.softEdge !== 'boolean' || typeof brush.trailFade !== 'boolean' || typeof brush.basicBlack !== 'boolean') return snapshot;
+    return { ...snapshot, paintBrush: brush as PaintBrush, lastMessageAt: now };
+  }
   case 'pool':
     if (!Array.isArray(message.sources) || !message.settings) return snapshot;
     return {

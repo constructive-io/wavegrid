@@ -1,6 +1,6 @@
 import { presets } from '@wavegrid/layout/client';
 import { DEFAULT_POOL_SETTINGS, type PoolColor, type PoolSettings } from '@wavegrid/pool';
-import { cannonMessage, DEFAULT_PAINT, updatePaintColor } from '@wavegrid/tablet-controller';
+import { cannonMessage, DEFAULT_PAINT } from '@wavegrid/tablet-controller';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { AircraftLockoutControl, useAircraftSound } from '@/components/aircraft-lockout';
@@ -21,6 +21,7 @@ import { StationModeControl, StationView } from '@/components/station-view';
 import { StatusDot } from '@/components/status-dot';
 import type { GraceAudioOutput } from '@/lib/grace-audio';
 import type { PluginPaint, RegisterPluginPaint } from '@/lib/plugin-view-bridge';
+import { alphaToFade, DEFAULT_FADE, fadeToAlpha, type PaintBrush } from '@/lib/socket-state';
 import { ADVANCED_PAINT_TAB, registryFor, tabById, type TabDef, tabsFor, type ToolContentProps } from '@/lib/tab-registry';
 import { useAudio } from '@/lib/use-audio';
 import { stationToken, useAuth } from '@/lib/use-auth';
@@ -152,7 +153,7 @@ interface MasterSlider {
   flex: number;
 }
 
-function MasterSliders({
+export function MasterSliders({
   masterBright,
   smoothness,
   attack,
@@ -162,6 +163,7 @@ function MasterSliders({
   onAttack,
   onAnimSpeed,
   throttledSlider,
+  showFadeAndSpeed,
   vertical
 }: {
   masterBright: number;
@@ -173,11 +175,12 @@ function MasterSliders({
   onAttack: (v: number) => void;
   onAnimSpeed: (v: number) => void;
   throttledSlider: (handler: (v: number) => void) => (e: React.ChangeEvent<HTMLInputElement>) => void;
+  showFadeAndSpeed: boolean;
   vertical?: boolean;
 }) {
   // The two an operator reaches for mid-show hold the fixed slots; brightness
   // and attack get set once, so they live behind the disclosure.
-  const fixed: MasterSlider[] = [
+  const fixed: MasterSlider[] = showFadeAndSpeed ? [
     {
       label: 'Speed',
       value: speedToPct(animSpeed),
@@ -186,7 +189,7 @@ function MasterSliders({
       flex: 2
     },
     { label: 'Fade', value: smoothness, display: String(smoothness), handler: onSmooth, flex: 3 }
-  ];
+  ] : [];
   const extra: MasterSlider[] = [
     { label: 'Bright', value: masterBright, display: String(masterBright), handler: onMasterBright, flex: 1 },
     { label: 'Attack', value: attack, display: String(attack), handler: onAttack, flex: 1 }
@@ -273,7 +276,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const [configRev, setConfigRev] = useState(0);
   const config = useConfig(configRev);
   const { user, token, checked, endedSession, lastUser, login, logout, sessionEnded } = auth;
-  const { connection, grid, orientation, playlistState, settings, pool, pattern, looks, epoch, send, stationMode, stationOpen, aircraftLockout, shelly, jetstream } = useSocket(
+  const { connection, grid, orientation, playlistState, settings, paintBrush, pool, pattern, looks, send, stationMode, stationOpen, aircraftLockout, shelly, jetstream } = useSocket(
     config?.simulatorUrl ?? null,
     token,
     useCallback(() => setConfigRev((n) => n + 1), [])
@@ -318,23 +321,21 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
     if (typeof window === 'undefined') return 'right';
     return localStorage.getItem('wavegrid-panel-layout') === 'bottom' ? 'bottom' : 'right';
   });
-  const [{ h: hue, s: sat, b: bright }, setPaintColor] = useState(DEFAULT_PAINT);
-  const setHue = useCallback((h: number) => setPaintColor(color => updatePaintColor(color, { h })), []);
-  const setSat = useCallback((s: number) => setPaintColor(color => updatePaintColor(color, { s })), []);
-  const setBright = useCallback((b: number) => setPaintColor(color => updatePaintColor(color, { b })), []);
-  const [simplePaintBlack, setSimplePaintBlack] = useState(false);
-  const setSimplePaintBright = useCallback((b: number) => setSimplePaintBlack(b === 0), []);
-  const setSimplePaintHue = useCallback((h: number) => {
-    setSimplePaintBlack(false);
-    setHue(h);
-  }, [setHue]);
-  const brushBrightness = simplePaint ? (simplePaintBlack ? 0 : DEFAULT_PAINT.b) : bright;
-  const [brushSize, setBrushSize] = useState(1);
-  const [softEdge, setSoftEdge] = useState(false);
-  const [trailFade, setTrailFade] = useState(false);
-  const [smoothness, setSmoothness] = useState(50);
-  const [attack, setAttack] = useState(80);
-  const [masterBright, setMasterBright] = useState(100);
+  const { h: hue, s: sat, b: bright, brushSize, softEdge, trailFade, basicBlack } = paintBrush;
+  const setBrush = useCallback((brush: Partial<PaintBrush>) => send({ type: 'paint_brush', brush }), [send]);
+  const setHue = useCallback((h: number) => setBrush({ h }), [setBrush]);
+  const setSat = useCallback((s: number) => setBrush({ s }), [setBrush]);
+  const setBright = useCallback((b: number) => setBrush({ b }), [setBrush]);
+  const setBrushSize = useCallback((brushSize: number) => setBrush({ brushSize }), [setBrush]);
+  const setSoftEdge = useCallback((softEdge: boolean) => setBrush({ softEdge }), [setBrush]);
+  const setTrailFade = useCallback((trailFade: boolean) => setBrush({ trailFade }), [setBrush]);
+  const setSimplePaintBright = useCallback((b: number) => setBrush({ basicBlack: b === 0 }), [setBrush]);
+  const setSimplePaintHue = useCallback((h: number) => setBrush({ h, basicBlack: false }), [setBrush]);
+  const brushBrightness = simplePaint ? (basicBlack ? 0 : DEFAULT_PAINT.b) : bright;
+  const smoothness = settings ? alphaToFade(settings.alpha) : DEFAULT_FADE;
+  const attack = settings ? Math.round(Math.max(0, Math.min(100, (settings.attack - 0.05) / 0.95 * 100))) : 100;
+  const masterBright = Math.round(settings?.masterBrightness ?? 100);
+  const animSpeed = settings?.speed ?? 1.0;
   // The pool's settings live in the brain (they outlive this iPad); this is
   // the slider's local echo so it doesn't lag behind a finger.
   const [poolSettings, setPoolSettings] = useState<PoolSettings>(DEFAULT_POOL_SETTINGS);
@@ -371,35 +372,10 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
     }
   }, [token, connection.state, connection.cause, sessionEnded]);
 
-  // Sync slider state from server on initial connect
-  const settingsSyncedRef = useRef(false);
-  useEffect(() => {
-    settingsSyncedRef.current = false;
-  }, [epoch]);
-  useEffect(() => {
-    if (!settings || settingsSyncedRef.current) return;
-    settingsSyncedRef.current = true;
-    // Reverse: alpha = 10^(-2.7 * smoothness/100) → smoothness = -100*log10(alpha)/2.7
-    const smoothnessFromAlpha = Math.round(Math.max(0, Math.min(100, -100 * Math.log10(settings.alpha) / 2.7)));
-    setSmoothness(smoothnessFromAlpha);
-    // Reverse: attackValue = 0.05 + (attack/100)*0.95 → attack = (attackValue-0.05)/0.95 * 100
-    const attackFromValue = Math.round(Math.max(0, Math.min(100, (settings.attack - 0.05) / 0.95 * 100)));
-    setAttack(attackFromValue);
-    setAnimSpeed(settings.speed);
-    setMasterBright(Math.round(settings.masterBrightness));
-  }, [settings]);
-
   useEffect(() => {
     send({ type: 'physical_preview_clear' });
     send({ type: 'calibration_mode', enabled: false });
   }, [send, tab]);
-
-  useEffect(() => {
-    const alpha = Math.pow(10, -2.7 * (smoothness / 100));
-    const attackValue = 0.05 + (attack / 100) * 0.95;
-    send({ type: 'smoothness', value: alpha });
-    send({ type: 'attack', value: attackValue });
-  }, [send]);
 
   const hasOrientation = orientation.rotation !== 0 || orientation.flipH || orientation.flipV;
 
@@ -415,7 +391,6 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const [activeScene, setActiveScene] = useState<string | null>(null);
   const [activeAnim, setActiveAnim] = useState<string | null>(null);
   const [activePattern, setActivePattern] = useState<string | null>(null);
-  const [animSpeed, setAnimSpeed] = useState(1.0);
   const [, setShiftActive] = useState(false);
   const [dropsConfig, setDropsConfig] = useState({
     spectrumStart: 0,
@@ -544,7 +519,6 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
 
   const handleAnimSpeed = useCallback(
     (v: number) => {
-      setAnimSpeed(v);
       send({ type: 'anim_speed', value: v });
     },
     [send]
@@ -629,16 +603,13 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
 
   const handleSmooth = useCallback(
     (pct: number) => {
-      setSmoothness(pct);
-      const alpha = Math.pow(10, -2.7 * (pct / 100));
-      send({ type: 'smoothness', value: alpha });
+      send({ type: 'smoothness', value: fadeToAlpha(pct) });
     },
     [send]
   );
 
   const handleAttack = useCallback(
     (pct: number) => {
-      setAttack(pct);
       const value = 0.05 + (pct / 100) * 0.95;
       send({ type: 'attack', value });
     },
@@ -647,7 +618,6 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
 
   const handleMasterBright = useCallback(
     (pct: number) => {
-      setMasterBright(pct);
       send({ type: 'master_brightness', value: pct / 100 });
     },
     [send]
@@ -686,7 +656,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   // The same numbers the header sliders send the receiver (see handleAttack / handleSmoothness).
   const previewEasing: PreviewEasing = {
     attack: 0.05 + (attack / 100) * 0.95,
-    alpha: Math.pow(10, -2.7 * (smoothness / 100))
+    alpha: fadeToAlpha(smoothness)
   };
 
   const toolContentProps = {
@@ -774,8 +744,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
         {aircraftControl}
         {outletPanels}
 
-        {/* Always-visible fade slider on mobile */}
-        <div className={showAircraftSettings ? 'hidden' : 'flex items-center gap-2 px-4 py-2 shrink-0'} style={{ background: '#0a0a10', borderBottom: '1px solid #1a1a25' }}>
+        {!simplePaint && <div className={showAircraftSettings ? 'hidden' : 'flex items-center gap-2 px-4 py-2 shrink-0'} style={{ background: '#0a0a10', borderBottom: '1px solid #1a1a25' }}>
           <span className="text-xs font-medium shrink-0" style={{ color: '#888898' }}>Fade</span>
           <input
             type="range"
@@ -789,7 +758,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
           <span className="text-xs font-mono shrink-0" style={{ color: '#888898', minWidth: 24, textAlign: 'right' }}>
             {smoothness}
           </span>
-        </div>
+        </div>}
 
         {/* Expandable master sliders */}
         <div className={showAircraftSettings ? 'hidden' : 'contents'}>
@@ -806,6 +775,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
                 onAttack={handleAttack}
                 onAnimSpeed={handleAnimSpeed}
                 throttledSlider={throttledSlider}
+                showFadeAndSpeed={!simplePaint}
                 vertical
               />
               <div className="flex items-center gap-3 px-4 pb-4">
@@ -1065,6 +1035,7 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
               onAttack={handleAttack}
               onAnimSpeed={handleAnimSpeed}
               throttledSlider={throttledSlider}
+              showFadeAndSpeed={!simplePaint}
             />
           </div>
         </div>
