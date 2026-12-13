@@ -28,9 +28,10 @@ describe('plugin tab registry', () => {
     expect(tabsFor(layout, registryFor([])).map(tab => tab.id)).not.toContain('power');
     expect(tabsFor(layout, registryFor([], true)).map(tab => tab.id)).toContain('power');
   });
-  it('appends namespaced tabs in plugin order without changing built-ins', () => {
-    expect(registry.slice(0, allTabs.length)).toEqual(allTabs);
-    expect(registry.slice(allTabs.length).map(tab => tab.id)).toEqual(['demo/all', 'demo/projectors', 'demo/rings', 'demo/hidden', 'second/tab']);
+  it('registers namespaced tabs in plugin order before Advanced Paint without changing built-in order', () => {
+    expect(registry.filter(tab => !tab.id.includes('/'))).toEqual(allTabs);
+    expect(registry.slice(allTabs.length - 1, -1).map(tab => tab.id)).toEqual(['demo/all', 'demo/projectors', 'demo/rings', 'demo/hidden', 'second/tab']);
+    expect(registry.at(-1)?.id).toBe('advanced-paint');
     expect(tabById('demo/all', registry)?.label).toBe('All');
     expect(plugins[0].tabs[0].pattern).toBe('pattern.js');
     expect(plugins[1].tabs[0].pattern).toBe('other.js');
@@ -46,7 +47,9 @@ describe('plugin tab registry', () => {
     ['interleaved-12x2', ['demo/all', 'demo/projectors', 'second/tab']],
     ['grace-cathedral', ['demo/all', 'demo/rings', 'second/tab']]
   ])('filters plugin visibility for %s', (layout, ids) => {
-    expect(tabsFor(presets[layout](), registry).slice(tabsFor(presets[layout]()).length).map(tab => tab.id)).toEqual(ids);
+    const visible = tabsFor(presets[layout](), registry);
+    expect(visible.slice(tabsFor(presets[layout]()).length - 1, -1).map(tab => tab.id)).toEqual(ids);
+    expect(visible.at(-1)?.id).toBe('advanced-paint');
   });
   it('handles empty/malformed config, cards, visibility and paths', () => {
     expect(coercePlugins(undefined)).toEqual([]);

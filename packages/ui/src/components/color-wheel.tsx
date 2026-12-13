@@ -17,6 +17,7 @@ interface ColorWheelProps {
   onTrailFadeChange: (v: boolean) => void;
   onClear?: () => void;
   compact?: boolean;
+  advanced: boolean;
 }
 
 /** Where the brush lands when a colour is picked out of black. */
@@ -40,6 +41,7 @@ interface ColorPickerProps {
   onSatChange: (s: number) => void;
   onBrightChange: (b: number) => void;
   compact?: boolean;
+  showBrightness?: boolean;
   /** The second cell: quick colours and whatever else the tab controls. */
   children?: React.ReactNode;
 }
@@ -56,6 +58,7 @@ export function ColorPicker({
   onSatChange,
   onBrightChange,
   compact = false,
+  showBrightness = true,
   children
 }: ColorPickerProps) {
   const wheelRef = useRef<HTMLCanvasElement>(null);
@@ -235,7 +238,7 @@ export function ColorPicker({
     <ControlGrid minCellWidth={240}>
       <div className="flex items-start gap-4">
         {wheelBlock}
-        {brightBlock}
+        {showBrightness && brightBlock}
         {previewBlock}
       </div>
 
@@ -340,7 +343,8 @@ export function ColorWheel({
   onSoftEdgeChange,
   onTrailFadeChange,
   onClear,
-  compact = false
+  compact = false,
+  advanced
 }: ColorWheelProps) {
   return (
     <ColorPicker
@@ -351,48 +355,53 @@ export function ColorWheel({
       onSatChange={onSatChange}
       onBrightChange={onBrightChange}
       compact={compact}
+      showBrightness={advanced}
     >
       <ControlGroup label="Brush">
         <QuickColors hue={hue} saturation={saturation} brightness={brightness} onHueChange={onHueChange} onSatChange={onSatChange} onBrightChange={onBrightChange} />
 
-        <div className="flex items-center gap-3">
-          <span className="text-sm font-medium shrink-0" style={{ color: '#888898', minWidth: 36 }}>Size</span>
-          <input
-            type="range"
-            className="flex-1"
-            min={1}
-            max={5}
-            value={brushSize}
-            onChange={(e) => onBrushSizeChange(Number(e.target.value))}
-          />
-          <span className="text-sm font-mono shrink-0" style={{ color: '#888898', minWidth: 20, textAlign: 'right' }}>{brushSize}</span>
-        </div>
+        {advanced && (
+          <>
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-medium shrink-0" style={{ color: '#888898', minWidth: 36 }}>Size</span>
+              <input
+                type="range"
+                className="flex-1"
+                min={1}
+                max={5}
+                value={brushSize}
+                onChange={(e) => onBrushSizeChange(Number(e.target.value))}
+              />
+              <span className="text-sm font-mono shrink-0" style={{ color: '#888898', minWidth: 20, textAlign: 'right' }}>{brushSize}</span>
+            </div>
 
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => onSoftEdgeChange(!softEdge)}
-            className="flex-1 py-3 rounded-xl text-sm font-medium transition-all"
-            style={{
-              background: softEdge ? 'rgba(74,124,255,0.15)' : '#12121a',
-              color: softEdge ? '#4a7cff' : '#888898',
-              border: `1px solid ${softEdge ? '#4a7cff' : '#1a1a25'}`
-            }}
-          >
-            Soft Edge
-          </button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => onSoftEdgeChange(!softEdge)}
+                className="flex-1 py-3 rounded-xl text-sm font-medium transition-all"
+                style={{
+                  background: softEdge ? 'rgba(74,124,255,0.15)' : '#12121a',
+                  color: softEdge ? '#4a7cff' : '#888898',
+                  border: `1px solid ${softEdge ? '#4a7cff' : '#1a1a25'}`
+                }}
+              >
+                Soft Edge
+              </button>
 
-          <button
-            onClick={() => onTrailFadeChange(!trailFade)}
-            className="flex-1 py-3 rounded-xl text-sm font-medium transition-all"
-            style={{
-              background: trailFade ? 'rgba(74,124,255,0.15)' : '#12121a',
-              color: trailFade ? '#4a7cff' : '#888898',
-              border: `1px solid ${trailFade ? '#4a7cff' : '#1a1a25'}`
-            }}
-          >
-            Fade Trail
-          </button>
-        </div>
+              <button
+                onClick={() => onTrailFadeChange(!trailFade)}
+                className="flex-1 py-3 rounded-xl text-sm font-medium transition-all"
+                style={{
+                  background: trailFade ? 'rgba(74,124,255,0.15)' : '#12121a',
+                  color: trailFade ? '#4a7cff' : '#888898',
+                  border: `1px solid ${trailFade ? '#4a7cff' : '#1a1a25'}`
+                }}
+              >
+                Fade Trail
+              </button>
+            </div>
+          </>
+        )}
 
         <div className="flex items-center gap-3">
           {onClear && (

@@ -77,29 +77,36 @@ export interface TabDef {
   render: (props: ToolContentProps) => ReactNode;
 }
 
-export const allTabs: TabDef[] = [
+export const ADVANCED_PAINT_TAB = 'advanced-paint';
+
+function renderPaint({ hue, sat, bright, brushSize, softEdge, trailFade, setHue, setSat, setBright, setBrushSize, setSoftEdge, setTrailFade, isPhone }: ToolContentProps, advanced: boolean) {
+  return (
+    <ColorWheel
+      hue={hue}
+      saturation={sat}
+      brightness={bright}
+      brushSize={brushSize}
+      softEdge={softEdge}
+      trailFade={trailFade}
+      onHueChange={setHue}
+      onSatChange={setSat}
+      onBrightChange={setBright}
+      onBrushSizeChange={setBrushSize}
+      onSoftEdgeChange={setSoftEdge}
+      onTrailFadeChange={setTrailFade}
+      compact={isPhone}
+      advanced={advanced}
+    />
+  );
+}
+
+const baseTabs: TabDef[] = [
   {
     id: 'paint', label: 'Paint', showWhen: 'always',
-    render: ({ hue, sat, bright, brushSize, softEdge, trailFade, setHue, setSat, setBright, setBrushSize, setSoftEdge, setTrailFade, isPhone }) => (
-      <ColorWheel
-        hue={hue}
-        saturation={sat}
-        brightness={bright}
-        brushSize={brushSize}
-        softEdge={softEdge}
-        trailFade={trailFade}
-        onHueChange={setHue}
-        onSatChange={setSat}
-        onBrightChange={setBright}
-        onBrushSizeChange={setBrushSize}
-        onSoftEdgeChange={setSoftEdge}
-        onTrailFadeChange={setTrailFade}
-        compact={isPhone}
-      />
-    )
+    render: (props) => renderPaint(props, false)
   },
   {
-    id: 'pool', label: 'Pool', showWhen: 'always',
+    id: 'pool', label: 'Pool', showWhen: 'never',
     render: ({ hue, sat, bright, setHue, setSat, setBright, poolSettings, setPoolSettings, onPoolRelease, onPoolStop, poolBeamsOnly, setPoolBeamsOnly, isPhone }) => (
       <PoolTab
         settings={poolSettings}
@@ -262,13 +269,20 @@ export const allTabs: TabDef[] = [
   }
 ];
 
+const advancedPaintTab: TabDef = {
+  id: ADVANCED_PAINT_TAB, label: 'Advanced Paint', showWhen: 'always',
+  render: (props) => renderPaint(props, true)
+};
+
+export const allTabs: TabDef[] = [...baseTabs, advancedPaintTab];
+
 export function registryFor(plugins: UIPlugin[], shellyEnabled = false, adminToken?: string | null, jetstreamEnabled = false): TabDef[] {
   const definitions: TabDef[] = adminToken ? [{
-    id: 'fbp-definitions', label: 'Definitions', showWhen: 'always',
+    id: 'fbp-definitions', label: 'Definitions', showWhen: 'never',
     render: () => <FbpDefinitionsTab key={adminToken} token={adminToken} />
   }] : [];
   const powerTabs = [...(shellyEnabled ? [powerTab] : []), ...(jetstreamEnabled ? [jetstreamTab] : [])];
-  return [...allTabs, ...definitions, ...powerTabs, ...plugins.flatMap(plugin => plugin.tabs.map(tab => ({
+  return [...baseTabs, ...definitions, ...powerTabs, ...plugins.flatMap(plugin => plugin.tabs.map(tab => ({
     id: tab.id, label: tab.label, showWhen: tab.showWhen, audioMode: tab.audio?.mode,
     render: ({ send, pattern, onPatternSelect, layout, looks, registerPluginPaint, hue, sat, bright, setHue, setSat, setBright }: ToolContentProps) => (
       <PluginTab key={tab.id} pluginId={plugin.id} tab={tab} presetsFile={plugin.presetsFile} send={send} pattern={pattern}
@@ -279,7 +293,7 @@ export function registryFor(plugins: UIPlugin[], shellyEnabled = false, adminTok
           if (brush.b !== undefined) setBright(brush.b);
         }} />
     )
-  })))];
+  }))), advancedPaintTab];
 }
 
 export function tabById(id: string, registry: TabDef[] = allTabs): TabDef | undefined {

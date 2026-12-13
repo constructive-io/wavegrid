@@ -1,8 +1,9 @@
 import { matchesShowWhen, type ShowWhen } from '@wavegrid/animations';
 import { type Layout, presets } from '@wavegrid/layout/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 import { coercePlugins } from '../src/lib/plugin-data';
-import { allTabs, registryFor, tabById, tabsFor } from '../src/lib/tab-registry';
+import { allTabs, registryFor, tabById, tabsFor, type ToolContentProps } from '../src/lib/tab-registry';
 
 const grid = presets['grid-7x7']();
 const projectors = presets['interleaved-12x2']();
@@ -103,7 +104,7 @@ describe('built-in tab registry', () => {
     const registry = registryFor(plugins);
     for (const layout of [grid, rings, projectors]) {
       expect(tabsFor(layout, registry).map(tab => tab.id)).toEqual([
-        'paint', 'pool', 'gradient', 'audio', ...(layout === rings ? ['custom-project/dependent'] : [])
+        'paint', 'gradient', 'audio', ...(layout === rings ? ['custom-project/dependent'] : []), 'advanced-paint'
       ]);
       expect(tabsFor(layout).some(tab => tab.id === 'audio')).toBe(false);
     }
@@ -132,9 +133,9 @@ describe('built-in tab registry', () => {
     expect(tabById('audio', registry)?.label).toBe('Audio');
   });
   it.each([
-    [grid, ['paint', 'pool', 'gradient']],
-    [projectors, ['paint', 'pool', 'gradient']],
-    [rings, ['paint', 'pool', 'gradient']]
+    [grid, ['paint', 'gradient', 'advanced-paint']],
+    [projectors, ['paint', 'gradient', 'advanced-paint']],
+    [rings, ['paint', 'gradient', 'advanced-paint']]
   ] as const)('keeps the visible tab order for $0.id', (layout, ids) => {
     expect(tabsFor(layout).map(tab => tab.id)).toEqual(ids);
   });
@@ -144,7 +145,7 @@ describe('built-in tab registry', () => {
       ['paint', 'Paint'], ['pool', 'Pool'], ['gradient', 'Gradient'],
       ['scenes', 'Scenes'], ['animations', 'Anim'],
       ['patterns', 'Patterns'], ['sequences', 'Sequences'], ['playlist', 'Playlist'],
-      ['flags', 'Flags'], ['drops', 'Drops'], ['audio', 'Audio'], ['video', 'Video']
+      ['flags', 'Flags'], ['drops', 'Drops'], ['audio', 'Audio'], ['video', 'Video'], ['advanced-paint', 'Advanced Paint']
     ]);
     for (const tab of allTabs) {
       expect(tabById(tab.id)).toBe(tab);
@@ -152,5 +153,29 @@ describe('built-in tab registry', () => {
     }
     expect(tabById('unregistered')).toBeUndefined();
     expect(tabById('')).toBeUndefined();
+  });
+
+  it('hides Pool and Definitions while keeping their renderers registered', () => {
+    const registry = registryFor([], true, 'admin-token', true);
+    expect(tabsFor(grid, registry).map(tab => tab.id)).toEqual(['paint', 'gradient', 'power', 'jetstream', 'advanced-paint']);
+    expect(tabById('pool', registry)?.showWhen).toBe('never');
+    expect(tabById('fbp-definitions', registry)?.showWhen).toBe('never');
+  });
+
+  it('retains quick colors in Paint and only shows the full brush controls in Advanced Paint', () => {
+    const props: Pick<ToolContentProps, 'hue' | 'sat' | 'bright' | 'brushSize' | 'softEdge' | 'trailFade'> = {
+      hue: 220, sat: 90, bright: 100, brushSize: 1, softEdge: false, trailFade: false
+    };
+    const paint = renderToStaticMarkup(tabById('paint')!.render(props as ToolContentProps));
+    const advanced = renderToStaticMarkup(tabById('advanced-paint')!.render(props as ToolContentProps));
+    for (const markup of [paint, advanced]) {
+      expect(markup).toContain('<canvas');
+      expect(markup).toContain('title="Red"');
+      expect(markup).toContain('title="Black — paints lasers off"');
+    }
+    for (const control of ['linear-gradient(to bottom', 'type="range"', '>Size<', '>Soft Edge<', '>Fade Trail<']) {
+      expect(paint).not.toContain(control);
+      expect(advanced).toContain(control);
+    }
   });
 });
