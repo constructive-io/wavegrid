@@ -7,10 +7,10 @@ export default defineConfig({
   publicDir: 'public',
   optimizeDeps: {
     include: [
-      '@wavegrid/vim3d > @vim3d/parser',
-      '@vim3d/core',
-      '@vim3d/core > @vim3d/parser',
-      '@vim3d/threejs'
+      '@wavegrid/constructive-3d > @constructive-3d/parser',
+      '@constructive-3d/core',
+      '@constructive-3d/core > @constructive-3d/parser',
+      '@constructive-3d/threejs'
     ]
   },
   build: {

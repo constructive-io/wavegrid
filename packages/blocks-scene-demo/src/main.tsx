@@ -5,7 +5,7 @@ import { type BlockProps, DocumentRenderer, useBlockField } from 'blocks-rendere
 import { createDocument } from 'blocks-schema';
 import { createRoot } from 'react-dom/client';
 
-import beaconSource from '../../../examples/blocks-scene-demo/beacon.vim3d?raw';
+import beaconSource from '../../../examples/blocks-scene-demo/beacon.c3d?raw';
 import installation from '../../../examples/blocks-scene-demo/installation.scene.json';
 import { createPreviews } from './previews';
 
@@ -22,7 +22,7 @@ const demo = createDocument({
       type: 'Select', key: 'beacon-control',
       props: {
         name: 'preview',
-        label: 'Vim3D beacon',
+        label: 'Constructive 3D beacon',
         defaultValue: 'with-beacon',
         options: [
           { value: 'with-beacon', label: 'Show beacon' },
@@ -40,7 +40,7 @@ function Page({ children }: BlockProps) {
       <header>
         <p className="eyebrow">WAVEGRID / BLOCKS DEMO</p>
         <h1>Scene composition</h1>
-        <p>One viewport, two scene sources. The Wavegrid plaza owns the fixtures and camera; Vim3D adds the beacon.</p>
+        <p>One viewport, two scene sources. The Wavegrid plaza owns the fixtures and camera; Constructive 3D adds the beacon.</p>
       </header>
       <div className="workspace">{children}</div>
     </main>

@@ -1,19 +1,19 @@
 import { parseSceneFile, type SceneFileV1 } from '@wavegrid/scene';
 
 import example from '../../../examples/two-frames.scene.json';
-import { parseVim3dScene } from '../src';
+import { parseC3dScene } from '../src';
 
 function convert(text: string) {
-  return parseVim3dScene('demo.vim3d', { readFile: () => new TextEncoder().encode(text) });
+  return parseC3dScene('demo.c3d', { readFile: () => new TextEncoder().encode(text) });
 }
 
 test('converts a corner-origin box, hierarchy, colors and camera selection', () => {
-  const scene = convert(`vim3d 2
+  const scene = convert(`use @constructive-3d/core
 add geo
 name root
 add cube
 name box
-object child root box
+parent /obj/box /obj/root
 scale 2 1 0.5
 rotate 90 0 1 0
 position 2 3 4
@@ -42,24 +42,23 @@ view cam Overview
 });
 
 test('reuses the lowest free automatic camera name after a rename', () => {
-  const scene = convert('vim3d 2\nadd cam\nname Overview\nadd cam\nview cam Cam1\n');
+  const scene = convert('add cam\nname Overview\nadd cam\nview cam Cam1\n');
   expect(scene.camera?.map(({ name }) => name)).toEqual(['Cam1', 'Overview']);
 });
 
-test.each(['"ch(1)"', 'ch(1)', '"gain($F)"'])('preserves the literal Spec 1 object name %s', name => {
+test.each(['"ch(1)"', 'ch(1)', '"gain($F)"'])('preserves the literal object name %s', name => {
   const scene = convert(`add cube\nname ${name}\ns ${name}\nposition 1 2 3\n`);
   expect(scene.nodes).toHaveLength(1);
   expect(scene.nodes[0]).toMatchObject({ name: name.replace(/"/g, ''), position: [1, 2, 3] });
 });
 
-test('selects an unquoted literal /obj/ name in Spec 1', () => {
-  const scene = convert('add cube\nname /obj/Deck\ns /obj/Deck\nposition 1 2 3\n');
-  expect(scene.nodes[0]).toMatchObject({ name: '/obj/Deck', position: [1, 2, 3] });
+test('selects a named object by its absolute path', () => {
+  const scene = convert('add cube\nname Deck\nselect /obj/Deck\nposition 1 2 3\n');
+  expect(scene.nodes[0]).toMatchObject({ name: 'Deck', position: [1, 2, 3] });
 });
 
-test('instances an object under both parents with its final local transform', () => {
-  const scene = convert(`vim3d 2
-add geo
+test('reparents an object and keeps its local transform', () => {
+  const scene = convert(`add geo
 name Left
 position -5 0 0
 add geo
@@ -67,60 +66,54 @@ name Right
 position 5 0 0
 add cube
 name Shared
-object child Left Shared
-object child Right Shared
+parent Shared Left
+parent Shared Right
 s Shared
 position 0 2 0
 `);
   expect(scene.nodes.map(({ name }) => name)).toEqual(['Left', 'Right']);
   const [left, right] = scene.nodes.map(node => node.children![0]);
-  expect(left).toMatchObject({ name: 'Shared', position: [0, 2, 0] });
-  expect(right).toEqual(left);
-  expect(right).not.toBe(left);
+  expect(left).toBeUndefined();
+  expect(right).toMatchObject({ name: 'Shared', position: [0, 2, 0] });
 });
 
-test('rejects a cycle through a multiply attached object', () => {
-  expect(() => convert(`vim3d 2
-add geo
+test('rejects a cycle through nested parents', () => {
+  expect(() => convert(`add geo
 name Left
 add geo
 name Right
 add cube
 name Shared
-object child Left Shared
-object child Right Shared
-object child Shared Left
-`)).toThrow('demo.vim3d:10: Object parenting would form a cycle.');
+parent Shared Right
+parent Right Left
+parent Left Shared
+`)).toThrow('demo.c3d:9: Object parenting would form a cycle.');
 });
 
-test('bounds instantiated nodes, counting each path through shared children', () => {
-  const text = `vim3d 2
-add cube
+test('bounds instantiated nodes, counting nested objects and their meshes', () => {
+  const text = `add cube
 name Shape
 add geo
 name Pair
-object child Pair Shape
-object child Pair Shape
+parent Shape Pair
 add geo
 name Root
-object child Root Pair
-object child Root Pair
+parent Pair Root
 `;
   const readFile = () => new TextEncoder().encode(text);
-  expect(() => parseVim3dScene('shared.vim3d', { readFile, maxInstantiatedNodes: 10 }))
-    .toThrow('shared.vim3d: Vim3D scene exceeds the limit of 10 instantiated nodes.');
-  expect(parseVim3dScene('shared.vim3d', { readFile, maxInstantiatedNodes: 11 }).nodes).toHaveLength(1);
+  expect(() => parseC3dScene('nested.c3d', { readFile, maxInstantiatedNodes: 3 }))
+    .toThrow('nested.c3d: Constructive 3D scene exceeds the limit of 3 instantiated nodes.');
+  expect(parseC3dScene('nested.c3d', { readFile, maxInstantiatedNodes: 4 }).nodes).toHaveLength(1);
 });
 
-test.each(['load asset.obj', 'add light', 'at 2 add cube', 'view bgcolor 0 0 0'])(
+test.each(['load asset.obj', 'add light', 'at 2 add cube', 'view bgcolor 0 0 0', 'use @constructive-3d/buildings'])(
   'rejects unsupported command: %s',
-  command => expect(() => convert(`vim3d 2\n${command}\n`)).toThrow('demo.vim3d:2: Unsupported Vim3D construct')
+  command => expect(() => convert(`${command}\n`)).toThrow('demo.c3d:1: Unsupported Constructive 3D construct')
 );
 
 test('matches static markers to the fixture order in companion metadata', () => {
-  const root = 'two-frames.vim3d';
-  const text = `vim3d 2
-add geo
+  const root = 'two-frames.c3d';
+  const text = `add geo
 name F2-1
 position 3 0.75 -0.75
 add geo
@@ -135,7 +128,7 @@ position -3 0.75 0.75
 add cube
 name Prop
 `;
-  const scene = parseVim3dScene(root, {
+  const scene = parseC3dScene(root, {
     readFile: path => path === root ? text : null,
     metadata: example as Pick<SceneFileV1, 'name' | 'layout' | 'environment'>
   });

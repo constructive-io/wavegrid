@@ -27,14 +27,14 @@ export async function readSelectedScene(sources: readonly SceneSource[], selecte
     files.set(file.name, new Uint8Array(await file.arrayBuffer()));
   }
   const names = [...files.keys()];
-  const entries = names.filter(name => name.toLowerCase().endsWith('.vim3d'));
+  const entries = names.filter(name => name.toLowerCase().endsWith('.c3d'));
   const roots = entries.filter(name => files.has(name + '.scene.json'));
   const name = names.length === 1 ? names[0] : entries.length === 1 ? entries[0] : roots.length === 1 ? roots[0] : undefined;
   if (!name && entries.length && !roots.length) {
     const companions = entries.map(entry => entry + '.scene.json').join(', ');
-    throw new Error(`Cannot identify the Vim3D entry without its companion. Select the matching file: ${companions}.`);
+    throw new Error(`Cannot identify the Constructive 3D entry without its companion. Select the matching file: ${companions}.`);
   }
-  if (!name) throw new Error('Select one scene, or select a Vim3D entry with its .scene.json companion to identify it.');
+  if (!name) throw new Error('Select one scene, or select a Constructive 3D entry with its .scene.json companion to identify it.');
   return readScene(sources, name, new TextDecoder().decode(files.get(name)), files);
 }
 

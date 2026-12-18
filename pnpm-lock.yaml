@@ -140,15 +140,15 @@ importers:
       '@wavegrid/blocks-scene':
         specifier: workspace:*
         version: link:../blocks-scene/dist
+      '@wavegrid/constructive-3d':
+        specifier: workspace:*
+        version: link:../constructive-3d/dist
       '@wavegrid/scene':
         specifier: workspace:*
         version: link:../scene/dist
       '@wavegrid/scene-viewer':
         specifier: workspace:*
         version: link:../scene-viewer/dist
-      '@wavegrid/vim3d':
-        specifier: workspace:*
-        version: link:../vim3d/dist
       blocks-renderer:
         specifier: ^0.5.0
         version: 0.5.0(react@19.2.7)
@@ -245,6 +245,23 @@ importers:
       '@types/ws':
         specifier: ^8.5.13
         version: 8.18.1
+      makage:
+        specifier: ^0.3.0
+        version: 0.3.1
+    publishDirectory: dist
+
+  packages/constructive-3d:
+    dependencies:
+      '@constructive-3d/core':
+        specifier: 0.25.0
+        version: 0.25.0
+      '@constructive-3d/parser':
+        specifier: 0.11.0
+        version: 0.11.0
+      '@wavegrid/scene':
+        specifier: workspace:*
+        version: link:../scene/dist
+    devDependencies:
       makage:
         specifier: ^0.3.0
         version: 0.3.1
@@ -449,12 +466,12 @@ importers:
 
   packages/fbp:
     dependencies:
+      '@constructive-3d/core':
+        specifier: 0.25.0
+        version: 0.25.0
       '@fbp/spec':
         specifier: 2.1.0
         version: 2.1.0
-      '@vim3d/core':
-        specifier: 0.13.1
-        version: 0.13.1
       '@wavegrid/scene':
         specifier: workspace:*
         version: link:../scene/dist
@@ -629,9 +646,9 @@ importers:
 
   packages/projection-inspection:
     dependencies:
-      '@vim3d/core':
-        specifier: 0.13.1
-        version: 0.13.1
+      '@constructive-3d/core':
+        specifier: 0.25.0
+        version: 0.25.0
     devDependencies:
       makage:
         specifier: ^0.3.0
@@ -719,6 +736,9 @@ importers:
 
   packages/scene-viewer:
     dependencies:
+      '@wavegrid/constructive-3d':
+        specifier: workspace:*
+        version: link:../constructive-3d/dist
       '@wavegrid/layout':
         specifier: workspace:*
         version: link:../layout/dist
@@ -731,9 +751,6 @@ importers:
       '@wavegrid/tablet-controller':
         specifier: workspace:*
         version: link:../tablet-controller/dist
-      '@wavegrid/vim3d':
-        specifier: workspace:*
-        version: link:../vim3d/dist
       postprocessing:
         specifier: ^6.36.7
         version: 6.39.1(three@0.170.0)
@@ -963,31 +980,17 @@ importers:
         specifier: ^6.0.7
         version: 6.4.3(@types/node@25.9.3)(jiti@2.7.0)(lightningcss@1.32.0)(terser@5.49.2)(tsx@4.23.15)(yaml@2.9.0)
 
-  packages/vim3d:
-    dependencies:
-      '@vim3d/core':
-        specifier: 0.13.1
-        version: 0.13.1
-      '@vim3d/parser':
-        specifier: 0.3.0
-        version: 0.3.0
-      '@wavegrid/scene':
-        specifier: workspace:*
-        version: link:../scene/dist
-    devDependencies:
-      makage:
-        specifier: ^0.3.0
-        version: 0.3.1
-    publishDirectory: dist
-
   packages/webgl:
     dependencies:
-      '@vim3d/core':
-        specifier: 0.13.1
-        version: 0.13.1
-      '@vim3d/threejs':
-        specifier: 0.14.0
-        version: 0.14.0(three@0.170.0)
+      '@constructive-3d/core':
+        specifier: 0.25.0
+        version: 0.25.0
+      '@constructive-3d/threejs':
+        specifier: 0.29.0
+        version: 0.29.0(three@0.170.0)
+      '@wavegrid/constructive-3d':
+        specifier: workspace:*
+        version: link:../constructive-3d/dist
       '@wavegrid/fixture-bindings':
         specifier: workspace:*
         version: link:../fixture-bindings/dist
@@ -1003,9 +1006,6 @@ importers:
       '@wavegrid/tablet-controller':
         specifier: workspace:*
         version: link:../tablet-controller/dist
-      '@wavegrid/vim3d':
-        specifier: workspace:*
-        version: link:../vim3d/dist
       three:
         specifier: ^0.170.0
         version: 0.170.0
@@ -1238,6 +1238,17 @@ packages:
 
   '@bcoe/v8-coverage@0.2.3':
     resolution: {integrity: sha512-0hYQ8SB4Db5zvZB4axdMHGwEaQjkZzFjQiN9LVYvIFB2nSUHW9tYpxWriPrWDASIxiaXax83REcLxuSdnGPZtw==}
+
+  '@constructive-3d/core@0.25.0':
+    resolution: {integrity: sha512-S8gcETIurPrnIJUXKnsd6oksC6yLzP2sYBJKVHWQaPnMdHWGZbgZn50RndLrQDTfHneap2LWFJ936/SALgV9Gg==}
+
+  '@constructive-3d/parser@0.11.0':
+    resolution: {integrity: sha512-2Ohc9mdatuFRbtxp2SwoU7fb6IQ3nJBegz/FOioVgghARuB70EvNxPbumz0/8p6+LFIFIFhN957ssjvpxjVoJQ==}
+
+  '@constructive-3d/threejs@0.29.0':
+    resolution: {integrity: sha512-z1JV+pewe6mvrFwHKH2dW6RivSVQ6CIyONbIcY8JEce2r4WEiArxDyOb4Fm/+xstaELC4PY6x5SsS7rvrseVeg==}
+    peerDependencies:
+      three: '>=0.170.0 <1.0.0'
 
   '@constructive-io/ui@0.17.0':
     resolution: {integrity: sha512-GA/0fGIhP0VfzniBW/qWtsnDtTo4BjsgqtWAVSq01OOrLy47tuHCV92eMtMO31eylVQR/QDBNZLhlKmcC6MG9g==}
@@ -3267,20 +3278,6 @@ packages:
     resolution: {integrity: sha512-Yy19y6O2GJq8f7CHf7L0nxL8bf4PZCPaVOCgJrusOeFHY1LvHgYXnmnXg6N5iwAnbgbZCDjo60SiM6IPJi9C5g==}
     peerDependencies:
       react: '>= 16.8.0'
-
-  '@vim3d/core@0.13.1':
-    resolution: {integrity: sha512-CuT6wKwdAB1T/rTn63d19YZb4DNMevlXtnbE6N5HdkBWS4n6HxcoWdpvUvrEqDdsQjyObfrzN56Ap1+ytmFa0Q==}
-
-  '@vim3d/parser@0.3.0':
-    resolution: {integrity: sha512-a80atWrWZVJcNFxv+/baewgUr7q8HRfw0yuWASz9Zm1CXIl+EhLAGJT4s4e/zyITTD5McSpNUICUSmbHas2FoQ==}
-
-  '@vim3d/parser@0.6.0':
-    resolution: {integrity: sha512-ibjCxto5mf0WytEM+17fBzMKYkW5VfcpBw+XPq5dzqBe0MqFKJs54ho+RfuLh+wZ/F5LAjuFELMLXfldaGIoAQ==}
-
-  '@vim3d/threejs@0.14.0':
-    resolution: {integrity: sha512-gbv3+TMzCDds1+HJATMpicoKi7QTQR+lR1WdgjceCI7z7FD3vKQVWcnFzJoTL7Etti16Qvw8R3o+z2gtXT+f6A==}
-    peerDependencies:
-      three: '>=0.170.0 <1.0.0'
 
   '@vitejs/plugin-react@4.7.0':
     resolution: {integrity: sha512-gUu9hwfWvvEDBBmgtAowQCojwZmJ5mcLn3aufeCsitijs3+f2NsrPtlAWIR6OPiqljl96GVCUbLe0HyqIpVaoA==}
@@ -7934,6 +7931,20 @@ snapshots:
 
   '@bcoe/v8-coverage@0.2.3': {}
 
+  '@constructive-3d/core@0.25.0':
+    dependencies:
+      '@constructive-3d/parser': 0.11.0
+      earcut: 2.2.4
+
+  '@constructive-3d/parser@0.11.0': {}
+
+  '@constructive-3d/threejs@0.29.0(three@0.170.0)':
+    dependencies:
+      '@constructive-3d/core': 0.25.0
+      three: 0.170.0
+      three-bvh-csg: 0.0.17(three-mesh-bvh@0.8.3(three@0.170.0))(three@0.170.0)
+      three-mesh-bvh: 0.8.3(three@0.170.0)
+
   '@constructive-io/ui@0.17.0(46d61b97cbfecd315b51487ed35d674e)':
     dependencies:
       '@base-ui/react': 1.7.0(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -10214,22 +10225,6 @@ snapshots:
     dependencies:
       '@use-gesture/core': 10.3.1
       react: 19.2.7
-
-  '@vim3d/core@0.13.1':
-    dependencies:
-      '@vim3d/parser': 0.6.0
-      earcut: 2.2.4
-
-  '@vim3d/parser@0.3.0': {}
-
-  '@vim3d/parser@0.6.0': {}
-
-  '@vim3d/threejs@0.14.0(three@0.170.0)':
-    dependencies:
-      '@vim3d/core': 0.13.1
-      three: 0.170.0
-      three-bvh-csg: 0.0.17(three-mesh-bvh@0.8.3(three@0.170.0))(three@0.170.0)
-      three-mesh-bvh: 0.8.3(three@0.170.0)
 
   '@vitejs/plugin-react@4.7.0(vite@5.4.21(@types/node@25.9.3)(lightningcss@1.32.0)(terser@5.49.2))':
     dependencies:

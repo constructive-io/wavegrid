@@ -80,7 +80,7 @@ test('validatePublishablePackages flags missing repository, directory, license, 
 test('topologicalSort orders internal workspace dependencies before dependents', () => {
   const sorted = topologicalSort([
     {
-      name: '@wavegrid/vim3d',
+      name: '@wavegrid/constructive-3d',
       pkg: { dependencies: { '@wavegrid/scene': 'workspace:*' } },
     },
     {
@@ -95,7 +95,7 @@ test('topologicalSort orders internal workspace dependencies before dependents',
 
   assert.deepEqual(
     sorted.map((p) => p.name),
-    ['@wavegrid/layout', '@wavegrid/scene', '@wavegrid/vim3d']
+    ['@wavegrid/layout', '@wavegrid/scene', '@wavegrid/constructive-3d']
   );
 });
 
@@ -130,8 +130,8 @@ test('parseTagName parses scoped lerna release tags and rejects malformed tags',
     name: '@wavegrid/scene',
     version: '0.1.0',
   });
-  assert.deepEqual(parseTagName('@wavegrid/vim3d@0.2.0-beta.1'), {
-    name: '@wavegrid/vim3d',
+  assert.deepEqual(parseTagName('@wavegrid/constructive-3d@0.2.0-beta.1'), {
+    name: '@wavegrid/constructive-3d',
     version: '0.2.0-beta.1',
   });
   assert.throws(() => parseTagName('v1.0.0'));
@@ -152,13 +152,13 @@ test('resolveDistTag keeps prereleases off the latest dist-tag', () => {
 test('parseArgs parses package lists, flags, and dist-tag', () => {
   const parsed = parseArgs([
     '--package',
-    '@wavegrid/scene, vim3d',
+    '@wavegrid/scene, c3d',
     '--tag',
     'next',
     '--dry-run',
     '--skip-unregistered',
   ]);
-  assert.deepEqual(parsed.packages, ['@wavegrid/scene', 'vim3d']);
+  assert.deepEqual(parsed.packages, ['@wavegrid/scene', 'c3d']);
   assert.equal(parsed.tag, 'next');
   assert.equal(parsed.dryRun, true);
   assert.equal(parsed.skipUnregistered, true);

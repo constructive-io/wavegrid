@@ -1,4 +1,4 @@
-import type { FrameSnapshot } from '@vim3d/core';
+import type { FrameSnapshot } from '@constructive-3d/core';
 
 import type { DemoFrames } from './DemoFrames';
 

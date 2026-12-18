@@ -280,7 +280,7 @@ test('loads Wavegrid data without hoisting definitions from foreign scopes', () 
     context: 'wavegrid', category: 'test', name: 'wrapper',
     graph: { nodes: [], edges: [], definitions: [lightMap] }
   });
-  stored.definitions!.push(...['media', 'vim3d'].map((context, index) => ({
+  stored.definitions!.push(...['media', 'c3d'].map((context, index) => ({
     context, category: 'test', name: 'wrapper',
     graph: {
       nodes: [{ name: 'asset', type: 'test:asset' }], edges: [],
@@ -383,7 +383,7 @@ test('keeps edge-free sections, reads alongside foreign roots, and rejects malfo
   if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));
   expect(graph.nodes.map(node => node.name)).toEqual(['out', 'plugins', 'rig', 'show']);
   expect(graph.nodes.every(node => node.edges?.length === 0)).toBe(true);
-  graph.nodes.push({ name: 'obj', type: 'vim3d:context', nodes: [], edges: [] });
+  graph.nodes.push({ name: 'obj', type: 'c3d:context', nodes: [], edges: [] });
   expect(fromStorageGraph(graph)).toStrictEqual({ project: minimal });
   const metadata = graph.nodes.find(node => node.name === 'rig')!.nodes!.find(node => node.name === 'project')!;
   metadata.props!.push({ name: 'name', value: 'duplicate' });

@@ -3,9 +3,9 @@ import { webcrypto } from 'node:crypto';
 import type { Graph, Node } from '@fbp/spec';
 import schema from '@fbp/spec/graph.schema.json';
 import {
-  compileScene, evaluateFrame, type ExtensionContextDefinition, type Result, serializeStorageGraph as serializeVim3dStorageGraph,
-  toStorageGraph as toVim3dStorageGraph
-} from '@vim3d/core';
+  compileScene, evaluateFrame, type ExtensionContextDefinition, type Result, serializeStorageGraph as serializeC3dStorageGraph,
+  toStorageGraph as toC3dStorageGraph
+} from '@constructive-3d/core';
 import type { SceneFileV1 } from '@wavegrid/scene';
 import type { ProjectFile } from '@wavegrid/settings';
 import Ajv from 'ajv';
@@ -46,11 +46,12 @@ function value<T>(result: Result<T>): T {
 }
 
 function compile(view = '') {
-  return value(compileScene({ path: 'show.vim3d', text: [
+  return value(compileScene({ path: 'show.c3d', text: [
+    'use @constructive-3d/core',
     'add channel', 'name ramp', 'expr /ch/ramp "2"',
     'add geo', 'name hero', 'expr /obj/hero/ty "ch(\'/ch/ramp/value\')"',
-    'node /geo/box geo:box', 'connect /geo/box/geometry /obj/hero/geometry',
-    'node /audio/mic audio:mic', view
+    'add /geo/box geo:c3d::box', 'connect /geo/box/geometry /obj/hero/geometry',
+    'add /audio/mic audio:c3d::mic', view
   ].join('\n') }));
 }
 
@@ -63,20 +64,9 @@ function reverseNodes(nodes: Node[]): Node[] {
   }));
 }
 
-function useLegacyVim3dTypes(graph: Graph): Graph {
-  function legacy(node: Node): Node {
-    return {
-      ...node,
-      type: /^core:(subnet|graphInput|graphOutput)$/.test(node.type) ? node.type.slice(5) : node.type,
-      ...(node.nodes && { nodes: node.nodes.map(legacy) })
-    };
-  }
-  return { ...graph, nodes: graph.nodes.map(node => node.context === 'vim3d' ? legacy(node) : node) };
-}
-
-test('one graph restores both source documents and the compiled Vim3D scene', () => {
-  const vim3d = compile();
-  const graph = JSON.parse(serializeStorageGraph(toCombinedStorageGraph({ project, scene, vim3d }))) as Graph;
+test('one graph restores both source documents and the compiled Constructive 3D scene', () => {
+  const c3d = compile();
+  const graph = JSON.parse(serializeStorageGraph(toCombinedStorageGraph({ project, scene, c3d }))) as Graph;
   if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));
   expect(graph).not.toHaveProperty('version');
   expect(graph.nodes.map(({ name }) => name)).toEqual(['@scene', 'audio', 'ch', 'geo', 'obj', 'out', 'plugins', 'rig', 'show']);
@@ -86,14 +76,14 @@ test('one graph restores both source documents and the compiled Vim3D scene', ()
   const decoded = value(fromCombinedStorageGraph(graph));
   expect(decoded.project).toStrictEqual(project);
   expect(decoded.scene).toStrictEqual(scene);
-  expect(value(evaluateFrame(decoded.vim3d, 0))).toEqual(value(evaluateFrame(vim3d, 0)));
-  expect(serializeVim3dStorageGraph(toVim3dStorageGraph(decoded.vim3d))).toBe(serializeVim3dStorageGraph(toVim3dStorageGraph(vim3d)));
+  expect(value(evaluateFrame(decoded.c3d, 0))).toEqual(value(evaluateFrame(c3d, 0)));
+  expect(serializeC3dStorageGraph(toC3dStorageGraph(decoded.c3d))).toBe(serializeC3dStorageGraph(toC3dStorageGraph(c3d)));
   expect(serializeStorageGraph(toCombinedStorageGraph(decoded))).toBe(serializeStorageGraph(graph));
 });
 
-test('Vim3D emits FBP 2.0 structural types and the combined reader still accepts bare types', () => {
-  const vim3d = compile();
-  const native = toVim3dStorageGraph(vim3d);
+test('Constructive 3D emits namespaced FBP structural types', () => {
+  const c3d = compile();
+  const native = toC3dStorageGraph(c3d);
   if (!validate(native)) throw new Error(JSON.stringify(validate.errors));
   expect(native.nodes.find(node => node.name === 'ch')).toMatchObject({
     type: 'core:subnet', nodes: expect.arrayContaining([expect.objectContaining({ type: 'core:graphOutput' })])
@@ -101,16 +91,14 @@ test('Vim3D emits FBP 2.0 structural types and the combined reader still accepts
   expect(native.nodes.find(node => node.name === 'obj')).toMatchObject({
     type: 'core:subnet', nodes: expect.arrayContaining([expect.objectContaining({ type: 'core:graphInput' })])
   });
-  const modern = toCombinedStorageGraph({ project, scene, vim3d });
-  const legacy = useLegacyVim3dTypes(modern);
-  expect(validate(legacy)).toBe(false);
-  const restored = value(fromCombinedStorageGraph(legacy));
-  expect(toCombinedStorageGraph(restored)).toEqual(modern);
+  const combined = toCombinedStorageGraph({ project, scene, c3d });
+  const restored = value(fromCombinedStorageGraph(combined));
+  expect(toCombinedStorageGraph(restored)).toEqual(combined);
 });
 
-test('canonical bytes and SHA-256 ignore graph reordering and Vim3D view state', async () => {
+test('canonical bytes and SHA-256 ignore graph reordering but include the authored view', async () => {
   if (!globalThis.crypto) Object.defineProperty(globalThis, 'crypto', { value: webcrypto });
-  const graph = toCombinedStorageGraph({ project, vim3d: compile() });
+  const graph = toCombinedStorageGraph({ project, c3d: compile() });
   const reorderedGraph: Graph = {
     ...graph,
     nodes: reverseNodes(graph.nodes),
@@ -126,8 +114,8 @@ test('canonical bytes and SHA-256 ignore graph reordering and Vim3D view state',
   expect(digest).toMatch(/^[a-f0-9]{64}$/);
   expect(serializeStorageGraph(reorderedGraph)).toBe(serializeStorageGraph(graph));
   expect(await hashStorageGraph(reorderedGraph)).toBe(digest);
-  expect(await hashStorageGraph(toCombinedStorageGraph({ project, vim3d: compile('view camera Cam0') }))).toBe(digest);
-  expect(await hashStorageGraph(toCombinedStorageGraph({ project: { ...project, looks: [] }, vim3d: compile() }))).not.toBe(digest);
+  expect(await hashStorageGraph(toCombinedStorageGraph({ project, c3d: compile('view camera Cam0') }))).not.toBe(digest);
+  expect(await hashStorageGraph(toCombinedStorageGraph({ project: { ...project, looks: [] }, c3d: compile() }))).not.toBe(digest);
 });
 
 test('combined graphs keep asset definitions at the root and hash them independently of declaration order', async () => {
@@ -136,7 +124,7 @@ test('combined graphs keep asset definitions at the root and hash them independe
     title: 'Pattern', controls: [{ type: 'toggle' as const, param: 'enabled', default: false }]
   } }];
   const withMaps = { ...project, lightMaps: [{ name: 'house', numCannons: 2, gridColumns: 2, physicalLights: [1, 0] }] };
-  const graph = toCombinedStorageGraph({ project: withMaps, cards, vim3d: compile() });
+  const graph = toCombinedStorageGraph({ project: withMaps, cards, c3d: compile() });
   if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));
   const digest = await hashStorageGraph(graph);
   const definitions = graph.definitions!;
@@ -154,9 +142,9 @@ test('combined graphs keep asset definitions at the root and hash them independe
 });
 
 test('a separate provider owns its roots, and colliding root names are rejected', () => {
-  const waveAndVim = toCombinedStorageGraph({ project, vim3d: compile() });
+  const combined = toCombinedStorageGraph({ project, c3d: compile() });
   const additional = { context: 'media', nodes: [{ name: 'assets', type: 'core:subnet', nodes: [] }], edges: [] };
-  const fragments = ['wavegrid', 'vim3d'].map(context => ({ ...selectStorageGraph(waveAndVim, context), context }));
+  const fragments = ['wavegrid', 'constructive-3d'].map(context => ({ ...selectStorageGraph(combined, context), context }));
   const combined = composeStorageGraphs(project.name, ...fragments, additional);
   expect(selectStorageGraph(combined, 'media').nodes.map(({ name }) => name)).toEqual(['assets']);
   expect(value(fromCombinedStorageGraph(combined)).project).toStrictEqual(project);
@@ -167,7 +155,7 @@ test('a separate provider owns its roots, and colliding root names are rejected'
 
 test('decodes combined storage with a Wavegrid definition nested under another provider', () => {
   const withMaps = { ...project, lightMaps: [{ name: 'house', numCannons: 2, gridColumns: 2, physicalLights: [1, 0] }] };
-  const graph = toCombinedStorageGraph({ project: withMaps, vim3d: compile() });
+  const graph = toCombinedStorageGraph({ project: withMaps, c3d: compile() });
   const lightMap = graph.definitions!.find(definition => definition.context === 'wavegrid' && definition.name === 'light-map')!;
   graph.definitions = graph.definitions!.filter(definition => definition !== lightMap);
   graph.definitions.push({
@@ -177,14 +165,14 @@ test('decodes combined storage with a Wavegrid definition nested under another p
   expect(value(fromCombinedStorageGraph(graph)).project).toStrictEqual(withMaps);
 });
 
-test('a blank Vim3D scene keeps all four roots, including unused contexts', () => {
-  const vim3d = value(compileScene({ path: 'blank.vim3d', text: '' }));
-  const graph = toCombinedStorageGraph({ project, vim3d });
-  const fragment = selectStorageGraph(graph, 'vim3d');
+test('a blank Constructive 3D scene keeps all four roots, including unused contexts', () => {
+  const c3d = value(compileScene({ path: 'blank.c3d', text: '' }));
+  const graph = toCombinedStorageGraph({ project, c3d });
+  const fragment = selectStorageGraph(graph, 'constructive-3d');
   expect(fragment.nodes.map(({ name }) => name)).toEqual(['@scene', 'audio', 'ch', 'geo', 'obj']);
   for (const name of ['audio', 'ch', 'geo']) {
     expect(fragment.nodes.find(node => node.name === name)).toEqual({
-      name, type: 'core:subnet', context: 'vim3d', nodes: [], edges: []
+      name, type: 'core:subnet', context: 'constructive-3d', nodes: [], edges: []
     });
   }
   expect(fragment.nodes.find(node => node.name === 'obj')?.nodes).toEqual([
@@ -193,29 +181,29 @@ test('a blank Vim3D scene keeps all four roots, including unused contexts', () =
   expect(serializeStorageGraph(toCombinedStorageGraph(value(fromCombinedStorageGraph(graph))))).toBe(serializeStorageGraph(graph));
 });
 
-test('namespaces a colliding Vim3D extension root and its root edges without changing the scene', () => {
+test('namespaces a colliding Constructive 3D extension root and its root edges without changing the scene', () => {
   const show: ExtensionContextDefinition = {
     name: 'show', stage: 'evaluate',
     nodeTypes: [{
-      type: 'cue:test', props: [], inputs: [{ name: 'level', type: 'number' }], outputs: [],
+      type: 'cue::test', props: [], inputs: [{ name: 'level', type: 'number' }], outputs: [],
       evaluate: () => ({})
     }]
   };
   const options = { contexts: [show] };
-  const vim3d = value(compileScene({ path: 'cues.vim3d', text: [
+  const c3d = value(compileScene({ path: 'cues.c3d', text: [
     'add channel', 'name ramp', 'expr /ch/ramp "2"',
-    'node /show/cue cue:test', 'connect /ch/ramp/value /show/cue/level'
+    'add /show/cue cue::test', 'connect /ch/ramp/value /show/cue/level'
   ].join('\n') }, options));
-  const graph = toCombinedStorageGraph({ project, vim3d });
+  const graph = toCombinedStorageGraph({ project, c3d });
   expect(graph.nodes).toEqual(expect.arrayContaining([
     expect.objectContaining({ name: 'show', context: 'wavegrid' }),
-    expect.objectContaining({ name: 'vim3d:show', context: 'vim3d' })
+    expect.objectContaining({ name: 'c3d:show', context: 'constructive-3d' })
   ]));
   expect(graph.edges).toContainEqual({
-    src: { node: 'ch', port: 'ramp/value' }, dst: { node: 'vim3d:show', port: 'ch/ramp/value' }
+    src: { node: 'ch', port: 'ramp/value' }, dst: { node: 'c3d:show', port: 'ch/ramp/value' }
   });
   const restored = value(fromCombinedStorageGraph(graph, options));
-  expect(serializeVim3dStorageGraph(toVim3dStorageGraph(restored.vim3d))).toBe(serializeVim3dStorageGraph(toVim3dStorageGraph(vim3d)));
+  expect(serializeC3dStorageGraph(toC3dStorageGraph(restored.c3d))).toBe(serializeC3dStorageGraph(toC3dStorageGraph(c3d)));
   expect(fromCombinedStorageGraph(graph)).toMatchObject({
     diagnostics: [{ code: 'invalid-storage-graph', message: 'Missing host context /show' }]
   });
@@ -226,41 +214,40 @@ test('restores without unused host extensions and retains their empty lists for 
   const reporter: ExtensionContextDefinition = {
     name: 'reporter', stage: 'output',
     nodeTypes: [{
-      type: 'reporter:watch', props: [], inputs: [], outputs: [{ name: 'hasMedia', type: 'boolean' }],
+      type: 'reporter::watch', props: [], inputs: [], outputs: [{ name: 'hasMedia', type: 'boolean' }],
       evaluate: ({ snapshot }) => ({ hasMedia: Array.isArray(snapshot?.contexts?.media) })
     }]
   };
   const options = { contexts: [media, reporter] };
-  const vim3d = value(compileScene({ path: 'output.vim3d', text: 'node /reporter/watch reporter:watch' }, options));
-  const graph = toCombinedStorageGraph({ project, vim3d });
-  expect(graph.nodes).toContainEqual({ name: 'media', type: 'core:subnet', context: 'vim3d', nodes: [], edges: [] });
+  const c3d = value(compileScene({ path: 'output.c3d', text: 'add /reporter/watch reporter::watch' }, options));
+  const graph = toCombinedStorageGraph({ project, c3d });
+  expect(graph.nodes).toContainEqual({ name: 'media', type: 'core:subnet', context: 'constructive-3d', nodes: [], edges: [] });
   const restored = value(fromCombinedStorageGraph(graph, { contexts: [reporter] }));
-  const frame = value(evaluateFrame(restored.vim3d, 0));
+  const frame = value(evaluateFrame(restored.c3d, 0));
   expect(frame.contexts?.media).toEqual([]);
   expect(frame.contexts?.reporter[0].outputs).toEqual({ hasMedia: true });
   expect(toCombinedStorageGraph(restored)).toEqual(graph);
-  expect(toCombinedStorageGraph(value(fromCombinedStorageGraph(useLegacyVim3dTypes(graph), { contexts: [reporter] })))).toEqual(graph);
   expect(toCombinedStorageGraph(value(fromCombinedStorageGraph(graph, options)))).toEqual(graph);
 });
 
-test('round-trips Vim3D 0.5 world settings and geo:extrude through combined storage', () => {
-  const vim3d = value(compileScene({ path: 'world.vim3d', text: [
+test('round-trips Constructive 3D world settings and extruded geometry through combined storage', () => {
+  const c3d = value(compileScene({ path: 'world.c3d', text: [
     'world origin 37.7793 -122.4193 15',
     'world datetime 2026-06-21T19:00:00Z',
     'world sky on',
     'world sun on',
     'add geo',
     'name Pavilion',
-    'node /geo/foot geo:extrude',
+    'add /geo/foot geo:c3d::extrude',
     'set footprint [[0,0],[4,0],[4,3],[0,3]]',
     'set height 5',
     'connect /geo/foot/geometry /obj/Pavilion/geometry'
   ].join('\n') }));
-  const graph = JSON.parse(serializeStorageGraph(toCombinedStorageGraph({ project, scene, vim3d }))) as Graph;
+  const graph = JSON.parse(serializeStorageGraph(toCombinedStorageGraph({ project, scene, c3d }))) as Graph;
   if (!validate(graph)) throw new Error(JSON.stringify(validate.errors));
   const decoded = value(fromCombinedStorageGraph(graph));
-  expect(decoded.vim3d.world).toEqual(vim3d.world);
-  expect(value(evaluateFrame(decoded.vim3d, 0))).toEqual(value(evaluateFrame(vim3d, 0)));
+  expect(decoded.c3d.world).toEqual(c3d.world);
+  expect(value(evaluateFrame(decoded.c3d, 0))).toEqual(value(evaluateFrame(c3d, 0)));
 });
 
 test('canonicalizes definition graphs recursively before serializing or hashing', async () => {

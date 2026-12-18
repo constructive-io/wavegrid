@@ -1,26 +1,27 @@
-import { compileScene, evaluateFrame } from '@vim3d/core';
-import { Vim3DThreeScene } from '@vim3d/threejs';
-import { parseVim3dScene } from '@wavegrid/vim3d';
+import { compileScene, evaluateFrame } from '@constructive-3d/core';
+import { Constructive3DThreeScene } from '@constructive-3d/threejs';
+import { parseC3dScene } from '@wavegrid/constructive-3d';
 import { Mesh, MeshPhongMaterial } from 'three';
 
 import { createDemoFrameLoader } from '../src/scene/DemoFrameLoader';
 import { evaluateDemoFrames } from '../src/scene/DemoFrames';
 import { DemoPlayer } from '../src/scene/DemoPlayer';
 import { readSelectedScene } from '../src/scene/SceneSource';
-import { createVim3dSceneSource } from '../src/scene/Vim3dScene';
+import { createC3dSceneSource } from '../src/scene/C3dScene';
 
-const entry = 'preview.vim3d';
+const entry = 'preview.c3d';
 const files = {
   [entry]: `# Animated preview
+use @constructive-3d/core
 include stage.inc
 load channel levels.json
 name Levels
-node /ch/Envelope ch:lag
+add /ch/Envelope ch:lag
 set lagUp 0.08
 set lagDown 0.16
 connect /ch/Levels/level /ch/Envelope/value
 expr /obj/Signal/diffr "ch('/ch/Envelope')"
-node /ch/Move ch:spring
+add /ch/Move ch:spring
 set stiffness 64
 set damping 16
 expr /ch/Move/value "6 * clamp(floor($F / 40), 0, 2)"
@@ -46,7 +47,7 @@ name Signal
 const request = { entry, files };
 
 test('core evaluates a quoted expression-like object name as a literal path', () => {
-  const compiled = compileScene({ path: 'literal.vim3d', text: 'add cube\nname "ch(1)"\n' });
+  const compiled = compileScene({ path: 'literal.c3d', text: 'add cube\nname "ch(1)"\n' });
   if ('diagnostics' in compiled) throw new Error(JSON.stringify(compiled.diagnostics));
   const frame = evaluateFrame(compiled.value, 0);
   if ('diagnostics' in frame) throw new Error(JSON.stringify(frame.diagnostics));
@@ -67,7 +68,7 @@ test('evaluates all 120 frames with the authored camera and included geometry', 
 
 test('scrubbing and restarting produce the same rendered material and geometry as playback', () => {
   const playback = structuredClone(evaluateDemoFrames(request));
-  const view = new Vim3DThreeScene();
+  const view = new Constructive3DThreeScene();
   const player = new DemoPlayer(playback, frame => view.applyFrameSnapshot(frame));
   try {
     const head = view.getObject('/obj/Beacon') as Mesh<never, MeshPhongMaterial>;
@@ -111,8 +112,9 @@ test('reads the view camera from the scene', () => {
   expect(evaluateDemoFrames({ entry, files: { [entry]: text } }).camera).toBe('/obj/Alternate');
 });
 
-test('evaluates and renders Vim3D 0.5 world and geo:extrude scenes', () => {
+test('evaluates and renders Constructive 3D world settings and extruded geometry', () => {
   const text = [
+    'use @constructive-3d/core',
     'world origin 37.7793 -122.4193 15',
     'world datetime 2026-06-21T19:00:00Z',
     'world sky on',
@@ -122,7 +124,7 @@ test('evaluates and renders Vim3D 0.5 world and geo:extrude scenes', () => {
     'view camera Overview',
     'add geo',
     'name Pavilion',
-    'node /geo/foot geo:extrude',
+    'add /geo/foot geo:c3d::extrude',
     'set footprint [[0,0],[4,0],[4,3],[0,3]]',
     'set height 5',
     'connect /geo/foot/geometry /obj/Pavilion/geometry'
@@ -132,7 +134,7 @@ test('evaluates and renders Vim3D 0.5 world and geo:extrude scenes', () => {
   expect(first.world).toMatchObject({ sky: true, sunLight: true, origin: { lat: 37.7793, lon: -122.4193, elevation: 15 } });
   expect(first.world?.sun?.elevation).toBeGreaterThan(0);
 
-  const view = new Vim3DThreeScene();
+  const view = new Constructive3DThreeScene();
   try {
     view.applyFrameSnapshot(first);
     const pavilion = view.getObject('/obj/Pavilion');
@@ -170,20 +172,20 @@ test('loaded channels are smoothed and a timed material edit holds until reset',
 });
 
 test('the picker uses the static importer for an animated entry', async () => {
-  const staticSource = createVim3dSceneSource(async ({ entry, files, metadata }) =>
-    parseVim3dScene(entry, { readFile: path => files.get(path) ?? null, metadata })
+  const staticSource = createC3dSceneSource(async ({ entry, files, metadata }) =>
+    parseC3dScene(entry, { readFile: path => files.get(path) ?? null, metadata })
   );
-  const selected = {
-    name: entry, arrayBuffer: async () => new TextEncoder().encode(files[entry]).buffer
-  } as File;
-  await expect(readSelectedScene([staticSource], [selected])).rejects.toThrow(
-    `${entry}:2: include is version 2`
+  const selected = Object.entries(files).map(([name, contents]) => ({
+    name, arrayBuffer: async () => new TextEncoder().encode(contents).buffer
+  } as File));
+  await expect(readSelectedScene([staticSource], selected)).rejects.toThrow(
+    `${entry}:10: 'expr' is not a command`
   );
 });
 
 test('keeps the original filename and line in core diagnostics', () => {
   expect(() => evaluateDemoFrames({ entry, files: { [entry]: files[entry] } })).toThrow(
-    `${entry}:2: include: no file 'stage.inc'`
+    `${entry}:3: include: no file 'stage.inc'`
   );
 });
 

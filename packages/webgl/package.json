@@ -11,14 +11,14 @@
     "test": "jest --passWithNoTests"
   },
   "dependencies": {
-    "@vim3d/core": "0.13.1",
-    "@vim3d/threejs": "0.14.0",
+    "@constructive-3d/core": "0.25.0",
+    "@constructive-3d/threejs": "0.29.0",
     "@wavegrid/fixture-bindings": "workspace:*",
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/scene": "workspace:*",
     "@wavegrid/scene-viewer": "workspace:*",
     "@wavegrid/tablet-controller": "workspace:*",
-    "@wavegrid/vim3d": "workspace:*",
+    "@wavegrid/constructive-3d": "workspace:*",
     "three": "^0.170.0"
   },
   "devDependencies": {

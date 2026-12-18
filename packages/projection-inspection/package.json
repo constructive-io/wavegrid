@@ -1,7 +1,7 @@
 {
   "name": "@wavegrid/projection-inspection",
   "version": "0.1.0",
-  "description": "Offline projection issue evidence for Vim3D scenes",
+  "description": "Offline projection issue evidence for Constructive 3D scenes",
   "main": "index.js",
   "module": "esm/index.js",
   "types": "index.d.ts",
@@ -19,6 +19,6 @@
     "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src",
     "test": "jest"
   },
-  "dependencies": { "@vim3d/core": "0.13.1" },
+  "dependencies": { "@constructive-3d/core": "0.25.0" },
   "devDependencies": { "makage": "^0.3.0" }
 }

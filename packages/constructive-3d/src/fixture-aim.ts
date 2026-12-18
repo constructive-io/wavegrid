@@ -1,6 +1,6 @@
 import {
   aimForClearance, type AimForClearanceOptions, type AimForClearanceResult
-} from '@vim3d/core';
+} from '@constructive-3d/core';
 import { DEFAULT_TARGET_CLEARANCE_M, type FixtureAim } from '@wavegrid/scene';
 
 type SceneTarget = { x: number; z: number };

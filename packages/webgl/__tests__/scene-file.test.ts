@@ -82,7 +82,7 @@ describe('Wavegrid scene files', () => {
     for (const name of ['show.wavegrid', 'show.json']) {
       expect((await readScene(sources, name, project)).name).toBe('Project');
     }
-    expect(() => readScene(sources, 'show.vim3d', '')).toThrow('Unsupported scene file format');
+    expect(() => readScene(sources, 'show.c3d', '')).toThrow('Unsupported scene file format');
   });
 
   it('uses the logical layout to place fixtures when a scene only supplies a preset', () => {

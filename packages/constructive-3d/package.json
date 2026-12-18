@@ -1,7 +1,7 @@
 {
-  "name": "@wavegrid/vim3d",
+  "name": "@wavegrid/constructive-3d",
   "version": "0.6.0",
-  "description": "Renderer-independent Vim3D scene conversion for Wavegrid",
+  "description": "Renderer-independent Constructive 3D scene conversion for Wavegrid",
   "main": "index.js",
   "module": "esm/index.js",
   "types": "index.d.ts",
@@ -13,7 +13,7 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/constructive-io/wavegrid",
-    "directory": "packages/vim3d"
+    "directory": "packages/constructive-3d"
   },
   "scripts": {
     "clean": "makage clean",
@@ -24,8 +24,8 @@
     "test": "jest --passWithNoTests"
   },
   "dependencies": {
-    "@vim3d/core": "0.13.1",
-    "@vim3d/parser": "0.3.0",
+    "@constructive-3d/core": "0.25.0",
+    "@constructive-3d/parser": "0.11.0",
     "@wavegrid/scene": "workspace:*"
   },
   "devDependencies": {

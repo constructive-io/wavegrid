@@ -1,4 +1,4 @@
-import { compileScene, type Diagnostic, evaluateFrame, type FrameSnapshot, type GeometrySnapshot } from '@vim3d/core';
+import { compileScene, type Diagnostic, evaluateFrame, type FrameSnapshot, type GeometrySnapshot } from '@constructive-3d/core';
 
 export interface DemoFrameRequest {
   entry: string;
