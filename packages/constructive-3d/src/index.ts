@@ -128,6 +128,7 @@ export function parseC3dScene(path: string, {
   const geometry: Geometry[] = [];
   let geometrySequence = 0;
   const names = new Map<string, Entity>([['Cam0', initial]]);
+  const explicitlyNamed = new Set<Entity>();
   const parenting: { childName: string; parentName: string; source: ExpandedLine }[] = [];
 
   function requireCurrent<T extends Entity['kind']>(kind: T): Extract<Entity, { kind: T }> {
@@ -196,6 +197,7 @@ export function parseC3dScene(path: string, {
         current.node.name = name;
       }
       names.set(name, current);
+      explicitlyNamed.add(current);
       return;
     }
     case 'position':
@@ -302,7 +304,10 @@ export function parseC3dScene(path: string, {
 
   const base = { wavegrid: 'scene', version: 1, name: metadata?.name, layout: metadata?.layout, environment: metadata?.environment };
   const layout = metadata && parseSceneFile(base).layout;
-  const fixtureMarkers = layout ? layout.fixtures.map(({ label }) => names.get(label)) : [];
+  const fixtureMarkers = layout ? layout.fixtures.map(({ label }) => {
+    const entity = names.get(label);
+    return entity && explicitlyNamed.has(entity) ? entity : undefined;
+  }) : [];
   let fixturePositions: Vector3[] | undefined;
   if (layout && fixtureMarkers.some(Boolean)) {
     fixturePositions = fixtureMarkers.map((entity, i) => {

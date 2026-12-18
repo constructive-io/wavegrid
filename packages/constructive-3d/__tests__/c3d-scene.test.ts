@@ -161,6 +161,21 @@ test.each(['load asset.obj', 'add light', 'at 2 add cube', 'view bgcolor 0 0 0',
   command => expect(() => convert(`${command}\n`)).toThrow('demo.c3d:1: Unsupported Constructive 3D construct')
 );
 
+test('matches generated-looking fixture labels only to explicitly named geometry', () => {
+  const metadata = {
+    name: 'Preview',
+    layout: { kind: 'fixtures' as const, fixtures: [{ x: 0, y: 0, label: 'geo1' }] }
+  };
+  const text = 'add geo\nselect /obj/geo1\nposition 1 2 3\n';
+  const unnamed = parseC3dScene('demo.c3d', { readFile: () => text, metadata });
+  expect(unnamed.fixturePositions).toBeUndefined();
+  expect(unnamed.nodes).toMatchObject([{ name: 'geo1', position: [1, 2, 3] }]);
+
+  const named = parseC3dScene('demo.c3d', { readFile: () => text + 'name geo1\n', metadata });
+  expect(named.fixturePositions).toEqual([[1, 2, 3]]);
+  expect(named.nodes).toEqual([]);
+});
+
 test('matches static markers to the fixture order in companion metadata', () => {
   const root = 'two-frames.c3d';
   const text = `add geo
