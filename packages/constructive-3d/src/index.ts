@@ -1,4 +1,5 @@
-import { check, expand, type ExpandedLine, findCommand, type ParseOptions, type Problem } from '@vim3d/parser';
+import { CORE_LIBRARY } from '@constructive-3d/core';
+import { check, expand, type ExpandedLine, findCommand, type ParseOptions, type Problem } from '@constructive-3d/parser';
 import { type ParsedSceneContent, type ParsedSceneFile, parseSceneContent, parseSceneFile, type SceneFileV1, type SceneNode, type SceneView, type Vector3 } from '@wavegrid/scene';
 
 export type { AimForClearance, AimForClearanceInput, AimForClearanceResult, ResolvedFixtureAim, ResolveFixtureAimOptions } from './fixture-aim';
@@ -10,7 +11,7 @@ interface Geometry {
   kind: 'geometry';
   node: SceneNode;
   basis: Basis;
-  parents: Set<Geometry>;
+  parent?: Geometry;
   material?: SceneNode;
 }
 interface Camera {
@@ -36,7 +37,7 @@ function newCamera(name: string): Camera {
 function newGeometry(shape?: Mesh['shape'], position?: Vector3): Geometry {
   const material = shape ? { position, mesh: { shape, color: 0xcccccc, doubleSided: shape.kind === 'ring' } } : undefined;
   return {
-    kind: 'geometry', basis: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], material, parents: new Set(),
+    kind: 'geometry', basis: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], material,
     node: { position: [0, 0, 0], scale: [1, 1, 1], children: material ? [material] : [] }
   };
 }
@@ -84,7 +85,7 @@ function ring(args: string[]): Geometry {
   return newGeometry({ kind: 'ring', innerRadius: x - halfWidth, outerRadius: x + halfWidth });
 }
 
-export interface Vim3dSceneOptions extends ParseOptions {
+export interface C3dSceneOptions extends ParseOptions {
   metadata?: Pick<SceneFileV1, 'name' | 'layout' | 'environment'>;
   maxInstantiatedNodes?: number;
 }
@@ -93,7 +94,7 @@ function enforceNodeBudget(path: string, roots: SceneNode[], limit: number): voi
   let count = roots.length;
   const checkCount = () => {
     if (count > limit) {
-      throw new Error(`${decode(path)}: Vim3D scene exceeds the limit of ${limit} instantiated nodes.`);
+      throw new Error(`${decode(path)}: Constructive 3D scene exceeds the limit of ${limit} instantiated nodes.`);
     }
   };
   checkCount();
@@ -106,16 +107,16 @@ function enforceNodeBudget(path: string, roots: SceneNode[], limit: number): voi
   }
 }
 
-export function parseVim3dScene(path: string, options: Vim3dSceneOptions & { metadata: NonNullable<Vim3dSceneOptions['metadata']> }): ParsedSceneFile;
-export function parseVim3dScene(path: string, options: Vim3dSceneOptions): ParsedSceneContent | ParsedSceneFile;
-export function parseVim3dScene(path: string, {
+export function parseC3dScene(path: string, options: C3dSceneOptions & { metadata: NonNullable<C3dSceneOptions['metadata']> }): ParsedSceneFile;
+export function parseC3dScene(path: string, options: C3dSceneOptions): ParsedSceneContent | ParsedSceneFile;
+export function parseC3dScene(path: string, {
   readFile, metadata, maxInstantiatedNodes = DEFAULT_MAX_INSTANTIATED_NODES
-}: Vim3dSceneOptions): ParsedSceneContent | ParsedSceneFile {
+}: C3dSceneOptions): ParsedSceneContent | ParsedSceneFile {
   if (!Number.isSafeInteger(maxInstantiatedNodes) || maxInstantiatedNodes < 1) {
     throw new Error('maxInstantiatedNodes must be a positive safe integer.');
   }
-  const options = { readFile };
-  const problems = check(path, options);
+  const options = { readFile, expandDirectives: true, reservedCommands: ['parent'] };
+  const problems = check(path, options).filter(({ message }) => message !== "'parent' is not a command");
   if (problems.length) throw new Error(problems.map(diagnostic).join('\n'));
   const { lines, problems: expansionProblems } = expand(path, options);
   if (expansionProblems.length) throw new Error(expansionProblems.map(diagnostic).join('\n'));
@@ -125,7 +126,10 @@ export function parseVim3dScene(path: string, {
   let current: Entity | undefined;
   const cameras = [initial];
   const geometry: Geometry[] = [];
+  let geometrySequence = 0;
   const names = new Map<string, Entity>([['Cam0', initial]]);
+  const explicitlyNamed = new Set<Entity>();
+  const parenting: { childName: string; parentName: string; source: ExpandedLine }[] = [];
 
   function requireCurrent<T extends Entity['kind']>(kind: T): Extract<Entity, { kind: T }> {
     if (current?.kind !== kind) throw new Error(`Select a ${kind} first.`);
@@ -133,14 +137,14 @@ export function parseVim3dScene(path: string, {
   }
 
   function find(name: string): Entity {
-    const entity = names.get(name);
+    const entity = names.get(name.startsWith('/obj/') ? name.slice('/obj/'.length) : name);
     if (!entity) throw new Error(`Unknown object "${name}".`);
     return entity;
   }
 
-  function execute({ words }: ExpandedLine): void {
-    const [command, ...args] = words.map(decode);
-    const unsupported = () => new Error(`Unsupported Vim3D construct: ${command}${args.length ? ' ' + args[0] : ''}.`);
+  function execute(source: ExpandedLine): void {
+    const [command, ...args] = source.words.map(decode);
+    const unsupported = () => new Error(`Unsupported Constructive 3D construct: ${command}${args.length ? ' ' + args[0] : ''}.`);
     function numbers(): number[] {
       const result = args.map(Number);
       if (!result.every(Number.isFinite)) throw new Error('Expected finite decimal numbers.');
@@ -150,10 +154,13 @@ export function parseVim3dScene(path: string, {
       const [x, y, z] = numbers();
       return [x, y, z];
     }
-    switch (findCommand(command)?.name) {
+    switch (findCommand(command)?.name ?? command) {
     case 'strict':
       return;
-    case 'add':
+    case 'use':
+      if (args.length === 1 && args[0] === CORE_LIBRARY) return;
+      throw unsupported();
+    case 'add': {
       if (args[0] === 'cam' || args[0] === 'camera') {
         let cameraSequence = 0;
         while (names.has(`Cam${cameraSequence}`)) cameraSequence++;
@@ -167,8 +174,13 @@ export function parseVim3dScene(path: string, {
       else if (args[0] === 'geo') current = newGeometry();
       else if (args[0] === 'ring') current = ring(args.slice(1));
       else throw unsupported();
+      let name: string;
+      do name = `geo${++geometrySequence}`; while (names.has(name));
+      current.node.name = name;
+      names.set(name, current);
       geometry.push(current);
       return;
+    }
     case 's':
       current = find(args[0]);
       return;
@@ -185,6 +197,7 @@ export function parseVim3dScene(path: string, {
         current.node.name = name;
       }
       names.set(name, current);
+      explicitlyNamed.add(current);
       return;
     }
     case 'position':
@@ -241,21 +254,10 @@ export function parseVim3dScene(path: string, {
       camera.authored = true;
       return;
     }
-    case 'object': {
-      if (args[0] !== 'child' || args.length !== 3) throw unsupported();
-      const parent = find(args[1]), child = find(args[2]);
-      if (parent.kind !== 'geometry' || child.kind !== 'geometry') throw unsupported();
-      const ancestors = [parent];
-      const seen = new Set<Geometry>();
-      while (ancestors.length) {
-        const ancestor = ancestors.pop()!;
-        if (ancestor === child) throw new Error('Object parenting would form a cycle.');
-        if (seen.has(ancestor)) continue;
-        seen.add(ancestor);
-        for (const next of ancestor.parents) ancestors.push(next);
-      }
-      child.parents.add(parent);
-      parent.node.children!.push(child.node);
+    case 'parent': {
+      if (args.length !== 2) throw new Error('Expected parent CHILD PARENT.');
+      const [childName, parentName] = args;
+      parenting.push({ childName, parentName, source });
       return;
     }
     default:
@@ -263,28 +265,60 @@ export function parseVim3dScene(path: string, {
     }
   }
 
-  for (const line of lines) {
+  function atSource({ file, line }: ExpandedLine, run: () => void): void {
     try {
-      execute(line);
+      run();
     } catch (error) {
-      throw new Error(`${decode(line.file)}:${line.line}: ${(error as Error).message}`);
+      throw new Error(`${decode(file)}:${line}: ${(error as Error).message}`);
     }
+  }
+
+  for (const source of lines) atSource(source, () => execute(source));
+  const parentSources = new Map<Geometry, ExpandedLine>();
+  for (const { childName, parentName, source } of parenting) {
+    atSource(source, () => {
+      const child = find(childName), parent = parentName === '/obj' ? undefined : find(parentName);
+      if (child.kind !== 'geometry' || (parent && parent.kind !== 'geometry')) {
+        throw new Error(`Unsupported Constructive 3D construct: parent ${childName}.`);
+      }
+      child.parent = parent;
+      parentSources.delete(child);
+      parentSources.set(child, source);
+    });
+  }
+
+  const checked = new Set<Geometry>();
+  for (const child of [...parentSources.keys()].reverse()) {
+    const path = new Set<Geometry>();
+    for (let ancestor: Geometry | undefined = child; ancestor && !checked.has(ancestor); ancestor = ancestor.parent) {
+      if (path.has(ancestor)) {
+        atSource(parentSources.get(ancestor)!, () => { throw new Error('Object parenting would form a cycle.'); });
+      }
+      path.add(ancestor);
+    }
+    for (const ancestor of path) checked.add(ancestor);
+  }
+  for (const child of parentSources.keys()) {
+    child.parent?.node.children!.push(child.node);
   }
 
   const base = { wavegrid: 'scene', version: 1, name: metadata?.name, layout: metadata?.layout, environment: metadata?.environment };
   const layout = metadata && parseSceneFile(base).layout;
-  const fixtureMarkers = layout ? layout.fixtures.map(({ label }) => names.get(label)) : [];
+  const fixtureMarkers = layout ? layout.fixtures.map(({ label }) => {
+    const entity = names.get(label);
+    return entity && explicitlyNamed.has(entity) ? entity : undefined;
+  }) : [];
   let fixturePositions: Vector3[] | undefined;
   if (layout && fixtureMarkers.some(Boolean)) {
     fixturePositions = fixtureMarkers.map((entity, i) => {
-      if (entity?.kind !== 'geometry' || entity.material || entity.parents.size || entity.node.children!.length) {
+      if (entity?.kind !== 'geometry' || entity.material || entity.parent || entity.node.children!.length) {
         throw new Error(`Fixture "${layout.fixtures[i].label}" needs a top-level empty geometry marker.`);
       }
       return entity.node.position!;
     });
   }
   const nodes = geometry
-    .filter(object => !object.parents.size && !fixtureMarkers.includes(object))
+    .filter(object => !object.parent && !fixtureMarkers.includes(object))
     .map(object => object.node);
   enforceNodeBudget(path, nodes, maxInstantiatedNodes);
   const views = [active, ...cameras.filter(camera => camera !== active)]
@@ -293,5 +327,5 @@ export function parseVim3dScene(path: string, {
   const content = { nodes, camera: views.length ? views : undefined };
   return metadata
     ? parseSceneFile({ ...base, ...content, fixturePositions })
-    : parseSceneContent({ ...content, name: decode(path).split('/').pop()!.replace(/\.vim3d$/i, '') });
+    : parseSceneContent({ ...content, name: decode(path).split('/').pop()!.replace(/\.c3d$/i, '') });
 }

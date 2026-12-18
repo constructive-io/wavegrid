@@ -1,6 +1,6 @@
+import { resolveFixtureAim, type ResolveFixtureAimOptions } from '@wavegrid/constructive-3d';
 import type { Layout } from '@wavegrid/layout/client';
 import type { ParsedSceneContent, ParsedSceneFile, SceneEnvironment, SceneNode, SceneView } from '@wavegrid/scene';
-import { resolveFixtureAim, type ResolveFixtureAimOptions } from '@wavegrid/vim3d';
 
 import { type BeamFixture, DEFAULT_CONFIG, type InstallationConfig } from '../installation/BeamState';
 import { resolveInstallationPreview } from '../installation/ProjectLayout';

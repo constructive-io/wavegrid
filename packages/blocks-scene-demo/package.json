@@ -14,7 +14,7 @@
     "@wavegrid/blocks-scene": "workspace:*",
     "@wavegrid/scene": "workspace:*",
     "@wavegrid/scene-viewer": "workspace:*",
-    "@wavegrid/vim3d": "workspace:*",
+    "@wavegrid/constructive-3d": "workspace:*",
     "blocks-renderer": "^0.5.0",
     "blocks-schema": "^0.5.7",
     "react": "^19.1.0",

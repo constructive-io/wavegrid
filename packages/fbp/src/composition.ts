@@ -1,19 +1,19 @@
-import type { Graph } from '@fbp/spec';
 import {
-  hashStorageGraph as hashVim3dStorageGraph, serializeStorageGraph as serializeVim3dStorageGraph, type StorageGraph
-} from '@vim3d/core';
+  hashStorageGraph as hashC3dStorageGraph, serializeStorageGraph as serializeC3dStorageGraph, type StorageGraph
+} from '@constructive-3d/core';
+import type { Graph } from '@fbp/spec';
 
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 
 export type StorageFragment = DeepReadonly<Pick<Graph, 'nodes' | 'edges' | 'definitions'>> & { readonly context: string };
 
 export function serializeStorageGraph(graph: DeepReadonly<Graph>): string {
-  // Vim3D's serializer accepts canonical FBP data; its public signature narrows the context to 'vim3d'.
-  return serializeVim3dStorageGraph(graph as StorageGraph);
+  // Constructive 3D's serializer accepts canonical FBP data; its public signature narrows the context to 'constructive-3d'.
+  return serializeC3dStorageGraph(graph as StorageGraph);
 }
 
 export function hashStorageGraph(graph: DeepReadonly<Graph>): Promise<string> {
-  return hashVim3dStorageGraph(graph as StorageGraph);
+  return hashC3dStorageGraph(graph as StorageGraph);
 }
 
 export function composeStorageGraphs(name: string, ...fragments: StorageFragment[]): Graph {

@@ -3,15 +3,15 @@
 Simulation / scene evidence only. Not laser safety certification. This package
 does not change authored fixture directions or control hardware.
 
-Use `evaluateFixtureBeams(compiledScene, frame, isFixture)` to read Vim3D's
+Use `evaluateFixtureBeams(compiledScene, frame, isFixture)` to read Constructive 3D's
 world-space beam snapshots, excluding decorative beams and beams with no
 positive finite length. If your host
-loads a separate copy of Vim3D, pass its own `evaluateFrame` as the fourth
+loads a separate copy of Constructive 3D, pass its own `evaluateFrame` as the fourth
 argument so the same instance compiles and evaluates the scene. Pass each beam
 to `inspectProjection(beam, rules, inspectBeam)`; rules apply a margin to a
 layer across the full finite beam or a specified distance window. The result
 is JSON-serializable; `findingsGeoJson(reports, origin)` emits localized
-findings in WGS84 and `issueMarkerCommands(reports)` supplies a Vim3D overlay.
+findings in WGS84 and `issueMarkerCommands(reports)` supplies a Constructive 3D overlay.
 
 `InspectBeam` is an injected scene query. It reports object IDs, scene-space
 points and along-beam distances for intersections (including a hit at the
@@ -20,12 +20,12 @@ absent layers yield incomplete coverage, not a clear result. Positive margins
 also require a minimum-clearance sample. Building, aircraft and airspace
 results require a query with those modeled layers; no live data is loaded.
 
-`createVim3dQuery(field, options)` calls Vim3D's published `inspectBeam`.
+`createC3dQuery(field, options)` calls Constructive 3D's published `inspectBeam`.
 It translates scoped results back to
 full-beam distances, and accepts explicitly supplied building footprints
-for sampled intersection evidence. Vim3D reports a combined minimum rather
+for sampled intersection evidence. Constructive 3D reports a combined minimum rather
 than a building-only minimum, so a positive building margin still reports
-incomplete coverage. The optional `stepM` sets Vim3D's sampling step
+incomplete coverage. The optional `stepM` sets Constructive 3D's sampling step
 (10 m by default). Terrain contact locations are sampled beam stations;
 overlapping sampled contact intervals are combined across rule windows.
 Coverage describes the sampled stations, not a continuous cone. The envelope

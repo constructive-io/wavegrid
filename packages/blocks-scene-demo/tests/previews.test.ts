@@ -7,7 +7,7 @@ import { createPreviews } from '../src/previews';
 test('the two preview options retain the plaza and its camera, and only one includes the imported beacon', () => {
   const examples = new URL('../../../examples/blocks-scene-demo/', import.meta.url);
   const installation = JSON.parse(readFileSync(new URL('installation.scene.json', examples), 'utf8'));
-  const beacon = readFileSync(new URL('beacon.vim3d', examples), 'utf8');
+  const beacon = readFileSync(new URL('beacon.c3d', examples), 'utf8');
   const previews = createPreviews(installation, beacon);
   const shown = previews.get('with-beacon');
   const hidden = previews.get('installation-only');

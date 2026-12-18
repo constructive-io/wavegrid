@@ -1,33 +1,33 @@
+import type { C3dSceneOptions } from '@wavegrid/constructive-3d';
 import type { ParsedSceneContent, ParsedSceneFile } from '@wavegrid/scene';
 import { previewParsedScene } from '@wavegrid/scene-viewer/preview';
-import type { Vim3dSceneOptions } from '@wavegrid/vim3d';
 
 import type { SceneSource } from './SceneSource';
 
-export interface Vim3dRequest {
+export interface C3dRequest {
   entry: string;
   files: Map<string, Uint8Array>;
-  metadata: Vim3dSceneOptions['metadata'];
+  metadata: C3dSceneOptions['metadata'];
 }
 
 type ConvertedScene = ParsedSceneContent | ParsedSceneFile;
-export type Vim3dResult = { scene: ConvertedScene } | { error: string };
-type Vim3dWorker = Pick<Worker, 'onmessage' | 'onerror' | 'onmessageerror' | 'postMessage' | 'terminate'>;
-type ConvertVim3d = (request: Vim3dRequest) => Promise<ConvertedScene>;
+export type C3dResult = { scene: ConvertedScene } | { error: string };
+type C3dWorker = Pick<Worker, 'onmessage' | 'onerror' | 'onmessageerror' | 'postMessage' | 'terminate'>;
+type ConvertC3d = (request: C3dRequest) => Promise<ConvertedScene>;
 
-export function createVim3dWorkerConverter(startWorker: () => Vim3dWorker): ConvertVim3d {
+export function createC3dWorkerConverter(startWorker: () => C3dWorker): ConvertC3d {
   return async request => {
     const worker = startWorker();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       return await new Promise<ConvertedScene>((resolve, reject) => {
-        timeout = setTimeout(() => reject(new Error('Vim3D scene processing timed out.')), 5000);
-        worker.onmessage = (event: MessageEvent<Vim3dResult>) => {
+        timeout = setTimeout(() => reject(new Error('Constructive 3D scene processing timed out.')), 5000);
+        worker.onmessage = (event: MessageEvent<C3dResult>) => {
           if ('error' in event.data) reject(new Error(event.data.error));
           else resolve(event.data.scene);
         };
-        worker.onerror = event => reject(new Error(event.message || 'Vim3D scene processing failed.'));
-        worker.onmessageerror = () => reject(new Error('Could not read the processed Vim3D scene.'));
+        worker.onerror = event => reject(new Error(event.message || 'Constructive 3D scene processing failed.'));
+        worker.onmessageerror = () => reject(new Error('Could not read the processed Constructive 3D scene.'));
         worker.postMessage(request);
       });
     } finally {
@@ -37,8 +37,8 @@ export function createVim3dWorkerConverter(startWorker: () => Vim3dWorker): Conv
   };
 }
 
-export function createVim3dSceneSource(convert: ConvertVim3d): SceneSource {
-  return { extensions: ['.vim3d'], read };
+export function createC3dSceneSource(convert: ConvertC3d): SceneSource {
+  return { extensions: ['.c3d'], read };
 
   async function read(text: string, filename: string, files?: ReadonlyMap<string, Uint8Array>) {
     const sidecarName = filename + '.scene.json';
@@ -46,7 +46,7 @@ export function createVim3dSceneSource(convert: ConvertVim3d): SceneSource {
     if (!sidecar && /^[ \t]*#[ \t]*wavegrid: requires-companion[ \t]*\r?$/m.test(text)) {
       throw new Error(`${filename}: missing companion ${sidecarName} — select it together with the scene.`);
     }
-    let metadata: Vim3dSceneOptions['metadata'];
+    let metadata: C3dSceneOptions['metadata'];
     if (sidecar) {
       try {
         const raw = JSON.parse(new TextDecoder().decode(sidecar));

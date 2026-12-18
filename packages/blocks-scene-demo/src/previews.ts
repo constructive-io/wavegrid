@@ -1,12 +1,12 @@
+import { parseC3dScene } from '@wavegrid/constructive-3d';
 import { composeScene, parseSceneFile, type SceneNode } from '@wavegrid/scene';
 import { previewParsedScene } from '@wavegrid/scene-viewer/preview';
-import { parseVim3dScene } from '@wavegrid/vim3d';
 
 export function createPreviews(installation: unknown, beaconSource: string) {
   const owner = { id: 'installation', scene: parseSceneFile(installation) };
-  const beaconFile = 'beacon.vim3d';
+  const beaconFile = 'beacon.c3d';
   const beaconBytes = new TextEncoder().encode(beaconSource);
-  const beacon = parseVim3dScene(beaconFile, {
+  const beacon = parseC3dScene(beaconFile, {
     readFile: path => path === beaconFile ? beaconBytes : null
   });
   const nightBeacon = { ...beacon, nodes: beacon.nodes.map(unlit) };

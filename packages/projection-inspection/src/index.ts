@@ -1,9 +1,9 @@
-import { type GeoOrigin, sceneToGeodetic, type Vec3 } from '@vim3d/core';
+import { type GeoOrigin, sceneToGeodetic, type Vec3 } from '@constructive-3d/core';
 
 import { clearStations, clipContactAtClearStation, mergeContacts } from './contacts';
 
-export type { BeamFootprint } from '@vim3d/core';
-export { createVim3dQuery, evaluateFixtureBeams } from './vim3d';
+export { createC3dQuery, evaluateFixtureBeams } from './c3d';
+export type { BeamFootprint } from '@constructive-3d/core';
 
 export const evidenceNotice = 'Simulation / scene evidence only. Not laser safety certification.';
 

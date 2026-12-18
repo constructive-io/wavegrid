@@ -17,7 +17,7 @@ pnpm --filter '@wavegrid/webgl^...' build # once, if workspace packages aren't b
 pnpm dev:webgl
 ```
 
-Open `http://localhost:3004`. The viewer starts with the 7×7 truss. Select **Example: Two Frames** to load the bundled [scene file](../../examples/two-frames.scene.json), or use **Open scene or Wavegrid project** to select a local `.scene.json`, `.wavegrid`, or static `.vim3d` file. A standalone Vim3D scene shows geometry with zero fixtures and a notice naming the expected `<entry>.vim3d.scene.json` companion. Select that companion to supply a fixture layout or to identify the entry when selecting multiple `.vim3d` files. Select any includes together with the entry; only exact selected filenames are resolved, not subfolders. An entry marked `# wavegrid: requires-companion` needs its companion to open. Files stay in the browser. See [the scene file reference](../scene/README.md) for details.
+Open `http://localhost:3004`. The viewer starts with the 7×7 truss. Select **Example: Two Frames** to load the bundled [scene file](../../examples/two-frames.scene.json), or use **Open scene or Wavegrid project** to select a local `.scene.json`, `.wavegrid`, or static `.c3d` file. A standalone Constructive 3D scene shows geometry with zero fixtures and a notice naming the expected `<entry>.c3d.scene.json` companion. Select that companion to supply a fixture layout or to identify the entry when selecting multiple `.c3d` files. Select any includes together with the entry; only exact selected filenames are resolved, not subfolders. An entry marked `# wavegrid: requires-companion` needs its companion to open. Files stay in the browser. See [the scene file reference](../scene/README.md) for details.
 
 For live simulation, open and run a project with the **same logical fixture layout** in Wavegrid. The scene file is preview-only. For a preview without a hardware receiver, use the built CLI:
 
@@ -94,7 +94,7 @@ Site positions use the plan's local east/north metres and true bearings. The vie
 ```
 src/
   installation/   ProjectLayout (.wavegrid source)
-  scene/          SceneSource, SceneFile, Vim3dScene, Vim3dWorker
+  scene/          SceneSource, SceneFile, C3dScene, C3dWorker
   control/        StateController, MessageReceiver (WebSocket)
   main.ts         Entry point — wires everything together
 ```

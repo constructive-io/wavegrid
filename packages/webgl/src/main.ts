@@ -8,9 +8,9 @@ import example from '../../../examples/two-frames.scene.json';
 import { liveSocketUrl, MessageReceiver } from './control/MessageReceiver';
 import { StateController } from './control/StateController';
 import { wavegridSceneSource } from './installation/ProjectLayout';
+import { createC3dSceneSource, createC3dWorkerConverter } from './scene/C3dScene';
 import { resolveSceneFile, sceneFileSource } from './scene/SceneFile';
 import { previewOpenError, readSelectedScene, type SceneSource } from './scene/SceneSource';
-import { createVim3dSceneSource, createVim3dWorkerConverter } from './scene/Vim3dScene';
 
 // ── State ──
 const controller = new StateController(DEFAULT_PROJECT.config, DEFAULT_PROJECT.layout);
@@ -152,10 +152,10 @@ splitButton.onclick = () => {
 const projectName = document.getElementById('project-name')!;
 const previewDetails = document.getElementById('preview-details')!;
 const projectFile = document.querySelector<HTMLInputElement>('#project-file')!;
-const vim3dSceneSource = createVim3dSceneSource(createVim3dWorkerConverter(
-  () => new Worker(new URL('./scene/Vim3dWorker.ts', import.meta.url), { type: 'module' })
+const c3dSceneSource = createC3dSceneSource(createC3dWorkerConverter(
+  () => new Worker(new URL('./scene/C3dWorker.ts', import.meta.url), { type: 'module' })
 ));
-const sceneSources: SceneSource[] = [wavegridSceneSource, sceneFileSource, vim3dSceneSource];
+const sceneSources: SceneSource[] = [wavegridSceneSource, sceneFileSource, c3dSceneSource];
 projectFile.accept = sceneSources.flatMap(source => source.extensions).join(',');
 const projectError = document.getElementById('project-error')!;
 const projectNotice = document.getElementById('project-notice')!;

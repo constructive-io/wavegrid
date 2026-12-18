@@ -1,9 +1,9 @@
-import { type BeamFootprint, type CompiledScene, evaluateFrame, type Heightfield, inspectBeam, type Vec3 } from '@vim3d/core';
+import { type BeamFootprint, type CompiledScene, evaluateFrame, type Heightfield, inspectBeam, type Vec3 } from '@constructive-3d/core';
 
 import { clearStations, contactStations } from './contacts';
 import type { AuthoredBeam, InspectBeam, LayerEvidence } from './index';
 
-export function createVim3dQuery(
+export function createC3dQuery(
   field: Pick<Heightfield, 'sampleHeight'>,
   { terrainObjectId, buildings, stepM }: { terrainObjectId: string; buildings?: readonly BeamFootprint[]; stepM?: number }
 ): InspectBeam {
@@ -49,7 +49,7 @@ export function createVim3dQuery(
         while (sampleIndex < samples.length) {
           const sample = samples[sampleIndex];
           if (clear.has(sample.distanceM)) break;
-          // Vim3D keeps contact active through unknown stations, but only covered hits extend its confirmed end.
+          // Constructive 3D keeps contact active through unknown stations, but only covered hits extend its confirmed end.
           if (sample.clearanceM <= 0) stations.push(sample.distanceM + fromM);
           sampleIndex++;
         }
