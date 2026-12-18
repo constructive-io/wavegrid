@@ -127,6 +127,7 @@ export function parseC3dScene(path: string, {
   const cameras = [initial];
   const geometry: Geometry[] = [];
   const names = new Map<string, Entity>([['Cam0', initial]]);
+  const parenting: { childName: string; parentName: string; source: ExpandedLine }[] = [];
 
   function requireCurrent<T extends Entity['kind']>(kind: T): Extract<Entity, { kind: T }> {
     if (current?.kind !== kind) throw new Error(`Select a ${kind} first.`);
@@ -139,8 +140,8 @@ export function parseC3dScene(path: string, {
     return entity;
   }
 
-  function execute({ words }: ExpandedLine): void {
-    const [command, ...args] = words.map(decode);
+  function execute(source: ExpandedLine): void {
+    const [command, ...args] = source.words.map(decode);
     const unsupported = () => new Error(`Unsupported Constructive 3D construct: ${command}${args.length ? ' ' + args[0] : ''}.`);
     function numbers(): number[] {
       const result = args.map(Number);
@@ -247,17 +248,8 @@ export function parseC3dScene(path: string, {
     }
     case 'parent': {
       if (args.length !== 2) throw new Error('Expected parent CHILD PARENT.');
-      const child = find(args[0]), parent = args[1] === '/obj' ? undefined : find(args[1]);
-      if (child.kind !== 'geometry' || (parent && parent.kind !== 'geometry')) throw unsupported();
-      for (let ancestor = parent; ancestor; ancestor = ancestor.parent) {
-        if (ancestor === child) throw new Error('Object parenting would form a cycle.');
-      }
-      if (child.parent) {
-        const siblings = child.parent.node.children!;
-        siblings.splice(siblings.indexOf(child.node), 1);
-      }
-      child.parent = parent;
-      parent?.node.children!.push(child.node);
+      const [childName, parentName] = args;
+      parenting.push({ childName, parentName, source });
       return;
     }
     default:
@@ -265,12 +257,41 @@ export function parseC3dScene(path: string, {
     }
   }
 
-  for (const line of lines) {
+  function atSource({ file, line }: ExpandedLine, run: () => void): void {
     try {
-      execute(line);
+      run();
     } catch (error) {
-      throw new Error(`${decode(line.file)}:${line.line}: ${(error as Error).message}`);
+      throw new Error(`${decode(file)}:${line}: ${(error as Error).message}`);
     }
+  }
+
+  for (const source of lines) atSource(source, () => execute(source));
+  const parentSources = new Map<Geometry, ExpandedLine>();
+  for (const { childName, parentName, source } of parenting) {
+    atSource(source, () => {
+      const child = find(childName), parent = parentName === '/obj' ? undefined : find(parentName);
+      if (child.kind !== 'geometry' || (parent && parent.kind !== 'geometry')) {
+        throw new Error(`Unsupported Constructive 3D construct: parent ${childName}.`);
+      }
+      child.parent = parent;
+      parentSources.delete(child);
+      parentSources.set(child, source);
+    });
+  }
+
+  const checked = new Set<Geometry>();
+  for (const child of [...parentSources.keys()].reverse()) {
+    const path = new Set<Geometry>();
+    for (let ancestor: Geometry | undefined = child; ancestor && !checked.has(ancestor); ancestor = ancestor.parent) {
+      if (path.has(ancestor)) {
+        atSource(parentSources.get(ancestor)!, () => { throw new Error('Object parenting would form a cycle.'); });
+      }
+      path.add(ancestor);
+    }
+    for (const ancestor of path) checked.add(ancestor);
+  }
+  for (const child of parentSources.keys()) {
+    child.parent?.node.children!.push(child.node);
   }
 
   const base = { wavegrid: 'scene', version: 1, name: metadata?.name, layout: metadata?.layout, environment: metadata?.environment };

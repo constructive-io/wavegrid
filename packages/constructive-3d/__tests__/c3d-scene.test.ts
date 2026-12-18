@@ -90,6 +90,30 @@ parent Left Shared
 `)).toThrow('demo.c3d:9: Object parenting would form a cycle.');
 });
 
+test('resolves parent operands after the geometry is declared and named', () => {
+  const scene = convert(`parent /obj/Child /obj/Group
+add cube
+name Child
+add geo
+name Group
+`);
+  expect(scene.nodes).toHaveLength(1);
+  expect(scene.nodes[0]).toMatchObject({ name: 'Group', children: [{ name: 'Child' }] });
+});
+
+test('accepts a temporary parenting cycle that a later command clears', () => {
+  const scene = convert(`add geo
+name Group
+add cube
+name Child
+parent Child Group
+parent Group Child
+parent Group /obj
+`);
+  expect(scene.nodes).toHaveLength(1);
+  expect(scene.nodes[0]).toMatchObject({ name: 'Group', children: [{ name: 'Child' }] });
+});
+
 test('bounds instantiated nodes, counting nested objects and their meshes', () => {
   const text = `add cube
 name Shape
