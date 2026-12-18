@@ -126,6 +126,7 @@ export function parseC3dScene(path: string, {
   let current: Entity | undefined;
   const cameras = [initial];
   const geometry: Geometry[] = [];
+  let geometrySequence = 0;
   const names = new Map<string, Entity>([['Cam0', initial]]);
   const parenting: { childName: string; parentName: string; source: ExpandedLine }[] = [];
 
@@ -158,7 +159,7 @@ export function parseC3dScene(path: string, {
     case 'use':
       if (args.length === 1 && args[0] === CORE_LIBRARY) return;
       throw unsupported();
-    case 'add':
+    case 'add': {
       if (args[0] === 'cam' || args[0] === 'camera') {
         let cameraSequence = 0;
         while (names.has(`Cam${cameraSequence}`)) cameraSequence++;
@@ -172,8 +173,13 @@ export function parseC3dScene(path: string, {
       else if (args[0] === 'geo') current = newGeometry();
       else if (args[0] === 'ring') current = ring(args.slice(1));
       else throw unsupported();
+      let name: string;
+      do name = `geo${++geometrySequence}`; while (names.has(name));
+      current.node.name = name;
+      names.set(name, current);
       geometry.push(current);
       return;
+    }
     case 's':
       current = find(args[0]);
       return;

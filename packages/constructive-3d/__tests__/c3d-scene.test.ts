@@ -57,6 +57,32 @@ test('selects a named object by its absolute path', () => {
   expect(scene.nodes[0]).toMatchObject({ name: 'Deck', position: [1, 2, 3] });
 });
 
+test('selects and parents unnamed geometry by its generated path', () => {
+  const scene = convert(`add geo
+add cube
+add ring
+parent /obj/geo2 /obj/geo1
+parent /obj/geo3 /obj/geo1
+select /obj/geo2
+position 1 2 3
+`);
+  expect(scene.nodes).toHaveLength(1);
+  expect(scene.nodes[0]).toMatchObject({
+    name: 'geo1', children: [{ name: 'geo2', position: [1, 2, 3] }, { name: 'geo3' }]
+  });
+});
+
+test('advances generated geometry names past collisions and does not reuse renamed slots', () => {
+  const scene = convert(`add cube
+name geo2
+add geo
+name Moved
+add ring
+`);
+  expect(scene.nodes.map(({ name }) => name)).toEqual(['geo2', 'Moved', 'geo4']);
+  expect(() => convert('add cube\nname Moved\nselect /obj/geo1\n')).toThrow('Unknown object "/obj/geo1"');
+});
+
 test('reparents an object and keeps its local transform', () => {
   const scene = convert(`add geo
 name Left
