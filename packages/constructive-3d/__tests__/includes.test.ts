@@ -9,7 +9,7 @@ test('expands nested includes and maps fixture markers and props', () => {
     ['common.inc', 'include rig.inc\nadd cube\nname Pedestal\n'],
     ['rig.inc', 'add geo\nname Marker\nposition 1 2 3\n']
   ]);
-  const options = { readFile: (path: string) => files.get(path) ?? null };
+  const options = { readFile: (path: string) => files.get(path) ?? null, expandDirectives: true };
   expect(check(entry, options)).toEqual([]);
   const expanded = expand(entry, options);
   expect(expanded.problems).toEqual([]);

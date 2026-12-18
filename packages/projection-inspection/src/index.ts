@@ -2,8 +2,8 @@ import { type GeoOrigin, sceneToGeodetic, type Vec3 } from '@constructive-3d/cor
 
 import { clearStations, clipContactAtClearStation, mergeContacts } from './contacts';
 
-export type { BeamFootprint } from '@constructive-3d/core';
 export { createC3dQuery, evaluateFixtureBeams } from './c3d';
+export type { BeamFootprint } from '@constructive-3d/core';
 
 export const evidenceNotice = 'Simulation / scene evidence only. Not laser safety certification.';
 

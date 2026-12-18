@@ -8,9 +8,9 @@ import example from '../../../examples/two-frames.scene.json';
 import { liveSocketUrl, MessageReceiver } from './control/MessageReceiver';
 import { StateController } from './control/StateController';
 import { wavegridSceneSource } from './installation/ProjectLayout';
+import { createC3dSceneSource, createC3dWorkerConverter } from './scene/C3dScene';
 import { resolveSceneFile, sceneFileSource } from './scene/SceneFile';
 import { previewOpenError, readSelectedScene, type SceneSource } from './scene/SceneSource';
-import { createC3dSceneSource, createC3dWorkerConverter } from './scene/C3dScene';
 
 // ── State ──
 const controller = new StateController(DEFAULT_PROJECT.config, DEFAULT_PROJECT.layout);

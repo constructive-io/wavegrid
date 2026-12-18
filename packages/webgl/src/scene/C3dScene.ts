@@ -1,6 +1,6 @@
+import type { C3dSceneOptions } from '@wavegrid/constructive-3d';
 import type { ParsedSceneContent, ParsedSceneFile } from '@wavegrid/scene';
 import { previewParsedScene } from '@wavegrid/scene-viewer/preview';
-import type { C3dSceneOptions } from '@wavegrid/constructive-3d';
 
 import type { SceneSource } from './SceneSource';
 

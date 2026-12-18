@@ -1,6 +1,6 @@
+import { parseC3dScene } from '@wavegrid/constructive-3d';
 import { composeScene, parseSceneFile, type SceneNode } from '@wavegrid/scene';
 import { previewParsedScene } from '@wavegrid/scene-viewer/preview';
-import { parseC3dScene } from '@wavegrid/constructive-3d';
 
 export function createPreviews(installation: unknown, beaconSource: string) {
   const owner = { id: 'installation', scene: parseSceneFile(installation) };

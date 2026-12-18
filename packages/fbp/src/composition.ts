@@ -1,7 +1,7 @@
-import type { Graph } from '@fbp/spec';
 import {
   hashStorageGraph as hashC3dStorageGraph, serializeStorageGraph as serializeC3dStorageGraph, type StorageGraph
 } from '@constructive-3d/core';
+import type { Graph } from '@fbp/spec';
 
 type DeepReadonly<T> = T extends object ? { readonly [K in keyof T]: DeepReadonly<T[K]> } : T;
 

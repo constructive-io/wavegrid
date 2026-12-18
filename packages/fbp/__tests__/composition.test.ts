@@ -142,9 +142,9 @@ test('combined graphs keep asset definitions at the root and hash them independe
 });
 
 test('a separate provider owns its roots, and colliding root names are rejected', () => {
-  const combined = toCombinedStorageGraph({ project, c3d: compile() });
+  const sceneAndProject = toCombinedStorageGraph({ project, c3d: compile() });
   const additional = { context: 'media', nodes: [{ name: 'assets', type: 'core:subnet', nodes: [] }], edges: [] };
-  const fragments = ['wavegrid', 'constructive-3d'].map(context => ({ ...selectStorageGraph(combined, context), context }));
+  const fragments = ['wavegrid', 'constructive-3d'].map(context => ({ ...selectStorageGraph(sceneAndProject, context), context }));
   const combined = composeStorageGraphs(project.name, ...fragments, additional);
   expect(selectStorageGraph(combined, 'media').nodes.map(({ name }) => name)).toEqual(['assets']);
   expect(value(fromCombinedStorageGraph(combined)).project).toStrictEqual(project);
