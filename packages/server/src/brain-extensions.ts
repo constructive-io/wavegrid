@@ -1,4 +1,4 @@
-import { aircraftExtension } from '@wavegrid/aircraft-lockout';
+import { aircraftExtension, liveAircraftPolicyId } from '@wavegrid/aircraft-lockout';
 import { type BrainExtensionContext, createBrainExtensionHost } from '@wavegrid/extensions';
 import type { BindingIndex } from '@wavegrid/fixture-bindings';
 import { jetstreamExtension, parseJetstreamConfig } from '@wavegrid/jetstream';
@@ -39,6 +39,7 @@ export function loadBrainExtensions(
   jetstream = resolveJetstreamConfig(resolved.config.jetstream)
 ) {
   const policy = resolved.config.aircraftLockout;
+  const startupLivePolicy = liveAircraftPolicyId(policy);
   const aircraftProject = ctx.getProject();
   const aircraft = aircraftExtension<ReturnType<typeof openStore>>(policy, status => {
     console.log(`  ◈ ${new Date().toISOString()} Aircraft safety [${aircraftProject?.project ?? 'local'}]: ${status.airspace}` +
@@ -71,10 +72,12 @@ export function loadBrainExtensions(
   ], ctx);
   return {
     ...host,
-    setAircraftMonitoring(project: string, enabled: boolean, config: unknown): boolean {
-      if (aircraftProject?.project !== project) return false;
+    setAircraftMonitoring(project: string, enabled: boolean, config: unknown) {
+      if (aircraftProject?.project !== project) return { monitoringApplied: false };
       aircraft.setMonitoring(enabled, config);
-      return true;
+      const requestedLivePolicy = enabled ? liveAircraftPolicyId(config) : undefined;
+      return { monitoringApplied: true,
+        liveOutputRestartRequired: requestedLivePolicy !== undefined && requestedLivePolicy !== startupLivePolicy };
     }
   };
 }

@@ -60,7 +60,7 @@ export interface ServerHandle {
    * opening a self-connected socket. Same handler, same relay to receivers.
    */
   send: (cmd: Record<string, unknown>) => void;
-  setAircraftMonitoring(project: string, enabled: boolean, config: unknown): boolean;
+  setAircraftMonitoring: ReturnType<typeof loadBrainExtensions>['setAircraftMonitoring'];
 }
 
 export interface StartServerOptions {

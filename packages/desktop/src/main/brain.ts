@@ -34,9 +34,9 @@ interface RunningBrain {
 
 let current: RunningBrain | null = null;
 
-export function setAircraftMonitoring(project: string, enabled: boolean, config: unknown): boolean {
-  return current?.server?.setAircraftMonitoring(project, enabled, config) ?? false;
-}
+export const setAircraftMonitoring: ServerHandle['setAircraftMonitoring'] = (project, enabled, config) => {
+  return current?.server?.setAircraftMonitoring(project, enabled, config) ?? { monitoringApplied: false };
+};
 
 /** Why the last start attempt failed — kept so the UI can explain a red brain. */
 let lastError: string | null = null;

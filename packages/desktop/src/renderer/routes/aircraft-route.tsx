@@ -153,6 +153,7 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState('');
   const [needsRestart, setNeedsRestart] = React.useState(false);
+  const [liveOutputRestartRequired, setLiveOutputRestartRequired] = React.useState(false);
   const [limits, setLimits] = React.useState<RequestLimits>(readLimits);
   const [coverHours, setCoverHours] = React.useState('6');
   const [nowMs, setNowMs] = React.useState(() => Date.now());
@@ -177,6 +178,7 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
   React.useEffect(() => {
     setMessage('');
     setNeedsRestart(false);
+    setLiveOutputRestartRequired(false);
     void load();
   }, [load]);
 
@@ -235,8 +237,10 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
         const enabled = patch.enabled;
         if (enabled !== undefined) setDraft(previous => ({ ...previous, enabled }));
       }
-      setMessage(patch.enabled !== undefined && !next?.monitoringApplied
-        ? 'Monitoring setting saved. It applies when the brain starts or restarts.' : done);
+      if (patch.enabled !== undefined) setLiveOutputRestartRequired(next?.liveOutputRestartRequired === true);
+      setMessage(next?.liveOutputRestartRequired ? 'Monitoring is on. Restart the brain to apply live shutoff.' :
+        patch.enabled !== undefined && !next?.monitoringApplied
+          ? 'Monitoring setting saved. It applies when the brain starts or restarts.' : done);
       if (restart && (patch.enabled === undefined || !next?.monitoringApplied)) setNeedsRestart(true);
       return true;
     } catch (failure) {
@@ -313,7 +317,8 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
         <div className='flex flex-wrap items-center gap-2'>
           <Plane className='size-4' />
           <span className='font-medium'>Aircraft monitoring</span>
-          <Badge variant='outline'>{saved?.liveAutomation ? 'Live output automation' : 'Warnings only'}</Badge>
+          <Badge variant='outline'>{liveOutputRestartRequired ? 'Live shutoff pending restart'
+            : saved?.liveAutomation ? 'Live output automation' : 'Warnings only'}</Badge>
         </div>
         <div className='flex items-center gap-2'>
           <Button variant='ghost' size='sm' disabled={busy} onClick={() => void load()}><RefreshCw />Refresh</Button>
@@ -331,17 +336,21 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
         {remote ? 'Restart the remote brain after saving to apply changes.' : 'Saved changes apply the next time the brain starts.'}
       </p>
 
-      {(message || error || needsRestart) && (
+      {(message || error || needsRestart || liveOutputRestartRequired) && (
         <div role='status' className='flex max-w-3xl flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm'>
           <span className={dirty && error && !message ? 'text-destructive' : ''}>{message || (dirty ? error : '') || 'Saved.'}</span>
-          {needsRestart && !remote && brainLive && (
+          {(needsRestart || liveOutputRestartRequired) && !remote && brainLive && (
             <Button size='sm' variant='outline' disabled={busy} onClick={() => {
               setBusy(true);
-              void onRestartBrain().then(() => { setNeedsRestart(false); setMessage('Brain restarted. New settings are live.'); })
+              void onRestartBrain().then(() => {
+                setNeedsRestart(false);
+                setLiveOutputRestartRequired(false);
+                setMessage('Brain restarted. New settings are live.');
+              })
                 .catch(() => setMessage('Could not restart the brain.')).finally(() => { setBusy(false); void load(); });
             }}>Restart brain now</Button>
           )}
-          {needsRestart && (remote || !brainLive) && (
+          {(needsRestart || liveOutputRestartRequired) && (remote || !brainLive) && (
             <span className='text-muted-foreground'>{remote ? 'Takes effect when that brain restarts.' : 'Takes effect the next time the brain starts.'}</span>
           )}
         </div>

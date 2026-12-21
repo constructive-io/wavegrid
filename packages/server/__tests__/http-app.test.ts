@@ -34,7 +34,7 @@ describe('createHttpApp', () => {
   let base: string;
   let close: () => Promise<void>;
   let layout: { count: number };
-  const applyMonitoring = jest.fn(() => true);
+  const applyMonitoring = jest.fn(() => ({ monitoringApplied: true }));
 
   beforeAll(async () => {
     const store = mkdtempSync(join(tmpdir(), 'wg-http-store-'));

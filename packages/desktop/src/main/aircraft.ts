@@ -13,7 +13,7 @@ import { join } from 'node:path';
 
 import { updateAircraftBasics, validateAircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
 import { brainHttpOrigin, resolveUiFeatures } from '@wavegrid/layout';
-import { aircraftSecrets, appendAircraftAudit } from '@wavegrid/server';
+import { aircraftSecrets, appendAircraftAudit, type ServerHandle } from '@wavegrid/server';
 import { INTEGRATION_SECRET_NAMES, type IntegrationSecretName, openStore } from '@wavegrid/settings';
 
 import { summarizeAircraftAudit } from '@/main/aircraft-activity';
@@ -122,7 +122,7 @@ async function remote(project: string, brain: string, patch?: AircraftAdminPatch
         ? 'The brain did not accept this laptop as an admin.' : `The brain answered ${response.status}.`) };
     }
     return { ...base, config: body.config, configured: !!body.configured, secrets: body.secrets ?? {},
-      monitoringApplied: body.monitoringApplied === true };
+      monitoringApplied: body.monitoringApplied === true, liveOutputRestartRequired: body.liveOutputRestartRequired === true };
   } catch {
     return { ...base, error: `Could not reach the brain at ${brainUrl}.` };
   }
@@ -137,7 +137,7 @@ export async function aircraftAdmin(project: string): Promise<AircraftAdminView 
 
 /** Throws with a user-facing message when the policy or a credential is invalid. */
 export async function saveAircraftAdmin(project: string, patch: AircraftAdminPatch,
-  applyMonitoring?: (project: string, enabled: boolean, config: unknown) => boolean): Promise<AircraftAdminView | null> {
+  applyMonitoring?: ServerHandle['setAircraftMonitoring']): Promise<AircraftAdminView | null> {
   const store = openStore();
   if (!store.hasProject(project)) return null;
   const brain = store.getProjectConfig(project)?.receiver?.server;
@@ -146,7 +146,7 @@ export async function saveAircraftAdmin(project: string, patch: AircraftAdminPat
   const view = saveLocal(store, project, patch);
   if (view.config && (patch.enabled !== undefined ||
       ((patch.config !== undefined || patch.basics !== undefined) && view.config.enabled !== prior?.enabled))) {
-    view.monitoringApplied = applyMonitoring?.(project, view.config.enabled !== false, view.config) ?? false;
+    Object.assign(view, applyMonitoring?.(project, view.config.enabled !== false, view.config));
   }
   return view;
 }
