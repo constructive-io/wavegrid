@@ -74,6 +74,19 @@ it.each([0, 2000])('requires fresh observations after both the trigger minimum a
   expect(lock.update('readsb', outward()).reason).toBe('clear');
 });
 
+it('starts a new minimum when another aircraft becomes hazardous during a lockout', () => {
+  let now = epoch;
+  const lock = new AircraftLockout({ ...config, clearHoldMs: 0, minLockoutMs: 2500 }, () => now);
+  const aircraft = (lon = 0) => [track(now, { lon }), track(now, { id: 'def456', lon })];
+  expect(lock.update('readsb', snapshot(now, [track(now)])).reason).toBe('aircraft-nearby');
+  now += 1500;
+  expect(lock.update('readsb', snapshot(now, aircraft())).reason).toBe('aircraft-nearby');
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now, aircraft(0.1))).reason).toBe('holding');
+  now += 1500;
+  expect(lock.update('readsb', snapshot(now, aircraft(0.1))).reason).toBe('clear');
+});
+
 it('allows zero hold without allowing a disappeared track or unavailable feed to clear', () => {
   let now = epoch;
   const lock = new AircraftLockout({ ...config, clearHoldMs: 0 }, () => now);

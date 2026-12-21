@@ -75,7 +75,7 @@ export class AircraftLockout {
   private readonly missingCredentials = new Set<ProviderId>();
   private activeSource?: ProviderId;
   private clearSince?: number;
-  private hazardActive = false;
+  private hazardousTracks = new Set<string>();
   private minLockoutUntil = -Infinity;
   private manual = false;
   private readonly observed = new Map<string, number>();
@@ -139,7 +139,7 @@ export class AircraftLockout {
     };
     const tracks = new Map<string, AircraftTrack>();
     const relevant = new Set<string>();
-    let hazard = false;
+    const hazardous = new Set<string>();
     for (const { id, health } of providers) {
       const sample = this.snapshots.get(id);
       if ((health !== 'healthy' && health !== 'stale') || !sample || now < sample.generatedAtMs ||
@@ -149,7 +149,7 @@ export class AircraftLockout {
         const threat = threatens(t, this.config, now);
         const distance = distanceNm(t, this.config.site);
         if (distance <= this.config.radiusNm) insideProtectedRadius = true;
-        if (threat) hazard = true;
+        if (threat) hazardous.add(t.id);
         if (threat || distance <= this.config.warningRadiusNm) {
           relevant.add(t.id);
           this.observed.set(t.id, Math.max(this.observed.get(t.id) ?? 0, t.positionAtMs));
@@ -165,10 +165,11 @@ export class AircraftLockout {
       }
     }
     const missing = [...this.observed.keys()].filter(id => !relevant.has(id)).sort();
-    if (hazard && !this.hazardActive && this.config.minLockoutMs > 0) {
+    if (this.config.minLockoutMs > 0 && [...hazardous].some(id => !this.hazardousTracks.has(id))) {
       this.minLockoutUntil = Math.max(this.minLockoutUntil, now + this.config.minLockoutMs);
     }
-    this.hazardActive = hazard;
+    this.hazardousTracks = hazardous;
+    const hazard = hazardous.size > 0;
     if (this.manual) return lock('manual', hazard ? 'POTENTIAL_HAZARD' : 'UNKNOWN');
     if (hazard) return lock('aircraft-nearby', 'POTENTIAL_HAZARD');
     if (!snapshot || missing.length) return lock('feed-unavailable', 'UNKNOWN', missing);
