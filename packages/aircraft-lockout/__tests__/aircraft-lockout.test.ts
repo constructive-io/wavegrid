@@ -240,6 +240,21 @@ it('publishes unavailable without a provider key, never broadcasts permits, and 
   }
 });
 
+it('raises a new unknown-airspace warning after resuming with no fresh data', () => {
+  const audit = jest.fn();
+  const monitor = new AircraftMonitor({ ...config, providers: [], acknowledgementRequired: true }, () => epoch, audit, 'test');
+  const first = monitor.assess().warning!;
+  expect(monitor.act('operator', { type: 'acknowledge', warningId: first.id })).toBe(true);
+  expect(monitor.assess().warning?.acknowledgedBy).toBe('operator');
+
+  monitor.resetFeedObservations();
+
+  const resumed = monitor.assess().warning!;
+  expect(resumed.id).not.toBe(first.id);
+  expect(resumed.acknowledgedBy).toBeUndefined();
+  expect(audit).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'warning', warning: resumed }));
+});
+
 it('keeps a paused live interlock inhibited and reports unknown rather than disabled', () => {
   const publish = jest.fn();
   const interlock = { assess: jest.fn(status => status.inhibited), request: jest.fn(), setSuspended: jest.fn() };

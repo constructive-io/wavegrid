@@ -43,6 +43,7 @@ export class AircraftMonitor {
 
   resetFeedObservations(): void {
     this.risk.resetFeedObservations();
+    this.warning = this.notifications.assess(undefined, this.clock());
   }
 
   observe(source: AircraftProvider['id'], snapshot: AircraftSnapshot | null, diagnostic?: string): AircraftMonitorStatus {
