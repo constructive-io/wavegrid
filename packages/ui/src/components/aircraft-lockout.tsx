@@ -27,6 +27,7 @@ const SECONDARY_ACTION = 'min-h-11 rounded-xl px-2.5 text-sm font-medium text-sl
 const SAVE_ACTION = 'min-h-11 w-full rounded-xl bg-accent px-4 text-base font-semibold text-[#050508] hover:bg-blue-400 focus-visible:ring-2 focus-visible:ring-sky-300';
 const ADVANCED_INPUT = 'min-h-11 max-w-full rounded-xl border border-white/15 bg-surface px-3 text-base focus-visible:ring-2 focus-visible:ring-sky-300';
 const PROVIDERS = ['readsb', 'adsb-lol', 'adsb-fi', 'opensky'] as const;
+const FLASH_DEFAULTS = { enabled: false, color: '#fbbf24', periodMs: 1600, opacity: 0.35, count: 2 };
 const CREDENTIALS = [
   { name: 'adsbLolApiKey', label: 'adsb.lol API key', url: 'https://www.adsb.lol/request' },
   { name: 'openSkyClientId', label: 'OpenSky client ID', url: 'https://opensky-network.org/my-opensky/account' },
@@ -36,6 +37,22 @@ const CREDENTIALS = [
 interface AircraftSettingsData {
   config?: Policy;
   secrets: Record<string, IntegrationSecretStatus>;
+}
+
+export function warningFlashFromFields(fields: FormData, saved: Policy['warningFlash']): Policy['warningFlash'] {
+  const optional = (key: string) => {
+    const value = String(fields.get(key) ?? '').trim();
+    return value ? Number(value) : undefined;
+  };
+  const flash = {
+    enabled: fields.get('flashEnabled') === 'on', color: String(fields.get('flashColor') ?? ''),
+    periodMs: optional('flashPeriodMs'), opacity: optional('flashOpacity'), count: optional('flashCount')
+  };
+  if (!saved && !flash.enabled && flash.color === FLASH_DEFAULTS.color &&
+    (flash.periodMs ?? FLASH_DEFAULTS.periodMs) === FLASH_DEFAULTS.periodMs &&
+    (flash.opacity ?? FLASH_DEFAULTS.opacity) === FLASH_DEFAULTS.opacity &&
+    (flash.count ?? FLASH_DEFAULTS.count) === FLASH_DEFAULTS.count) return undefined;
+  return flash;
 }
 
 function AircraftSettings({ token }: { token: string }) {
@@ -125,10 +142,7 @@ function AircraftSettings({ token }: { token: string }) {
       pollIntervalMs: optional('pollIntervalMs'), maxSnapshotAgeMs: optional('maxSnapshotAgeMs'),
       maxPositionAgeMs: optional('maxPositionAgeMs'), clearHoldMs: optional('clearHoldMs'), lookaheadSec: optional('lookaheadSec'),
       minLockoutMs: optional('minLockoutMs'), resumeRampMs: optional('resumeRampMs'),
-      warningFlash: {
-        enabled: fields.get('flashEnabled') === 'on', color: string('flashColor'),
-        periodMs: optional('flashPeriodMs'), opacity: optional('flashOpacity'), count: optional('flashCount')
-      },
+      warningFlash: warningFlashFromFields(fields, config?.warningFlash),
       notificationIntervalMs: optional('notificationIntervalMs'),
       proximitySeverity: string('proximitySeverity'),
       unknownSeverity: string('unknownSeverity'),
@@ -211,14 +225,14 @@ function AircraftSettings({ token }: { token: string }) {
               </div>
               <div className="flex flex-wrap gap-3">
                 <label className="flex min-h-11 items-center gap-2">
-                  <input type="checkbox" name="flashEnabled" defaultChecked={config?.warningFlash?.enabled ?? false} /> Flash screen edges on aircraft warning
+                  <input type="checkbox" name="flashEnabled" defaultChecked={config?.warningFlash?.enabled ?? FLASH_DEFAULTS.enabled} /> Flash screen edges on aircraft warning
                 </label>
                 <label className="flex flex-col gap-1">Flash color
-                  <input className={ADVANCED_INPUT} name="flashColor" type="color" defaultValue={config?.warningFlash?.color ?? '#fbbf24'} />
+                  <input className={ADVANCED_INPUT} name="flashColor" type="color" defaultValue={config?.warningFlash?.color ?? FLASH_DEFAULTS.color} />
                 </label>
-                {field('flashPeriodMs', 'Flash period (ms)', config?.warningFlash?.periodMs ?? 1600)}
-                {field('flashOpacity', 'Flash opacity', config?.warningFlash?.opacity ?? 0.35)}
-                {field('flashCount', 'Number of pulses', config?.warningFlash?.count ?? 2)}
+                {field('flashPeriodMs', 'Flash period (ms)', config?.warningFlash?.periodMs ?? FLASH_DEFAULTS.periodMs)}
+                {field('flashOpacity', 'Flash opacity', config?.warningFlash?.opacity ?? FLASH_DEFAULTS.opacity)}
+                {field('flashCount', 'Number of pulses', config?.warningFlash?.count ?? FLASH_DEFAULTS.count)}
               </div>
               <div className="flex flex-wrap gap-3">
                 {PROVIDERS.map(id => <label className="flex min-h-11 items-center gap-2" key={id}>

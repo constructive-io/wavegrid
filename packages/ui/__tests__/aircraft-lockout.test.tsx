@@ -1,13 +1,26 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { AircraftBasicsFields } from '@/components/aircraft-basics';
-import { AircraftLockoutControl } from '@/components/aircraft-lockout';
+import { AircraftLockoutControl, warningFlashFromFields } from '@/components/aircraft-lockout';
 import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
 import { aircraftDisclosure, keepAircraftSettingsOpen } from '@/components/aircraft-status-disclosure';
 import { MasterControlsToggle } from '@/components/controls';
 import { applySocketMessage, beginConnection, createSocketSnapshot } from '@/lib/socket-state';
 
 const muted = { enabled: false, unavailable: false, toggle: jest.fn() };
+
+it('keeps an omitted flash setting omitted on save unless an operator edits it', () => {
+  const fields = new FormData();
+  for (const [name, value] of Object.entries({ flashColor: '#fbbf24', flashPeriodMs: '1600', flashOpacity: '0.35', flashCount: '2' })) {
+    fields.set(name, value);
+  }
+  expect(warningFlashFromFields(fields, undefined)).toBeUndefined();
+  expect(warningFlashFromFields(fields, { enabled: true })).toMatchObject({ enabled: false });
+  fields.set('flashPeriodMs', '2000');
+  expect(warningFlashFromFields(fields, undefined)).toMatchObject({ enabled: false, periodMs: 2000 });
+  fields.set('flashEnabled', 'on');
+  expect(warningFlashFromFields(fields, undefined)).toMatchObject({ enabled: true, periodMs: 2000 });
+});
 
 it.each([
   ['AIRCRAFT_DETECTED', false, true, true],
