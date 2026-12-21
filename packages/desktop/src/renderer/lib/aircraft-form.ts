@@ -109,7 +109,9 @@ const optional = (value: string, scale = 1) => value.trim() === '' ? undefined :
  * did not touch it cannot drift through the miles round trip.
  */
 export function policyFrom(draft: AircraftDraft, saved?: AircraftLockoutSettings): { policy?: AircraftLockoutSettings; error?: string } {
-  const radiusNm = radiusInNm(draft.radiusMi, saved?.radiusNm);
+  const radiusNm = radiusInNm(draft.radiusMi, draft.radiusMi === draft.warningRadiusMi &&
+    draft.radiusMi !== miles(saved?.radiusNm) && draft.warningRadiusMi === miles(saved?.warningRadiusNm)
+    ? saved?.warningRadiusNm : saved?.radiusNm);
   const warningRadiusNm = draft.warningRadiusMi === '' ? undefined
     : draft.warningRadiusMi === draft.radiusMi && draft.warningRadiusMi !== miles(saved?.warningRadiusNm) ? radiusNm
       : radiusInNm(draft.warningRadiusMi, saved?.warningRadiusNm);

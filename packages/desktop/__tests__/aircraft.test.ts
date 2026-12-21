@@ -30,6 +30,14 @@ describe('aircraft form', () => {
     expect(policyFrom({ ...draft, warningRadiusMi: draft.radiusMi }, saved).policy?.warningRadiusNm).toBe(POLICY.radiusNm);
     expect(policyFrom({ ...draft, warningRadiusMi: '1' }, saved).error).toMatch(/warningRadiusNm/);
   });
+
+  it('accepts setting the protected radius to the saved warning radius rounded up in miles', () => {
+    const saved = { ...POLICY, warningRadiusNm: 3 };
+    const draft = draftFrom(saved);
+    expect(draft.warningRadiusMi).toBe('3.452');
+    expect(policyFrom({ ...draft, radiusMi: draft.warningRadiusMi }, saved).policy)
+      .toMatchObject({ radiusNm: 3, warningRadiusNm: 3 });
+  });
   it.each([
     ['seconds', '30'], ['hourly', '120'], ['daily', '2880']
   ] as const)('edits %s without storing a display-unit setting', (unit, value) => {

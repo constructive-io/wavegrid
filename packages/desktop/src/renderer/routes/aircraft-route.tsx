@@ -274,7 +274,7 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
     });
   };
   const number = (value: string) => value.trim() === '' ? undefined : Number(value);
-  const mapRadiusNm = draft.radiusMi === '' ? undefined : radiusInNm(draft.radiusMi, saved?.radiusNm);
+  const mapRadiusNm = policy?.radiusNm ?? (draft.radiusMi === '' ? undefined : radiusInNm(draft.radiusMi, saved?.radiusNm));
   const defaultWarningNm = mapRadiusNm === undefined ? undefined : Math.min(200, mapRadiusNm * 1.5);
   const mapWarningNm = policy?.warningRadiusNm ?? (draft.warningRadiusMi === '' ? defaultWarningNm : radiusInNm(draft.warningRadiusMi, saved?.warningRadiusNm));
   const radiusMax = Math.min(Number(miles(200)),
@@ -588,9 +588,9 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
                         {t.worstNoticeSec > 0 ? `${Math.round(t.worstNoticeSec)} s` : 'None: can be inside first'}
                       </td>
                       {warningAction !== 'none' && <><td>{needed.toFixed(1)} NM</td>
-                      <td className='text-right'>
-                        {!enough && <Button size='sm' variant='outline' onClick={() => set({ warningRadiusMi: miles(needed) })}>Use {needed.toFixed(1)} NM</Button>}
-                      </td></>}
+                        <td className='text-right'>
+                          {!enough && <Button size='sm' variant='outline' onClick={() => set({ warningRadiusMi: miles(needed) })}>Use {needed.toFixed(1)} NM</Button>}
+                        </td></>}
                     </tr>
                   );
                 })}
