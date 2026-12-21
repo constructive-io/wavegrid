@@ -11,6 +11,7 @@ const HEARTBEAT_MS = 250;
 
 export interface AircraftLiveStatus extends AircraftMonitorStatus {
   radiusNm?: number;
+  warningFlash?: AircraftLockoutConfig['warningFlash'];
   configuredMode?: ReturnType<typeof aircraftMode>;
   mode: ReturnType<typeof aircraftMode>;
   configurationError?: string;
@@ -63,7 +64,8 @@ export function aircraftExtension<Store>(
         const mode = policy && config ? aircraftMode(config) : 'WARNING_ONLY';
         let current: AircraftLiveStatus = {
           reason: enabled ? 'feed-unavailable' : 'disabled', airspace: enabled ? 'UNKNOWN' : 'DISABLED',
-          inhibited: !!policy, mode, configuredMode, configurationError, radiusNm: config?.radiusNm
+          inhibited: !!policy, mode, configuredMode, configurationError, radiusNm: config?.radiusNm,
+          warningFlash: config?.warningFlash
         };
         let heartbeat: ReturnType<typeof setInterval> | undefined;
         let previous: string | undefined;

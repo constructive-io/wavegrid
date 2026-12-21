@@ -60,6 +60,44 @@ it('waits for new clear observations, honors an inside track with unknown altitu
   expect(lock.status().reason).toBe('feed-unavailable');
 });
 
+it.each([0, 2000])('requires fresh observations after both the trigger minimum and the %i ms clear hold', clearHoldMs => {
+  let now = epoch;
+  const lock = new AircraftLockout({ ...config, clearHoldMs, minLockoutMs: 2500 }, () => now);
+  expect(lock.update('readsb', snapshot(now, [track(now)])).reason).toBe('aircraft-nearby');
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now, [track(now)])).reason).toBe('aircraft-nearby');
+  now += 1000;
+  const outward = () => snapshot(now, [track(now, { lon: 0.1 })]);
+  expect(lock.update('readsb', outward()).reason).toBe('holding');
+  now = epoch + Math.max(2500, 2000 + clearHoldMs);
+  expect(lock.status().inhibited).toBe(true);
+  expect(lock.update('readsb', outward()).reason).toBe('clear');
+});
+
+it('allows zero hold without allowing a disappeared track or unavailable feed to clear', () => {
+  let now = epoch;
+  const lock = new AircraftLockout({ ...config, clearHoldMs: 0 }, () => now);
+  expect(lock.status().inhibited).toBe(true);
+  expect(lock.update('readsb', snapshot(now, [track(now, { lon: 0.04 })]))).toMatchObject({
+    airspace: 'AIRCRAFT_DETECTED', inhibited: false
+  });
+  expect(lock.update('readsb', snapshot(++now, [track(now)]))).toMatchObject({ inhibited: true });
+  expect(lock.update('readsb', snapshot(++now))).toMatchObject({ reason: 'feed-unavailable' });
+  expect(lock.update('readsb', snapshot(++now, [track(now, { lon: 0.1 })]))).toMatchObject({
+    airspace: 'AIRCRAFT_DEPARTED', inhibited: false
+  });
+});
+
+it('validates optional timing and a slow, bounded warning flash', () => {
+  expect(validateAircraftLockout({ ...config, clearHoldMs: 0, warningFlash: {} })).toMatchObject({
+    clearHoldMs: 0, minLockoutMs: 0, resumeRampMs: 0,
+    warningFlash: { enabled: true, color: '#fbbf24', periodMs: 1600, opacity: 0.35, count: 2 }
+  });
+  expect(() => validateAircraftLockout({ ...config, warningFlash: { periodMs: 99 } })).toThrow('warningFlash');
+  expect(() => validateAircraftLockout({ ...config, resumeRampMs: -1 })).toThrow('resumeRampMs');
+  expect(() => validateAircraftLockout({ ...config, minLockoutMs: -1 })).toThrow('minLockoutMs');
+});
+
 it('requires fresh observations from the fallback and then again on primary recovery', () => {
   let now = epoch;
   const lock = new AircraftLockout(config, () => now);

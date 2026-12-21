@@ -84,6 +84,20 @@ input[type="range"]::-moz-range-thumb {
   border: none;
 }
 
+.aircraft-warning-flash {
+  animation-name: aircraft-warning-pulse;
+  animation-timing-function: ease-in-out;
+}
+
+@keyframes aircraft-warning-pulse {
+  0%, 100% { opacity: 0; }
+  50% { opacity: var(--aircraft-flash-opacity); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aircraft-warning-flash { animation-name: none; }
+}
+
 /* Larger hit area for sliders on touch devices */
 @media (pointer: coarse) {
   input[type="range"] {

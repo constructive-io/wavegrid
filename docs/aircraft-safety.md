@@ -44,13 +44,18 @@ These are software validation bounds for supplemental monitoring and offline tes
 | --- | --- |
 | `site`, `radiusNm` | Required; latitude ±90°, longitude ±180°, circular protected radius 0.01–200 NM. |
 | `warningRadiusNm` | 1.5× protected radius (max 200 NM); must be at least the protected radius and at most 200 NM. |
+| `warningFlash` | Omit or set `enabled: false` to disable. When enabled, the Show UI pulses its screen edge on a new nearby or hazard alert. Default options: `color: "#fbbf24"` (six-digit hex), `periodMs: 1600` (1,000–5,000), `opacity: 0.35` (0.05–0.5), `count: 2` (1–3). Suppressed with reduced motion. Set in Show UI → Aircraft settings → Advanced. |
 | `altitudeCeilingFt`, `altitudeReference` | No ceiling by default; optional −2,000–100,000 ft with explicit barometric or geometric reference (neither is AGL). Missing altitude never suppresses a possible hazard. |
 | `lookaheadSec` | 30 s; 0–120 s. Projection adds possible hazards based on reported speed and course; it never proves departure. |
 | `providers`, `pollIntervalMs` | adsb.fi by default; up to four distinct ordered sources; 5 s poll, accepted 250–300,000 ms (remote min 1,000 ms). |
 | `maxSnapshotAgeMs`, `maxPositionAgeMs` | Feed: max(15 s, 2× poll) by default; accepted 2× poll to 600 s. Position: 15 s default; accepted 1–600,000 ms. |
-| `clearHoldMs` | 10 s default; 1–600,000 ms. |
+| `clearHoldMs` | 10 s default; 0–600,000 ms. Counts from the first clear observation. At 0, there is no additional hold, but stale or missing positions still block resumption. |
+| `minLockoutMs` | 0 by default; 0–600,000 ms. Minimum from the start of each hazard; a new hazard restarts this timer. A fresh observation must meet both this deadline and the clear hold deadline. |
+| `resumeRampMs` | 0 (instant resume) by default; 0–600,000 ms. Live receivers fade brightness up after permit acquisition and still black out immediately when inhibited. New projector cue starts are ignored until the ramp completes; stop commands are unaffected. |
 | `proximitySeverity`, `unknownSeverity` | Proximity defaults to advisory (can raise to warning); unknown defaults to warning (can raise to critical); hazard is always critical. |
 | `notificationIntervalMs`, `acknowledgementRequired`, `falsePositiveReporting` | 30 s reminder (5–300 s); acknowledgment and reporting enabled by default. |
+
+Desktop → Aircraft has poll presets and a rate unit selector for seconds between polls, requests per hour, or requests per day. All three write the same `pollIntervalMs`; provider backoff can reduce the actual request rate. Choose an on-exit, 10-second, 2-minute, or 5-minute clear hold preset, or enter a custom duration under Advanced lockout timing. Changing a live policy requires restarting the brain and receivers with matching saved policy and current software.
 
 ## Diagnostics, recovery and audit
 

@@ -5,9 +5,26 @@ import { AircraftLockoutControl } from '@/components/aircraft-lockout';
 import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
 import { aircraftDisclosure, keepAircraftSettingsOpen } from '@/components/aircraft-status-disclosure';
 import { MasterControlsToggle } from '@/components/controls';
-import { beginConnection, createSocketSnapshot } from '@/lib/socket-state';
+import { applySocketMessage, beginConnection, createSocketSnapshot } from '@/lib/socket-state';
 
 const muted = { enabled: false, unavailable: false, toggle: jest.fn() };
+
+it.each([
+  ['AIRCRAFT_DETECTED', false, true, true],
+  ['POTENTIAL_HAZARD', false, true, true],
+  ['UNKNOWN', false, true, false],
+  ['AIRCRAFT_DETECTED', true, true, false],
+  ['AIRCRAFT_DETECTED', false, false, false]
+] as const)('only flashes on an active connected aircraft warning (%s, acknowledged=%s, connected=%s)', (airspace, acknowledged, connected, flashes) => {
+  const { aircraftLockout: status } = applySocketMessage(createSocketSnapshot(), {
+    type: 'aircraft_lockout', reason: 'clear', inhibited: false, mode: 'WARNING_ONLY', airspace,
+    warningFlash: { enabled: true, color: '#efbb44', periodMs: 1800, opacity: 0.3, count: 2 },
+    warning: { id: 'w1', severity: 'advisory', notification: 1, acknowledgedBy: acknowledged ? 'operator' : undefined }
+  });
+  const html = renderToStaticMarkup(<AircraftLockoutControl status={status} connected={connected} adminToken={null} send={jest.fn()} sound={muted} />);
+  expect(html.includes('aircraft-warning-flash')).toBe(flashes);
+  if (flashes) expect(html).toContain('border-color:#efbb44;animation-duration:1800ms;animation-iteration-count:2');
+});
 
 it.each([
   ['WARNING_ONLY', 'WARNING_ONLY', 'Warnings only'],

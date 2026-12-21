@@ -1,5 +1,5 @@
 import type { WavegridConfig } from '@wavegrid/layout';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { AircraftBasicsFields } from '@/components/aircraft-basics';
@@ -124,6 +124,11 @@ function AircraftSettings({ token }: { token: string }) {
       altitudeCeilingFt: optional('altitudeCeilingFt'), altitudeReference: string('altitudeReference') || undefined,
       pollIntervalMs: optional('pollIntervalMs'), maxSnapshotAgeMs: optional('maxSnapshotAgeMs'),
       maxPositionAgeMs: optional('maxPositionAgeMs'), clearHoldMs: optional('clearHoldMs'), lookaheadSec: optional('lookaheadSec'),
+      minLockoutMs: optional('minLockoutMs'), resumeRampMs: optional('resumeRampMs'),
+      warningFlash: {
+        enabled: fields.get('flashEnabled') === 'on', color: string('flashColor'),
+        periodMs: optional('flashPeriodMs'), opacity: optional('flashOpacity'), count: optional('flashCount')
+      },
       notificationIntervalMs: optional('notificationIntervalMs'),
       proximitySeverity: string('proximitySeverity'),
       unknownSeverity: string('unknownSeverity'),
@@ -187,6 +192,8 @@ function AircraftSettings({ token }: { token: string }) {
                 {field('maxSnapshotAgeMs', 'Max feed age (ms)', config?.maxSnapshotAgeMs)}
                 {field('maxPositionAgeMs', 'Max position age (ms)', config?.maxPositionAgeMs)}
                 {field('clearHoldMs', 'Clear hold (ms)', config?.clearHoldMs)}
+                {field('minLockoutMs', 'Minimum lockout (ms)', config?.minLockoutMs)}
+                {field('resumeRampMs', 'Resume ramp (ms)', config?.resumeRampMs)}
                 {field('lookaheadSec', 'Lookahead (s, optional)', config?.lookaheadSec)}
                 {field('notificationIntervalMs', 'Reminder interval (ms)', config?.notificationIntervalMs)}
                 <label className="flex flex-col gap-1">Nearby track priority
@@ -201,6 +208,17 @@ function AircraftSettings({ token }: { token: string }) {
                 </label>
                 <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="acknowledgementRequired" defaultChecked={config?.acknowledgementRequired ?? true} /> Require acknowledgment</label>
                 <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="falsePositiveReporting" defaultChecked={config?.falsePositiveReporting ?? true} /> Allow false-positive reports</label>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <label className="flex min-h-11 items-center gap-2">
+                  <input type="checkbox" name="flashEnabled" defaultChecked={config?.warningFlash?.enabled ?? false} /> Flash screen edges on aircraft warning
+                </label>
+                <label className="flex flex-col gap-1">Flash color
+                  <input className={ADVANCED_INPUT} name="flashColor" type="color" defaultValue={config?.warningFlash?.color ?? '#fbbf24'} />
+                </label>
+                {field('flashPeriodMs', 'Flash period (ms)', config?.warningFlash?.periodMs ?? 1600)}
+                {field('flashOpacity', 'Flash opacity', config?.warningFlash?.opacity ?? 0.35)}
+                {field('flashCount', 'Number of pulses', config?.warningFlash?.count ?? 2)}
               </div>
               <div className="flex flex-wrap gap-3">
                 {PROVIDERS.map(id => <label className="flex min-h-11 items-center gap-2" key={id}>
@@ -325,6 +343,9 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
       : mode === 'AUTO_OFF_AUTO_ON' ? 'Auto-off, auto resume' : 'Mode unknown';
   const controlsOutput = mode === 'AUTO_OFF_MANUAL_ON' || mode === 'AUTO_OFF_AUTO_ON';
   const warning = connected ? status?.warning : undefined;
+  const flash = status?.warningFlash;
+  const flashWarning = flash?.enabled && warning && !warning.acknowledgedBy &&
+    (airspace === 'AIRCRAFT_DETECTED' || airspace === 'POTENTIAL_HAZARD') ? warning : undefined;
   const reporting = !!warning && report?.warningId === warning.id;
   const disclosure = useAircraftDisclosure({
     airspace, warning,
@@ -432,6 +453,10 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
 
   return (
     <div className={settingsOpen ? 'flex min-h-0 flex-1 flex-col' : 'shrink-0'}>
+      {flashWarning && flash && <div key={flashWarning.id} aria-hidden="true"
+        className="aircraft-warning-flash pointer-events-none fixed inset-0 z-50 border-8 opacity-0"
+        style={{ borderColor: flash.color, animationDuration: `${flash.periodMs}ms`, animationIterationCount: flash.count,
+          '--aircraft-flash-opacity': flash.opacity } as CSSProperties} />}
       <span className="sr-only" role="status">Aircraft safety: {announcement}</span>
       {toolbarContainer ? createPortal(toggle, toolbarContainer) : toolbarContainer === undefined ? toggle : null}
       {disclosure.expanded && card}

@@ -8,6 +8,26 @@ const MILES_PER_NM = 1852 / 1609.344;
 export const PROVIDER_IDS = ['readsb', 'adsb-lol', 'adsb-fi', 'opensky'] as const;
 export type ProviderId = typeof PROVIDER_IDS[number];
 
+export const POLL_UNITS = {
+  seconds: 'Seconds between polls',
+  hourly: 'Requests per hour',
+  daily: 'Requests per day'
+} as const;
+export type PollUnit = keyof typeof POLL_UNITS;
+const secondsPerPeriod = { hourly: 3600, daily: 86400 };
+
+export function pollDisplay(seconds: string, unit: PollUnit): string {
+  if (!seconds || unit === 'seconds') return seconds;
+  const rate = secondsPerPeriod[unit] / Number(seconds);
+  return Number.isFinite(rate) && rate > 0 ? String(Number(rate.toPrecision(8))) : '';
+}
+
+export function pollSeconds(value: string, unit: PollUnit): string {
+  if (!value || unit === 'seconds') return value;
+  const seconds = secondsPerPeriod[unit] / Number(value);
+  return Number.isFinite(seconds) && seconds > 0 ? String(seconds) : '0';
+}
+
 export const PROVIDER_INFO: Record<ProviderId, { label: string; note: string }> = {
   readsb: { label: 'Local receiver (readsb)', note: 'An ADS-B receiver on the brain. No key, no quota.' },
   'adsb-lol': { label: 'adsb.lol', note: 'Needs an API key. The free key allows 1,000 requests a day.' },
@@ -27,6 +47,8 @@ export interface AircraftDraft {
   feedAgeSec: string;
   positionAgeSec: string;
   clearHoldSec: string;
+  minLockoutSec: string;
+  resumeRampSec: string;
   lookaheadSec: string;
   reminderSec: string;
   proximitySeverity: 'advisory' | 'warning';
@@ -42,7 +64,7 @@ export interface AircraftDraft {
 
 /** Stored values are shown exactly; only a unit conversion is rounded for display. */
 const text = (value: number | undefined) => value === undefined ? '' : String(value);
-const seconds = (ms: number | undefined) => ms === undefined ? '' : String(Number((ms / 1000).toFixed(3)));
+const seconds = (ms: number | undefined) => ms === undefined ? '' : String(ms / 1000);
 const miles = (nm: number) => String(Number((nm * MILES_PER_NM).toFixed(3)));
 
 export function draftFrom(policy?: AircraftLockoutSettings): AircraftDraft {
@@ -59,6 +81,8 @@ export function draftFrom(policy?: AircraftLockoutSettings): AircraftDraft {
     feedAgeSec: seconds(policy?.maxSnapshotAgeMs),
     positionAgeSec: seconds(policy?.maxPositionAgeMs),
     clearHoldSec: seconds(policy?.clearHoldMs),
+    minLockoutSec: seconds(policy?.minLockoutMs),
+    resumeRampSec: seconds(policy?.resumeRampMs),
     lookaheadSec: text(policy?.lookaheadSec),
     reminderSec: seconds(policy?.notificationIntervalMs),
     proximitySeverity: policy?.proximitySeverity ?? 'advisory',
@@ -92,10 +116,13 @@ export function policyFrom(draft: AircraftDraft, saved?: AircraftLockoutSettings
     warningRadiusNm: optional(draft.warningRadiusNm),
     altitudeCeilingFt: optional(draft.altitudeCeilingFt),
     altitudeReference: draft.altitudeReference || undefined,
-    pollIntervalMs: optional(draft.pollSec, 1000),
+    pollIntervalMs: draft.pollSec === seconds(saved?.pollIntervalMs) ? saved?.pollIntervalMs : optional(draft.pollSec, 1000),
     maxSnapshotAgeMs: optional(draft.feedAgeSec, 1000),
     maxPositionAgeMs: optional(draft.positionAgeSec, 1000),
     clearHoldMs: optional(draft.clearHoldSec, 1000),
+    minLockoutMs: optional(draft.minLockoutSec, 1000),
+    resumeRampMs: optional(draft.resumeRampSec, 1000),
+    warningFlash: saved?.warningFlash,
     lookaheadSec: optional(draft.lookaheadSec),
     notificationIntervalMs: optional(draft.reminderSec, 1000),
     proximitySeverity: draft.proximitySeverity,

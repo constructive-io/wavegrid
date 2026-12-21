@@ -6,13 +6,33 @@ import { openStore } from '@wavegrid/settings';
 import { aircraftAdmin, saveAircraftAdmin } from '../src/main/aircraft';
 import { quotaWindowStart, summarizeAircraftAudit } from '../src/main/aircraft-activity';
 import { ADSB_LOL_FREE, freshnessFor, pollBudget, pollSecondsFor, requestsLeft } from '../src/renderer/lib/aircraft-budget';
-import { draftFrom, moveProvider, policyFrom, toggleProvider, withDefaults } from '../src/renderer/lib/aircraft-form';
+import { draftFrom, moveProvider, policyFrom, pollDisplay, pollSeconds, toggleProvider, withDefaults } from '../src/renderer/lib/aircraft-form';
 import { altitudeColour, bearingDeg, closest, compass, distanceNm, project } from '../src/renderer/lib/aircraft-geo';
 import { timing, warningRadiusFor } from '../src/renderer/lib/aircraft-timing';
 
 const POLICY = { enabled: true, site: { lat: 37.7793, lon: -122.4193 }, radiusNm: 2.123456, providers: [{ id: 'adsb-lol' as const }] };
 
 describe('aircraft form', () => {
+  it.each([
+    ['seconds', '30'], ['hourly', '120'], ['daily', '2880']
+  ] as const)('edits %s without storing a display-unit setting', (unit, value) => {
+    expect(pollDisplay('30', unit)).toBe(value);
+    expect(pollDisplay('', unit)).toBe('');
+    const { policy } = policyFrom({ ...draftFrom(POLICY), pollSec: pollSeconds(value, unit) }, POLICY);
+    expect(policy).toMatchObject({ pollIntervalMs: 30_000 });
+  });
+
+  it('preserves the exact stored interval across display-only changes and saves zero hold, minimum and ramp', () => {
+    const saved = { ...POLICY, pollIntervalMs: 3333.345, warningFlash: { enabled: true } };
+    const draft = { ...draftFrom(saved), clearHoldSec: '0', minLockoutSec: '120', resumeRampSec: '2.5' };
+    expect(pollDisplay(draft.pollSec, 'hourly')).not.toBe(pollDisplay(draft.pollSec, 'daily'));
+    const { policy } = policyFrom(draft, saved);
+    expect(policy).toMatchObject({
+      pollIntervalMs: saved.pollIntervalMs, clearHoldMs: 0, minLockoutMs: 120_000, resumeRampMs: 2500,
+      warningFlash: saved.warningFlash
+    });
+    expect(policyFrom({ ...draft, pollSec: pollSeconds('0', 'daily') }, saved).error).toMatch(/pollIntervalMs/);
+  });
   it('round-trips a stored policy without drifting the radius through miles', () => {
     const { policy, error } = policyFrom(draftFrom(POLICY), POLICY);
     expect(error).toBeUndefined();

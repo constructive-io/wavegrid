@@ -10,7 +10,8 @@ import {
   ADSB_LOL_FREE, freshnessFor, pollBudget, pollSecondsFor, REMOTE_PROVIDERS, type RequestLimits, requestsLeft
 } from '@/renderer/lib/aircraft-budget';
 import {
-  type AircraftDraft, draftFrom, FIELD_DEFAULTS, moveProvider, policyFrom, PROVIDER_IDS, PROVIDER_INFO, toggleProvider, withDefaults
+  type AircraftDraft, draftFrom, FIELD_DEFAULTS, moveProvider, policyFrom, POLL_UNITS, pollDisplay, pollSeconds, type PollUnit,
+  PROVIDER_IDS, PROVIDER_INFO, toggleProvider, withDefaults
 } from '@/renderer/lib/aircraft-form';
 import { PLANNING_SPEEDS, timing, warningRadiusFor } from '@/renderer/lib/aircraft-timing';
 import type { AircraftAdminPatch, AircraftAdminView, AircraftFeedActivity } from '@/types/ipc';
@@ -45,6 +46,9 @@ const MILES_PER_NM = 1852 / 1609.344;
 const ACTIVITY_REFRESH_MS = 15_000;
 const CARD = 'max-w-3xl space-y-4 rounded-lg border px-4 py-4';
 const SELECT = 'border-input h-9 rounded-md border bg-transparent px-2 text-sm';
+const POLL_PRESETS = [5, 15, 30, 60, 120];
+const HOLD_PRESETS = [{ seconds: 0, label: 'On exit' }, { seconds: 10, label: '10 s' },
+  { seconds: 120, label: '2 min' }, { seconds: 300, label: '5 min' }];
 
 function ago(atMs: number, nowMs: number): string {
   const seconds = Math.max(0, Math.round((nowMs - atMs) / 1000));
@@ -154,6 +158,8 @@ interface AircraftRouteProps {
 export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRouteProps) {
   const [view, setView] = React.useState<AircraftAdminView | null>(null);
   const [draft, setDraft] = React.useState<AircraftDraft>(() => draftFrom());
+  const [pollUnit, setPollUnit] = React.useState<PollUnit>('seconds');
+  const [pollEdit, setPollEdit] = React.useState<{ value: string; seconds: string }>();
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState('');
   const [needsRestart, setNeedsRestart] = React.useState(false);
@@ -164,6 +170,7 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
   const adopt = React.useCallback((next: AircraftAdminView | null) => {
     setView(next);
     setDraft(draftFrom(next?.config));
+    setPollEdit(undefined);
     setNowMs(Date.now());
   }, []);
 
@@ -251,6 +258,7 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
       (draft.positionAgeSec === '' && pollMs > 15_000));
   const applyPoll = (seconds: number) => {
     const next = freshnessFor(seconds * 1000);
+    setPollEdit(undefined);
     set({
       pollSec: String(seconds),
       feedAgeSec: String(Math.max(Number(draft.feedAgeSec) || 0, next.maxSnapshotAgeMs / 1000)),
@@ -377,6 +385,23 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
           <p className='text-muted-foreground text-xs'>
             ADS-B does not see every aircraft. Keep observers, the site&apos;s procedures and a physical stop in place either way.
           </p>
+          <div className='flex flex-wrap gap-2' role='group' aria-label='Clear hold presets'>
+            {HOLD_PRESETS.map(({ seconds, label }) => (
+              <Button key={seconds} variant='outline' className='min-h-11' aria-pressed={Number(draft.clearHoldSec || '10') === seconds}
+                onClick={() => set({ clearHoldSec: String(seconds) })}>{label}</Button>
+            ))}
+          </div>
+          <details>
+            <summary className='min-h-11 cursor-pointer py-2 text-sm font-medium'>Advanced lockout timing</summary>
+            <div className='flex flex-wrap gap-4'>
+              <NumberField id='air-hold' label='Clear hold (s)' value={draft.clearHoldSec} placeholder='10'
+                hint='After a fresh clear observation. Default 10 s.' onChange={clearHoldSec => set({ clearHoldSec })} />
+              <NumberField id='air-min-lockout' label='Minimum lockout (s)' value={draft.minLockoutSec} placeholder='0'
+                hint='From the start of a hazard, even if it leaves sooner.' onChange={minLockoutSec => set({ minLockoutSec })} />
+              <NumberField id='air-resume-ramp' label='Resume ramp (s)' value={draft.resumeRampSec} placeholder='0'
+                hint='Live output fades up once permitted; 0 resumes immediately.' onChange={resumeRampSec => set({ resumeRampSec })} />
+            </div>
+          </details>
         </section>
 
         <section className={CARD}>
@@ -468,10 +493,35 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
         <section className={CARD}>
           <h2 className='font-medium'>Polling</h2>
           <div className='flex flex-wrap gap-4'>
-            <NumberField id='air-poll' label='Ask every (s)' value={draft.pollSec} placeholder='5' hint={`Default ${FIELD_DEFAULTS.pollSec}`} onChange={pollSec => set({ pollSec })} />
+            <NumberField id='air-poll' label={POLL_UNITS[pollUnit]}
+              value={pollEdit?.seconds === draft.pollSec ? pollEdit.value : pollDisplay(draft.pollSec, pollUnit)}
+              placeholder={pollDisplay('5', pollUnit)} hint={`Default ${FIELD_DEFAULTS.pollSec} between polls`} onChange={value => {
+                const pollSec = pollSeconds(value, pollUnit);
+                setPollEdit({ value, seconds: pollSec });
+                set({ pollSec });
+              }} />
+            <div className='flex flex-col gap-1.5'>
+              <Label htmlFor='air-poll-unit'>Rate unit</Label>
+              <select id='air-poll-unit' className={SELECT} value={pollUnit} onChange={event => {
+                setPollUnit(event.target.value as PollUnit);
+                setPollEdit(undefined);
+              }}>
+                {Object.entries(POLL_UNITS).map(([unit, label]) => <option key={unit} value={unit}>{label}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className='flex flex-wrap gap-2' role='group' aria-label='Poll rate presets'>
+            {POLL_PRESETS.map(seconds => (
+              <Button key={seconds} variant='outline' className='min-h-11' aria-pressed={pollMs === seconds * 1000}
+                onClick={() => applyPoll(seconds)}>
+                {pollDisplay(String(seconds), pollUnit)} {pollUnit === 'seconds' ? 's' : pollUnit === 'hourly' ? '/ hr' : '/ day'}
+              </Button>
+            ))}
+          </div>
+          <p className='text-muted-foreground text-xs'>Presets increase freshness windows when needed. Actual request counts can be lower if a provider backs off.</p>
+          <div className='flex flex-wrap gap-4'>
             <NumberField id='air-feed-age' label='Feed is fresh for (s)' value={draft.feedAgeSec} placeholder='2 × poll' hint={`Default ${FIELD_DEFAULTS.feedAgeSec}`} onChange={feedAgeSec => set({ feedAgeSec })} />
             <NumberField id='air-position-age' label='Position is fresh for (s)' value={draft.positionAgeSec} placeholder='15' hint={`Default ${FIELD_DEFAULTS.positionAgeSec}`} onChange={positionAgeSec => set({ positionAgeSec })} />
-            <NumberField id='air-hold' label='Clear after (s)' value={draft.clearHoldSec} placeholder='10' hint={`Default ${FIELD_DEFAULTS.clearHoldSec}`} onChange={clearHoldSec => set({ clearHoldSec })} />
             <NumberField id='air-lookahead' label='Look ahead (s)' value={draft.lookaheadSec} placeholder='30' hint={`Default ${FIELD_DEFAULTS.lookaheadSec}`} onChange={lookaheadSec => set({ lookaheadSec })} />
           </div>
           {staleBetweenPolls && (

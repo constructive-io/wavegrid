@@ -6,6 +6,14 @@ export interface AircraftSite { lat: number; lon: number }
 
 export type AircraftMode = 'WARNING_ONLY' | 'AUTO_OFF_MANUAL_ON' | 'AUTO_OFF_AUTO_ON';
 
+export interface AircraftWarningFlash {
+  enabled: boolean;
+  color: string;
+  periodMs: number;
+  opacity: number;
+  count: number;
+}
+
 export interface AircraftLockoutConfig {
   enabled: boolean;
   autoOff: boolean;
@@ -21,6 +29,9 @@ export interface AircraftLockoutConfig {
   maxSnapshotAgeMs: number;
   maxPositionAgeMs: number;
   clearHoldMs: number;
+  minLockoutMs: number;
+  resumeRampMs: number;
+  warningFlash?: AircraftWarningFlash;
   lookaheadSec: number;
   notificationIntervalMs: number;
   proximitySeverity: 'advisory' | 'warning';
@@ -31,7 +42,7 @@ export interface AircraftLockoutConfig {
 }
 
 export type AircraftLockoutSettings = Pick<AircraftLockoutConfig, 'site' | 'radiusNm'> &
-  Partial<AircraftLockoutConfig>;
+  Partial<Omit<AircraftLockoutConfig, 'warningFlash'>> & { warningFlash?: Partial<AircraftWarningFlash> };
 export type AircraftBasics = Pick<AircraftLockoutConfig, 'enabled' | 'site' | 'radiusNm'>;
 
 export const MIN_PROTECTED_RADIUS_NM = 0.01;
@@ -54,6 +65,17 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function inRange(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+}
+
+export function validateWarningFlash(value: unknown): AircraftWarningFlash {
+  if (!isRecord(value)) throw new Error('aircraftLockout: warningFlash must be an object');
+  const { enabled = true, color = '#fbbf24', periodMs = 1600, opacity = 0.35, count = 2 } = value;
+  if (typeof enabled !== 'boolean' || typeof color !== 'string' || !/^#[\da-f]{6}$/i.test(color) ||
+      !inRange(periodMs, 1000, 5000) || !inRange(opacity, 0.05, 0.5) ||
+      !inRange(count, 1, 3) || !Number.isInteger(count)) {
+    throw new Error('aircraftLockout: warningFlash needs a boolean enabled, hex color, periodMs (1000–5000), opacity (0.05–0.5) and count (1–3)');
+  }
+  return { enabled, color, periodMs, opacity, count };
 }
 
 export function isPosition(lat: unknown, lon: unknown): boolean {
@@ -95,7 +117,10 @@ export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
   const pollIntervalMs = number('pollIntervalMs', 250, 300_000, 5_000);
   const maxSnapshotAgeMs = number('maxSnapshotAgeMs', 2 * pollIntervalMs, 600_000, Math.max(15_000, 2 * pollIntervalMs));
   const maxPositionAgeMs = number('maxPositionAgeMs', 1, 600_000, 15_000);
-  const clearHoldMs = number('clearHoldMs', 1, 600_000, 10_000);
+  const clearHoldMs = number('clearHoldMs', 0, 600_000, 10_000);
+  const minLockoutMs = number('minLockoutMs', 0, 600_000, 0);
+  const resumeRampMs = number('resumeRampMs', 0, 600_000, 0);
+  const warningFlash = value.warningFlash === undefined ? undefined : validateWarningFlash(value.warningFlash);
   const lookaheadSec = number('lookaheadSec', 0, 120, 30);
   const notificationIntervalMs = number('notificationIntervalMs', 5_000, 300_000, 30_000);
   const proximitySeverity = value.proximitySeverity === undefined ? 'advisory' : value.proximitySeverity;
@@ -130,7 +155,7 @@ export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
     altitudeCeilingFt: typeof altitudeCeilingFt === 'number' ? altitudeCeilingFt : undefined,
     altitudeReference: altitudeReference === 'barometric' || altitudeReference === 'geometric' ? altitudeReference : undefined,
     pollIntervalMs, maxSnapshotAgeMs, maxPositionAgeMs,
-    clearHoldMs, lookaheadSec, notificationIntervalMs, proximitySeverity, unknownSeverity,
+    clearHoldMs, minLockoutMs, resumeRampMs, warningFlash, lookaheadSec, notificationIntervalMs, proximitySeverity, unknownSeverity,
     acknowledgementRequired, falsePositiveReporting,
     providers: normalized
   };

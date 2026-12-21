@@ -1,5 +1,6 @@
 import { readTargetCatalog } from '@wavegrid/fixture-bindings';
 import { type JetstreamStatusMessage, parseJetstreamStatus } from '@wavegrid/jetstream-ui';
+import type { WavegridConfig } from '@wavegrid/layout';
 import type { PoolSnapshot } from '@wavegrid/pool';
 import { parseShellyStatus, type ShellyStatusMessage } from '@wavegrid/shelly-ui';
 import { isStationMode, type StationMode, type StationProjection } from '@wavegrid/stations';
@@ -72,6 +73,8 @@ export interface Look {
   createdAt: number;
 }
 
+type WarningFlash = Required<NonNullable<NonNullable<WavegridConfig['aircraftLockout']>['warningFlash']>>;
+
 export interface AircraftStatus {
   reason: string;
   inhibited: boolean;
@@ -80,6 +83,7 @@ export interface AircraftStatus {
   providers?: { id: string; health: string }[];
   airspace?: string;
   radiusNm?: number;
+  warningFlash?: WarningFlash;
   insideProtectedRadius?: boolean;
   mode?: string;
   configuredMode?: string;
@@ -94,6 +98,17 @@ export interface AircraftStatus {
     acknowledgementRequired: boolean;
     acknowledgedBy?: string;
   };
+}
+
+function readWarningFlash(value: unknown): WarningFlash | undefined {
+  if (!value || typeof value !== 'object') return;
+  const { enabled, color, periodMs, opacity, count } = value as Record<string, unknown>;
+  if (typeof enabled === 'boolean' && typeof color === 'string' && /^#[\da-f]{6}$/i.test(color) &&
+    typeof periodMs === 'number' && periodMs >= 1000 && periodMs <= 5000 &&
+    typeof opacity === 'number' && opacity >= 0.05 && opacity <= 0.5 &&
+    typeof count === 'number' && Number.isInteger(count) && count >= 1 && count <= 3) {
+    return { enabled, color, periodMs, opacity, count };
+  }
 }
 
 function aircraftStatus(value: unknown): AircraftStatus | undefined {
@@ -112,6 +127,7 @@ function aircraftStatus(value: unknown): AircraftStatus | undefined {
     providers,
     airspace: text(data.airspace),
     radiusNm: typeof data.radiusNm === 'number' && Number.isFinite(data.radiusNm) && data.radiusNm > 0 ? data.radiusNm : undefined,
+    warningFlash: readWarningFlash(data.warningFlash),
     insideProtectedRadius: typeof data.insideProtectedRadius === 'boolean' ? data.insideProtectedRadius : undefined,
     mode: text(data.mode),
     configuredMode: text(data.configuredMode),
