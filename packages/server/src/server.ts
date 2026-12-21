@@ -60,6 +60,7 @@ export interface ServerHandle {
    * opening a self-connected socket. Same handler, same relay to receivers.
    */
   send: (cmd: Record<string, unknown>) => void;
+  setAircraftMonitoring(project: string, enabled: boolean, config: unknown): boolean;
 }
 
 export interface StartServerOptions {
@@ -335,7 +336,8 @@ const httpApp = createHttpApp(resolved, {
   shellyEnabled: shelly.plugs.some(plug => plug.enabled),
   jetstreamEnabled: jetstream.plugs.some(plug => plug.enabled),
   // An admin revoking through the API shouldn't have to wait for the sweep.
-  onSessionsRevoked: () => disconnectRevokedSessions()
+  onSessionsRevoked: () => disconnectRevokedSessions(),
+  onAircraftMonitoringChanged: (project, enabled, config) => extensions.setAircraftMonitoring(project, enabled, config)
 });
 const server = http.createServer((req, res) => {
   httpApp(req, res).catch((err) => {
@@ -1500,7 +1502,7 @@ const send = (cmd: Record<string, unknown>) => {
 };
 
 extensions.start();
-return { server, grid, ready, stop, send };
+return { server, grid, ready, stop, send, setAircraftMonitoring: extensions.setAircraftMonitoring };
 }
 
 // Run directly (dev script / node bin). The CLI imports startServer instead.

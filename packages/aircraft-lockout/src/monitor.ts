@@ -41,6 +41,10 @@ export class AircraftMonitor {
     this.risk.markMissingCredentials(source);
   }
 
+  resetFeedObservations(): void {
+    this.risk.resetFeedObservations();
+  }
+
   observe(source: AircraftProvider['id'], snapshot: AircraftSnapshot | null, diagnostic?: string): AircraftMonitorStatus {
     this.audit({ type: 'detection', atMs: this.clock(), source, snapshot, diagnostic });
     this.risk.update(source, snapshot);

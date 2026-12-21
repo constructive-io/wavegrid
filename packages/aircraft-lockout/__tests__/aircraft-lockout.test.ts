@@ -239,3 +239,45 @@ it('publishes unavailable without a provider key, never broadcasts permits, and 
     jest.useRealTimers();
   }
 });
+
+it('aborts in-flight polling and restarts immediately without reviving the old poll loop', async () => {
+  jest.useFakeTimers();
+  const signals: AbortSignal[] = [];
+  const responses: Array<(response: Response) => void> = [];
+  const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
+    signals.push(init!.signal!);
+    return new Promise(resolve => responses.push(resolve));
+  });
+  const publish = jest.fn();
+  const registration = aircraftExtension({
+    ...config, enabled: false, providers: [{ id: 'adsb-fi' }]
+  }, jest.fn());
+  const hooks = registration.extension.setup({ publish } as never);
+  try {
+    hooks.start?.();
+    expect(fetch).not.toHaveBeenCalled();
+    registration.setMonitoring(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    registration.setMonitoring(false);
+    expect(signals[0].aborted).toBe(true);
+    expect(publish).toHaveBeenLastCalledWith('operator', expect.objectContaining({ airspace: 'DISABLED' }));
+    await jest.advanceTimersByTimeAsync(4000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    registration.setMonitoring(true);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const clearResponse = () => new Response(JSON.stringify({ ac: [], now: Date.now() }));
+    responses[0](clearResponse());
+    responses[1](clearResponse());
+    await jest.advanceTimersByTimeAsync(config.pollIntervalMs);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    responses[2](clearResponse());
+    await jest.advanceTimersByTimeAsync(0);
+    registration.setMonitoring(false);
+    await jest.advanceTimersByTimeAsync(4000);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  } finally {
+    hooks.stop?.();
+    fetch.mockRestore();
+    jest.useRealTimers();
+  }
+});

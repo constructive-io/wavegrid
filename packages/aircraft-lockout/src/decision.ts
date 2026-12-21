@@ -87,6 +87,14 @@ export class AircraftLockout {
     this.missingCredentials.add(id);
   }
 
+  resetFeedObservations(): void {
+    this.snapshots.clear();
+    this.missingCredentials.clear();
+    this.activeSource = undefined;
+    this.clearSince = undefined;
+    this.departureAt = undefined;
+  }
+
   update(id: ProviderId, snapshot: AircraftSnapshot | null): LockoutStatus {
     this.status();
     if (snapshot && snapshot.generatedAtMs <= this.clock()) {

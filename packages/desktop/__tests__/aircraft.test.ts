@@ -313,6 +313,17 @@ describe('aircraft admin on a local brain', () => {
     expect((await aircraftAdmin(PROJECT))?.config?.radiusNm).toBe(POLICY.radiusNm);
   });
 
+  it('applies a local switch through the running brain only after persisting it', async () => {
+    const apply = jest.fn((project: string, enabled: boolean) => {
+      expect(openStore().getProjectConfig(project)?.aircraftLockout?.enabled).toBe(enabled);
+      return true;
+    });
+    for (const enabled of [false, true]) {
+      expect(await saveAircraftAdmin(PROJECT, { enabled }, apply)).toMatchObject({ monitoringApplied: true });
+      expect(apply).toHaveBeenLastCalledWith(PROJECT, enabled, expect.objectContaining({ enabled }));
+    }
+  });
+
   it('stores a key without ever returning it', async () => {
     const view = await saveAircraftAdmin(PROJECT, { secrets: { adsbLolApiKey: '  sk-test-abcd1234  ' } });
     expect(view?.secrets.adsbLolApiKey).toEqual({ set: true, last4: '1234', environment: false });

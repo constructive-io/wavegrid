@@ -139,6 +139,7 @@ export interface AircraftAdminView {
   showInOperatorUi: boolean;
   /** Only known for a local brain, whose audit log is on this disk. */
   activity?: AircraftFeedActivity;
+  monitoringApplied?: boolean;
   /** Why a remote brain's settings could not be read or saved. */
   error?: string;
 }

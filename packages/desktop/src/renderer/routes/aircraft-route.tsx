@@ -235,8 +235,9 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
         const enabled = patch.enabled;
         if (enabled !== undefined) setDraft(previous => ({ ...previous, enabled }));
       }
-      setMessage(done);
-      if (restart) setNeedsRestart(true);
+      setMessage(patch.enabled !== undefined && !next?.monitoringApplied
+        ? 'Monitoring setting saved. It applies when the brain starts or restarts.' : done);
+      if (restart && (patch.enabled === undefined || !next?.monitoringApplied)) setNeedsRestart(true);
       return true;
     } catch (failure) {
       setMessage(reason(failure));
@@ -252,7 +253,7 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
       if (enabled) setMessage('Set a site and protected radius, then save to enable polling.');
       return;
     }
-    void send({ enabled }, enabled ? 'Monitoring enabled in saved settings.' : 'Monitoring disabled in saved settings.', true);
+    void send({ enabled }, enabled ? 'Monitoring enabled.' : 'Monitoring disabled.', true);
   }
 
   const pollMs = Number(draft.pollSec || '5') * 1000;

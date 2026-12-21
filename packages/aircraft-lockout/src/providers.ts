@@ -143,6 +143,7 @@ export function createProvider(
   const definition = providerRegistry[provider.id];
   if (!definition.keys.every(key => secrets[key])) return undefined;
   const json: ReadJson = async (url, signal, options) => {
+    signal.throwIfAborted();
     const response = await fetcher(url, { ...options, signal, redirect: 'error', cache: 'no-store' });
     if (response.status === 429) {
       const retry = response.headers.get('Retry-After')?.trim();
