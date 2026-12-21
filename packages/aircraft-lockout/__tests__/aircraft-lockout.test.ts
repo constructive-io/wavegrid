@@ -88,6 +88,17 @@ it('allows zero hold without allowing a disappeared track or unavailable feed to
   });
 });
 
+it('does not use an already cached outward report to clear a hazard when the inside position expires', () => {
+  let now = epoch;
+  const lock = new AircraftLockout({ ...config, clearHoldMs: 0, maxSnapshotAgeMs: 10_000 }, () => now);
+  const outward = () => snapshot(now, [track(now, { lon: 0.1 })]);
+  lock.update('readsb', outward());
+  expect(lock.update('adsb-fi', snapshot(now, [track(now - 1500)]))).toMatchObject({ reason: 'aircraft-nearby' });
+  now += 600;
+  expect(lock.status()).toMatchObject({ reason: 'feed-unavailable', inhibited: true, missingTrackIds: ['abc123'] });
+  expect(lock.update('readsb', outward())).toMatchObject({ reason: 'clear', inhibited: false });
+});
+
 it('validates optional timing and a slow, bounded warning flash', () => {
   expect(validateAircraftLockout({ ...config, clearHoldMs: 0, warningFlash: {} })).toMatchObject({
     clearHoldMs: 0, minLockoutMs: 0, resumeRampMs: 0,

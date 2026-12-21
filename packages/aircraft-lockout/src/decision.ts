@@ -93,6 +93,7 @@ export class AircraftLockout {
       if (snapshot.generatedAtMs > (this.latest.get(id) ?? -Infinity)) {
         this.snapshots.set(id, snapshot);
         this.latest.set(id, snapshot.generatedAtMs);
+        return this.assess(id);
       }
     } else {
       this.snapshots.set(id, null);
@@ -107,6 +108,10 @@ export class AircraftLockout {
   }
 
   status(): LockoutStatus {
+    return this.assess();
+  }
+
+  private assess(updatedSource?: ProviderId): LockoutStatus {
     if (!this.config.enabled) return { reason: 'disabled', inhibited: false, airspace: 'DISABLED' };
     const now = this.clock();
     const providers = this.config.providers.map(({ id }) => {
@@ -149,7 +154,7 @@ export class AircraftLockout {
           relevant.add(t.id);
           this.observed.set(t.id, Math.max(this.observed.get(t.id) ?? 0, t.positionAtMs));
         }
-        if (health === 'healthy' && t.positionAtMs > (tracks.get(t.id)?.positionAtMs ?? -Infinity)) tracks.set(t.id, t);
+        if (id === updatedSource && health === 'healthy' && t.positionAtMs > (tracks.get(t.id)?.positionAtMs ?? -Infinity)) tracks.set(t.id, t);
       }
     }
     if (snapshot) for (const [id, lastSeen] of this.observed) {
