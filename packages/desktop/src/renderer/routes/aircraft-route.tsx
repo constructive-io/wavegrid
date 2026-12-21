@@ -6,45 +6,35 @@ import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   ADSB_LOL_FREE, freshnessFor, pollBudget, pollSecondsFor, REMOTE_PROVIDERS, type RequestLimits, requestsLeft
 } from '@/renderer/lib/aircraft-budget';
 import {
-  type AircraftDraft, draftFrom, FIELD_DEFAULTS, moveProvider, policyFrom, PROVIDER_IDS, PROVIDER_INFO, toggleProvider, withDefaults
+  type AircraftDraft, draftFrom, FIELD_DEFAULTS, liveLaserResponse, miles, moveProvider,
+  policyFrom, POLL_UNITS, pollDisplay, pollSeconds, type PollUnit, PROVIDER_IDS, PROVIDER_INFO, radiusInNm, toggleProvider,
+  WARNING_FLASH_DEFAULTS, withDefaults
 } from '@/renderer/lib/aircraft-form';
 import { PLANNING_SPEEDS, timing, warningRadiusFor } from '@/renderer/lib/aircraft-timing';
 import type { AircraftAdminPatch, AircraftAdminView, AircraftFeedActivity } from '@/types/ipc';
 
-import { AircraftBasicsFields } from '../../../../ui/src/components/aircraft-basics';
+import { AircraftBasicsFields, AircraftMonitoringSwitch } from '../../../../ui/src/components/aircraft-basics';
 import { AircraftMap } from './aircraft-map';
+import { AircraftRadius } from './aircraft-radius';
 
-const AIRSPACE_LABEL: Record<string, string> = {
-  DISABLED: 'Monitoring off',
-  UNKNOWN: 'Airspace status unknown',
-  AIRCRAFT_DETECTED: 'Aircraft detected nearby',
-  POTENTIAL_HAZARD: 'Potential aircraft hazard',
-  AIRCRAFT_DEPARTED: 'Aircraft departure reported',
-  CLEAR: 'No nearby tracks reported'
-};
 const CREDENTIALS = [
   { name: 'adsbLolApiKey', label: 'adsb.lol API key', provider: 'adsb-lol' },
   { name: 'openSkyClientId', label: 'OpenSky client ID', provider: 'opensky' },
   { name: 'openSkyClientSecret', label: 'OpenSky client secret', provider: 'opensky' }
 ] as const;
 const LIMITS_KEY = 'wavegrid-aircraft-limits';
-const RESPONSES = [
-  { id: 'warn', autoOff: false, autoOn: false, title: 'Warn the operators',
-    detail: 'A visual and audible warning in the Show UI. People decide what happens to the lasers.' },
-  { id: 'off', autoOff: true, autoOn: false, title: 'Switch output off, an operator switches it back on',
-    detail: 'Output stops on a hazard or an unknown sky, and resumes only when an operator confirms.' },
-  { id: 'off-on', autoOff: true, autoOn: true, title: 'Switch output off and back on automatically',
-    detail: 'Output stops on a hazard and resumes by itself once the sky has been clear for the hold time.' }
-] as const;
-const MILES_PER_NM = 1852 / 1609.344;
 /** How often the feed activity and map re-read the brain's log. No provider request is made. */
 const ACTIVITY_REFRESH_MS = 15_000;
 const CARD = 'max-w-3xl space-y-4 rounded-lg border px-4 py-4';
-const SELECT = 'border-input h-9 rounded-md border bg-transparent px-2 text-sm';
+const SELECT = 'border-input min-h-11 rounded-md border bg-transparent px-2 text-sm';
+const POLL_PRESETS = [5, 15, 30, 60, 120];
+const HOLD_PRESETS = [{ seconds: 0, label: 'On exit' }, { seconds: 10, label: '10 s' },
+  { seconds: 120, label: '2 min' }, { seconds: 300, label: '5 min' }];
 
 function ago(atMs: number, nowMs: number): string {
   const seconds = Math.max(0, Math.round((nowMs - atMs) / 1000));
@@ -81,7 +71,7 @@ function NumberField({ id, label, hint, value, onChange, placeholder }: {
   return (
     <div className='flex flex-col gap-1.5'>
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} type='number' step='any' className='w-36' value={value} placeholder={placeholder}
+      <Input id={id} type='number' step='any' className='h-11 w-36' value={value} placeholder={placeholder}
         onChange={event => onChange(event.target.value)} />
       {hint && <span className='text-muted-foreground text-xs'>{hint}</span>}
     </div>
@@ -100,18 +90,22 @@ function Check({ id, label, checked, onChange, disabled }: {
   );
 }
 
-function Activity({ activity, nowMs }: { activity: AircraftFeedActivity; nowMs: number }) {
-  const poll = activity.lastPoll;
+function Activity({ activity, nowMs, running, pollMs }: {
+  activity?: AircraftFeedActivity; nowMs: number; running: boolean; pollMs: number;
+}) {
+  const poll = activity?.lastPoll;
+  const next = poll && Math.ceil((poll.atMs + pollMs - nowMs) / 1000);
   return (
     <dl className='grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm'>
-      <dt className='text-muted-foreground'>Last status</dt>
-      <dd>{activity.airspace
-        ? `${AIRSPACE_LABEL[activity.airspace] ?? activity.airspace} · ${ago(activity.airspaceAtMs ?? nowMs, nowMs)}`
-        : 'Nothing logged yet'}</dd>
-      <dt className='text-muted-foreground'>Last feed poll</dt>
+      <dt className='text-muted-foreground'>Last poll</dt>
       <dd>{poll
         ? `${poll.source} · ${poll.ok ? `${poll.tracks ?? 0} aircraft in the feed area` : poll.diagnostic ?? 'failed'} · ${ago(poll.atMs, nowMs)}`
-        : 'No polls logged yet'}</dd>
+        : activity ? 'No polls logged yet' : 'Unavailable'}</dd>
+      <dt className='text-muted-foreground'>Next poll (estimate)</dt>
+      <dd>{!activity ? 'Unavailable' : !running ? '—' : next === undefined ? 'Waiting for a recorded poll'
+        : next <= 0 ? 'Due or backing off' : `In ~${next} s`}</dd>
+      <dt className='text-muted-foreground'>API polls logged</dt>
+      <dd>{activity ? `${activity.attemptsThisHour ?? 0} this hour · ${activity.attemptsToday ?? 0} today (UTC)` : 'Unavailable'}</dd>
     </dl>
   );
 }
@@ -154,9 +148,12 @@ interface AircraftRouteProps {
 export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRouteProps) {
   const [view, setView] = React.useState<AircraftAdminView | null>(null);
   const [draft, setDraft] = React.useState<AircraftDraft>(() => draftFrom());
+  const [pollUnit, setPollUnit] = React.useState<PollUnit>('seconds');
+  const [pollEdit, setPollEdit] = React.useState<{ value: string; seconds: string }>();
   const [busy, setBusy] = React.useState(false);
   const [message, setMessage] = React.useState('');
   const [needsRestart, setNeedsRestart] = React.useState(false);
+  const [liveOutputRestartRequired, setLiveOutputRestartRequired] = React.useState(false);
   const [limits, setLimits] = React.useState<RequestLimits>(readLimits);
   const [coverHours, setCoverHours] = React.useState('6');
   const [nowMs, setNowMs] = React.useState(() => Date.now());
@@ -164,6 +161,7 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
   const adopt = React.useCallback((next: AircraftAdminView | null) => {
     setView(next);
     setDraft(draftFrom(next?.config));
+    setPollEdit(undefined);
     setNowMs(Date.now());
   }, []);
 
@@ -180,11 +178,16 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
   React.useEffect(() => {
     setMessage('');
     setNeedsRestart(false);
+    setLiveOutputRestartRequired(false);
     void load();
   }, [load]);
 
   // Keep activity and the map current without touching what is being edited.
   const local = view?.location === 'local';
+  React.useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
   React.useEffect(() => {
     if (!project || !local) return;
     const timer = setInterval(() => {
@@ -210,6 +213,7 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
   }
 
   const saved = view?.config;
+  const savedOn = saved?.enabled === true;
   const { policy, error } = policyFrom(draft, saved);
   const dirty = JSON.stringify(draft) !== JSON.stringify(draftFrom(saved));
   const set = (patch: Partial<AircraftDraft>) => { setDraft(previous => ({ ...previous, ...patch })); setMessage(''); };
@@ -228,9 +232,16 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
       }
       // A key or switch saved on its own must not discard unsaved policy edits.
       if (patch.config !== undefined) adopt(next);
-      else setView(next);
-      setMessage(done);
-      if (restart) setNeedsRestart(true);
+      else {
+        setView(next);
+        const enabled = patch.enabled;
+        if (enabled !== undefined) setDraft(previous => ({ ...previous, enabled }));
+      }
+      if (patch.enabled !== undefined) setLiveOutputRestartRequired(next?.liveOutputRestartRequired === true);
+      setMessage(next?.liveOutputRestartRequired ? 'Monitoring is on. Restart the brain to apply live shutoff.' :
+        patch.enabled !== undefined && !next?.monitoringApplied
+          ? 'Monitoring setting saved. It applies when the brain starts or restarts.' : done);
+      if (restart && (patch.enabled === undefined || !next?.monitoringApplied)) setNeedsRestart(true);
       return true;
     } catch (failure) {
       setMessage(reason(failure));
@@ -238,6 +249,15 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
     } finally {
       setBusy(false);
     }
+  }
+
+  function setMonitoring(enabled: boolean) {
+    if (!saved) {
+      set({ enabled });
+      if (enabled) setMessage('Set a site and protected radius, then save to enable polling.');
+      return;
+    }
+    void send({ enabled }, enabled ? 'Monitoring enabled.' : 'Monitoring disabled.', true);
   }
 
   const pollMs = Number(draft.pollSec || '5') * 1000;
@@ -251,6 +271,7 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
       (draft.positionAgeSec === '' && pollMs > 15_000));
   const applyPoll = (seconds: number) => {
     const next = freshnessFor(seconds * 1000);
+    setPollEdit(undefined);
     set({
       pollSec: String(seconds),
       feedAgeSec: String(Math.max(Number(draft.feedAgeSec) || 0, next.maxSnapshotAgeMs / 1000)),
@@ -258,9 +279,18 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
     });
   };
   const number = (value: string) => value.trim() === '' ? undefined : Number(value);
-  const mapRadiusNm = number(draft.radiusMi) === undefined ? undefined : Number(draft.radiusMi) / MILES_PER_NM;
-  const mapWarningNm = number(draft.warningRadiusNm) ?? (mapRadiusNm === undefined ? undefined : mapRadiusNm * 1.5);
-  const response = RESPONSES.find(r => r.autoOff === draft.autoOff && r.autoOn === draft.autoOn) ?? RESPONSES[0];
+  const mapRadiusNm = policy?.radiusNm ?? (draft.radiusMi === '' ? undefined : radiusInNm(draft.radiusMi, saved?.radiusNm));
+  const defaultWarningNm = mapRadiusNm === undefined ? undefined : Math.min(200, mapRadiusNm * 1.5);
+  const mapWarningNm = policy?.warningRadiusNm ?? (draft.warningRadiusMi === '' ? defaultWarningNm : radiusInNm(draft.warningRadiusMi, saved?.warningRadiusNm));
+  const radiusMax = Math.min(Number(miles(200)),
+    Math.max(25, Math.ceil(Number(draft.radiusMi)), Math.ceil(Number(draft.warningRadiusMi || miles(defaultWarningNm)))));
+  const setProtectedRadius = (radiusMi: string) => {
+    set({ radiusMi, ...(draft.warningRadiusMi !== '' && Number(draft.warningRadiusMi) < Number(radiusMi)
+      ? { warningRadiusMi: radiusMi } : {}) });
+  };
+  const liveLasers = draft.liveAutomation && draft.autoOff;
+  const warningAction = draft.proximitySeverity === 'none' ? 'none' : draft.warningFlash && draft.warningFlash.enabled !== false ? 'flash' : 'warn';
+  const updateFlash = (change: NonNullable<AircraftDraft['warningFlash']>) => set({ warningFlash: { ...draft.warningFlash, ...change } });
   const [noticeSec, setNoticeSec] = React.useState('30');
   const lookahead = number(draft.lookaheadSec) ?? 30;
   const canTime = mapRadiusNm !== undefined && mapRadiusNm > 0 && mapWarningNm !== undefined && pollMs > 0;
@@ -271,12 +301,24 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
 
   return (
     <div className='flex flex-col gap-4 p-4'>
+      <section className={CARD}>
+        <AircraftMonitoringSwitch checked={draft.enabled} disabled={busy || unreachable || !view} onChange={setMonitoring} />
+        <div className='flex flex-wrap items-center gap-2 text-sm'>
+          <span className='font-medium'>Polling</span>
+          <Badge variant={savedOn && !needsRestart && brainLive ? 'default' : 'outline'}>
+            {needsRestart && (remote || brainLive) ? 'Restart required' : !savedOn ? 'Off'
+              : remote ? 'Configured on' : brainLive ? 'On' : 'Brain stopped'}
+          </Badge>
+        </div>
+        <Activity activity={view?.activity}
+          running={savedOn && brainLive && !needsRestart} nowMs={nowMs} pollMs={saved?.pollIntervalMs ?? 5000} />
+      </section>
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <div className='flex flex-wrap items-center gap-2'>
           <Plane className='size-4' />
           <span className='font-medium'>Aircraft monitoring</span>
-          <Badge variant='outline'>Warnings only</Badge>
-          <Badge variant={saved?.enabled ? 'default' : 'outline'}>{saved?.enabled ? 'On' : 'Off'}</Badge>
+          <Badge variant='outline'>{liveOutputRestartRequired ? 'Live shutoff pending restart'
+            : saved?.liveAutomation ? 'Live output automation' : 'Warnings only'}</Badge>
         </div>
         <div className='flex items-center gap-2'>
           <Button variant='ghost' size='sm' disabled={busy} onClick={() => void load()}><RefreshCw />Refresh</Button>
@@ -291,23 +333,24 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
       </div>
 
       <p className='text-muted-foreground max-w-3xl text-sm'>
-        {remote
-          ? <>These settings live on the brain at <span className='font-mono'>{view?.brainUrl}</span>. Restart that brain after saving to apply them.</>
-          : 'These settings are saved on this laptop, which runs the brain. Restart the brain after saving to apply them.'}
-        {' '}Monitoring only warns: it never switches lasers, and it does not replace observers or the site&apos;s safety procedures.
+        {remote ? 'Restart the remote brain after saving to apply changes.' : 'Saved changes apply the next time the brain starts.'}
       </p>
 
-      {(message || error || needsRestart) && (
+      {(message || error || needsRestart || liveOutputRestartRequired) && (
         <div role='status' className='flex max-w-3xl flex-wrap items-center gap-3 rounded-lg border px-4 py-3 text-sm'>
           <span className={dirty && error && !message ? 'text-destructive' : ''}>{message || (dirty ? error : '') || 'Saved.'}</span>
-          {needsRestart && !remote && brainLive && (
+          {(needsRestart || liveOutputRestartRequired) && !remote && brainLive && (
             <Button size='sm' variant='outline' disabled={busy} onClick={() => {
               setBusy(true);
-              void onRestartBrain().then(() => { setNeedsRestart(false); setMessage('Brain restarted. New settings are live.'); })
+              void onRestartBrain().then(() => {
+                setNeedsRestart(false);
+                setLiveOutputRestartRequired(false);
+                setMessage('Brain restarted. New settings are live.');
+              })
                 .catch(() => setMessage('Could not restart the brain.')).finally(() => { setBusy(false); void load(); });
             }}>Restart brain now</Button>
           )}
-          {needsRestart && (remote || !brainLive) && (
+          {(needsRestart || liveOutputRestartRequired) && (remote || !brainLive) && (
             <span className='text-muted-foreground'>{remote ? 'Takes effect when that brain restarts.' : 'Takes effect the next time the brain starts.'}</span>
           )}
         </div>
@@ -316,119 +359,12 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
       {unreachable ? (
         <section className={CARD}><p className='text-destructive text-sm'>{view?.error}</p></section>
       ) : <>
-        {view?.activity && (
-          <section className={CARD}>
-            <h2 className='font-medium'>Feed activity</h2>
-            <Activity activity={view.activity} nowMs={nowMs} />
-          </section>
-        )}
-
         <section className={CARD}>
-          <h2 className='font-medium'>Site</h2>
-          <AircraftMap lat={number(draft.lat)} lon={number(draft.lon)} radiusNm={mapRadiusNm} warningRadiusNm={mapWarningNm} lookaheadSec={number(draft.lookaheadSec) ?? 30}
-            tracks={view?.activity?.tracks} onPick={(lat, lon) => set({ lat: String(lat), lon: String(lon) })}
-            onRadius={nm => set({
-              radiusMi: (nm * 1852 / 1609.344).toFixed(3),
-              // A typed warning radius may not end up inside the protected one.
-              ...(draft.warningRadiusNm.trim() !== '' && Number(draft.warningRadiusNm) < nm ? { warningRadiusNm: (Math.ceil(nm * 10) / 10).toFixed(1) } : {})
-            })}
-            onWarningRadius={nm => set({ warningRadiusNm: nm.toFixed(1) })} />
-          {view?.activity?.tracksAtMs !== undefined && (
-            <p className='text-muted-foreground text-xs'>Aircraft positions are from the brain&apos;s feed snapshot {ago(view.activity.tracksAtMs, nowMs)}.</p>
-          )}
-          <AircraftBasicsFields value={draft} onChange={set} disabled={busy} />
-          <NumberField id='air-warning' label='Warning radius (NM)' value={draft.warningRadiusNm} placeholder='1.5 × protected'
-            hint={`Aircraft inside this wider ring are reported as nearby. Blank uses ${FIELD_DEFAULTS.warningRadiusNm}.`} onChange={warningRadiusNm => set({ warningRadiusNm })} />
-        </section>
-
-        <section className={CARD}>
-          <h2 className='font-medium'>When an aircraft is detected</h2>
-          <div className='space-y-2' role='radiogroup' aria-label='Response to an aircraft'>
-            {RESPONSES.map(option => (
-              <label key={option.id} htmlFor={`air-response-${option.id}`}
-                className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2.5 ${response.id === option.id ? 'border-sky-400/70 bg-sky-400/10' : 'hover:bg-white/5'}`}>
-                <input id={`air-response-${option.id}`} type='radio' name='air-response' className='mt-1 size-4 accent-sky-400'
-                  checked={response.id === option.id} onChange={() => set({ autoOff: option.autoOff, autoOn: option.autoOn, liveAutomation: option.autoOff && draft.liveAutomation })} />
-                <span className='min-w-0'>
-                  <span className='flex flex-wrap items-center gap-2 text-sm font-medium'>
-                    {option.title}
-                    {(() => { const live = !option.autoOff || draft.liveAutomation; return <Badge variant={live ? 'default' : 'outline'}>{live ? 'Live' : 'Replay only'}</Badge>; })()}
-                  </span>
-                  <span className='text-muted-foreground block text-xs'>{option.detail}</span>
-                </span>
-              </label>
-            ))}
-          </div>
-          <Check id='air-live' label='Apply this to the live lasers' checked={draft.liveAutomation && draft.autoOff} disabled={!draft.autoOff}
-            onChange={liveAutomation => set({ liveAutomation })} />
-          {draft.liveAutomation && draft.autoOff ? (
-            <div className='border-destructive/50 text-destructive space-y-1 rounded-lg border px-3 py-2 text-xs'>
-              <p className='font-medium'>Output goes dark whenever the sky is not known to be clear.</p>
-              <p>That includes an aircraft inside the protected ring, a feed that is stale, rate-limited or out of quota, and a brain that is
-                starting up{response.autoOn ? '' : ' or waiting for an operator to press Confirm resume in the Show UI'}.
-                Receivers on other computers also go dark when they lose the brain, once they hold the same saved policy and the brain&apos;s
-                public permit key; until then only the brain blanks the frames it sends.</p>
-            </div>
-          ) : (
-            <p className='text-muted-foreground text-xs'>
-              Off by default: the brain only warns, and the two switch-off options are used by offline replays so they can be rehearsed.
-            </p>
-          )}
-          <p className='text-muted-foreground text-xs'>
-            ADS-B does not see every aircraft. Keep observers, the site&apos;s procedures and a physical stop in place either way.
-          </p>
-        </section>
-
-        <section className={CARD}>
-          <h2 className='font-medium'>How much notice this gives</h2>
-          {canTime ? <>
-            <p className='text-muted-foreground text-sm'>
-              The brain sees the sky once every {draft.pollSec || '5'} s. This is the worst case for an aircraft flying straight at the site:
-              it is just outside the alert distance at one poll and is not seen again until the next.
-            </p>
-            <div className='flex flex-wrap items-end gap-3'>
-              <NumberField id='air-notice' label='Notice wanted (s)' value={noticeSec} onChange={setNoticeSec} />
-            </div>
-            <table className='w-full text-sm tabular-nums'>
-              <thead className='text-muted-foreground text-left text-xs'>
-                <tr><th className='py-1 font-normal'>Aircraft</th><th className='font-normal'>Moves between polls</th>
-                  <th className='font-normal'>Worst-case notice</th><th className='font-normal'>Warning radius needed</th><th /></tr>
-              </thead>
-              <tbody>
-                {PLANNING_SPEEDS.map(({ label, speedKt }) => {
-                  const base = { protectedNm: mapRadiusNm as number, pollSec: pollMs / 1000, lookaheadSec: lookahead, speedKt };
-                  const t = timing({ ...base, warningNm: mapWarningNm as number });
-                  const want = Number(noticeSec) > 0 ? Number(noticeSec) : 0;
-                  const needed = warningRadiusFor(base, want);
-                  const enough = t.worstNoticeSec >= want && t.worstNoticeSec > 0;
-                  return (
-                    <tr key={label} className='border-t'>
-                      <td className='py-1.5'>{label} <span className='text-muted-foreground'>· {speedKt} kt</span></td>
-                      <td>{t.nmPerPoll.toFixed(1)} NM</td>
-                      <td className={enough ? '' : 'text-destructive font-medium'}>
-                        {t.worstNoticeSec > 0 ? `${Math.round(t.worstNoticeSec)} s` : 'None: can be inside first'}
-                      </td>
-                      <td>{needed.toFixed(1)} NM</td>
-                      <td className='text-right'>
-                        {!enough && <Button size='sm' variant='outline' onClick={() => set({ warningRadiusNm: String(needed) })}>Use {needed.toFixed(1)} NM</Button>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <p className='text-muted-foreground text-xs'>
-              Notice is the time from the first alert until the aircraft reaches the protected ring. A faster poll, a wider warning radius
-              or a longer look-ahead all add notice. Feed delay is not included, so real notice is shorter, and an aircraft with no
-              transponder is never seen at all.
-            </p>
-          </> : <p className='text-muted-foreground text-sm'>Set the site and a protected radius to see how much notice the settings give.</p>}
-        </section>
-
-        <section className={CARD}>
-          <h2 className='font-medium'>Feeds</h2>
-          <p className='text-muted-foreground text-sm'>The first healthy feed in this order is the primary one. Every feed can report an aircraft.</p>
-          <div className='space-y-2'>
+          <h2 className='font-medium'>Aircraft feed</h2>
+          <p className='text-muted-foreground text-sm'>Sources: {draft.providers.map(id => PROVIDER_INFO[id].label).join(', ') || 'None'}</p>
+          <details className='space-y-2'>
+            <summary className='min-h-11 cursor-pointer pt-2 text-sm font-medium'>Configure sources and API keys</summary>
+            <p className='text-muted-foreground text-xs'>The first healthy source is primary. Any source can report a hazard.</p>
             {PROVIDER_IDS.map(id => {
               const index = draft.providers.indexOf(id);
               return (
@@ -448,44 +384,67 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
                 </div>
               );
             })}
-          </div>
-          {draft.providers.includes('readsb') && (
-            <div className='flex flex-col gap-1.5'>
-              <Label htmlFor='air-readsb'>Receiver file path or loopback URL</Label>
-              <Input id='air-readsb' value={draft.readsb} placeholder='/run/readsb/aircraft.json' onChange={event => set({ readsb: event.target.value })} />
+            {draft.providers.includes('readsb') && (
+              <div className='flex flex-col gap-1.5'>
+                <Label htmlFor='air-readsb'>Receiver file path or loopback URL</Label>
+                <Input id='air-readsb' value={draft.readsb} placeholder='/run/readsb/aircraft.json' onChange={event => set({ readsb: event.target.value })} />
+              </div>
+            )}
+            <div className='space-y-3 border-t pt-4'>
+              <h3 className='text-sm font-medium'>Keys</h3>
+              {CREDENTIALS.map(({ name, label, provider }) => (
+                <SecretRow key={name} label={label} busy={busy} status={view?.secrets[name]}
+                  onSave={value => send({ secrets: { [name]: value } }, value === null ? `${label} cleared.` : `${label} saved.`,
+                    draft.providers.includes(provider))} />
+              ))}
             </div>
-          )}
-          <div className='space-y-3 border-t pt-4'>
-            <h3 className='text-sm font-medium'>Keys</h3>
-            {CREDENTIALS.map(({ name, label, provider }) => (
-              <SecretRow key={name} label={label} busy={busy} status={view?.secrets[name]}
-                onSave={value => send({ secrets: { [name]: value } }, value === null ? `${label} cleared.` : `${label} saved.`,
-                  draft.providers.includes(provider))} />
+          </details>
+          <h3 className='text-sm font-medium'>Poll rate</h3>
+          <div className='flex flex-wrap gap-4'>
+            <NumberField id='air-poll' label={POLL_UNITS[pollUnit]}
+              value={pollEdit?.seconds === draft.pollSec ? pollEdit.value : pollDisplay(draft.pollSec, pollUnit)}
+              placeholder={pollDisplay('5', pollUnit)} hint={`Default ${FIELD_DEFAULTS.pollSec} between polls`} onChange={value => {
+                const pollSec = pollSeconds(value, pollUnit);
+                setPollEdit({ value, seconds: pollSec });
+                set({ pollSec });
+              }} />
+            <div className='flex flex-col gap-1.5'>
+              <Label htmlFor='air-poll-unit'>Rate unit</Label>
+              <select id='air-poll-unit' className={SELECT} value={pollUnit} onChange={event => {
+                setPollUnit(event.target.value as PollUnit);
+                setPollEdit(undefined);
+              }}>
+                {Object.entries(POLL_UNITS).map(([unit, label]) => <option key={unit} value={unit}>{label}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className='flex flex-wrap gap-2' role='group' aria-label='Poll rate presets'>
+            {POLL_PRESETS.map(seconds => (
+              <Button key={seconds} variant='outline' className='min-h-11' aria-pressed={pollMs === seconds * 1000}
+                onClick={() => applyPoll(seconds)}>
+                {pollDisplay(String(seconds), pollUnit)} {pollUnit === 'seconds' ? 's' : pollUnit === 'hourly' ? '/ hr' : '/ day'}
+              </Button>
             ))}
           </div>
-        </section>
-
-        <section className={CARD}>
-          <h2 className='font-medium'>Polling</h2>
-          <div className='flex flex-wrap gap-4'>
-            <NumberField id='air-poll' label='Ask every (s)' value={draft.pollSec} placeholder='5' hint={`Default ${FIELD_DEFAULTS.pollSec}`} onChange={pollSec => set({ pollSec })} />
-            <NumberField id='air-feed-age' label='Feed is fresh for (s)' value={draft.feedAgeSec} placeholder='2 × poll' hint={`Default ${FIELD_DEFAULTS.feedAgeSec}`} onChange={feedAgeSec => set({ feedAgeSec })} />
-            <NumberField id='air-position-age' label='Position is fresh for (s)' value={draft.positionAgeSec} placeholder='15' hint={`Default ${FIELD_DEFAULTS.positionAgeSec}`} onChange={positionAgeSec => set({ positionAgeSec })} />
-            <NumberField id='air-hold' label='Clear after (s)' value={draft.clearHoldSec} placeholder='10' hint={`Default ${FIELD_DEFAULTS.clearHoldSec}`} onChange={clearHoldSec => set({ clearHoldSec })} />
-            <NumberField id='air-lookahead' label='Look ahead (s)' value={draft.lookaheadSec} placeholder='30' hint={`Default ${FIELD_DEFAULTS.lookaheadSec}`} onChange={lookaheadSec => set({ lookaheadSec })} />
-          </div>
-          {staleBetweenPolls && (
-            <p className='text-sm'>
+          <details className='space-y-2'>
+            <summary className='min-h-11 cursor-pointer pt-2 text-sm font-medium'>Feed freshness</summary>
+            <div className='flex flex-wrap gap-4'>
+              <NumberField id='air-feed-age' label='Feed is fresh for (s)' value={draft.feedAgeSec} placeholder='2 × poll' hint={`Default ${FIELD_DEFAULTS.feedAgeSec}`} onChange={feedAgeSec => set({ feedAgeSec })} />
+              <NumberField id='air-position-age' label='Position is fresh for (s)' value={draft.positionAgeSec} placeholder='15' hint={`Default ${FIELD_DEFAULTS.positionAgeSec}`} onChange={positionAgeSec => set({ positionAgeSec })} />
+            </div>
+            {staleBetweenPolls && (
+              <p className='text-sm'>
               Positions go stale before the next poll arrives, so the status will drop to unknown between polls.{' '}
-              <Button size='sm' variant='outline' onClick={() => set({
-                feedAgeSec: String(fresh.maxSnapshotAgeMs / 1000), positionAgeSec: String(fresh.maxPositionAgeMs / 1000)
-              })}>Match freshness to the poll</Button>
-            </p>
-          )}
+                <Button size='sm' variant='outline' onClick={() => set({
+                  feedAgeSec: String(fresh.maxSnapshotAgeMs / 1000), positionAgeSec: String(fresh.maxPositionAgeMs / 1000)
+                })}>Match freshness to the poll</Button>
+              </p>
+            )}
+          </details>
 
           {draft.providers.includes('adsb-lol') && (
-            <div className='space-y-3 border-t pt-4'>
-              <h3 className='text-sm font-medium'>adsb.lol request budget</h3>
+            <details className='space-y-3'>
+              <summary className='min-h-11 cursor-pointer pt-2 text-sm font-medium'>adsb.lol request budget</summary>
               <div className='flex flex-wrap gap-4'>
                 <NumberField id='air-limit-day' label='Requests per day' value={String(limits.perDay)}
                   onChange={value => Number(value) > 0 && saveLimits({ ...limits, perDay: Number(value) })} />
@@ -513,20 +472,163 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
               <p className='text-muted-foreground text-xs'>
                 The brain keeps asking for as long as monitoring is on, show or no show. Turn monitoring off when it is not needed.
               </p>
-            </div>
+            </details>
           )}
         </section>
 
         <section className={CARD}>
-          <h2 className='font-medium'>Warnings</h2>
+          <Tabs defaultValue='warning' className='gap-3'>
+            <TabsList aria-label='Aircraft zones' className='h-auto'>
+              <TabsTrigger value='warning' className='min-h-11 text-amber-400 data-[active]:text-amber-400'>Warning zone</TabsTrigger>
+              <TabsTrigger value='protected' className='min-h-11 text-red-400 data-[active]:text-red-400'>Protected zone</TabsTrigger>
+            </TabsList>
+            <TabsContent value='warning' className='space-y-4'>
+              <AircraftRadius zone='warning' value={draft.warningRadiusMi} fallback={miles(defaultWarningNm)} max={radiusMax}
+                min={Number(draft.radiusMi) > 0 ? Math.min(radiusMax, Number(draft.radiusMi)) : undefined}
+                disabled={busy} onChange={warningRadiusMi => set({ warningRadiusMi })} />
+              <label className='flex flex-col gap-1.5 font-medium text-amber-400'>
+                When in the warning zone
+                <select className={`${SELECT} text-foreground min-h-11 w-fit max-w-full`}
+                  value={warningAction}
+                  disabled={busy}
+                  onChange={event => {
+                    const action = event.target.value;
+                    set({
+                      proximitySeverity: action === 'none' ? 'none' : draft.proximitySeverity === 'warning' ? 'warning' : 'advisory',
+                      warningFlash: draft.warningFlash || action === 'flash' ? { ...draft.warningFlash, enabled: action === 'flash' } : undefined
+                    });
+                  }}>
+                  <option value='none'>Nothing</option>
+                  <option value='warn'>Show warning</option>
+                  <option value='flash'>Show warning + flash screen</option>
+                </select>
+              </label>
+              {warningAction !== 'none' && <div className='flex flex-wrap gap-4'>
+                <div className='flex flex-col gap-1.5'>
+                  <Label htmlFor='air-proximity'>Warning priority</Label>
+                  <select id='air-proximity' className={SELECT} value={draft.proximitySeverity}
+                    onChange={event => set({ proximitySeverity: event.target.value as AircraftDraft['proximitySeverity'] })}>
+                    <option value='advisory'>Advisory</option><option value='warning'>Warning</option>
+                  </select>
+                </div>
+                {warningAction === 'flash' && <>
+                  <div className='flex flex-col gap-1.5'>
+                    <Label htmlFor='air-flash-color'>Flash color</Label>
+                    <Input id='air-flash-color' type='color' className='w-20' value={draft.warningFlash?.color ?? WARNING_FLASH_DEFAULTS.color}
+                      onChange={event => updateFlash({ color: event.target.value })} />
+                  </div>
+                  <NumberField id='air-flash-period' label='Flash period (ms)' value={String(draft.warningFlash?.periodMs ?? '')}
+                    placeholder={String(WARNING_FLASH_DEFAULTS.periodMs)} onChange={value => updateFlash({ periodMs: number(value) })} />
+                  <NumberField id='air-flash-opacity' label='Flash opacity' value={String(draft.warningFlash?.opacity ?? '')}
+                    placeholder={String(WARNING_FLASH_DEFAULTS.opacity)} onChange={value => updateFlash({ opacity: number(value) })} />
+                  <NumberField id='air-flash-count' label='Number of pulses' value={String(draft.warningFlash?.count ?? '')}
+                    placeholder={String(WARNING_FLASH_DEFAULTS.count)} onChange={value => updateFlash({ count: number(value) })} />
+                </>}
+              </div>}
+            </TabsContent>
+            <TabsContent value='protected' className='space-y-4'>
+              <AircraftRadius zone='protected' value={draft.radiusMi} max={radiusMax} disabled={busy} onChange={setProtectedRadius} />
+              <p className='text-sm font-medium text-red-400'>When in the protected (red) zone</p>
+              <p className='text-muted-foreground text-xs'>A protected-zone hazard always warns the operators.</p>
+              <Check id='air-live' label='Apply to live lasers' checked={liveLasers} disabled={busy}
+                onChange={checked => set(liveLaserResponse(checked))} />
+              {liveLasers ? <>
+                <div className='border-destructive/50 text-destructive space-y-1 rounded-lg border px-3 py-2 text-xs'>
+                  <p className='font-medium'>Output goes dark whenever the sky is not known to be clear.</p>
+                  <p>That includes an aircraft inside the protected ring, a feed that is stale, rate-limited or out of quota, and a brain that is
+                    starting up{draft.autoOn ? '' : ' or waiting for an operator to press Confirm resume in the Show UI'}.
+                    Receivers on other computers also go dark when they lose the brain, once they hold the same saved policy and the brain&apos;s
+                    public permit key; until then only the brain blanks the frames it sends.</p>
+                </div>
+                <p className='text-muted-foreground text-xs'>{draft.autoOn ? 'Output resumes automatically after clearance and the configured hold.'
+                  : 'This saved policy requires manual confirmation before resuming. To use automatic resume, turn this setting off and back on.'}</p>
+                <div className='space-y-2'>
+                  <NumberField id='air-hold' label='Clear hold (s)' value={draft.clearHoldSec} placeholder='10'
+                    hint='After a fresh clear observation. Default 10 s.' onChange={clearHoldSec => set({ clearHoldSec })} />
+                  <div className='flex flex-wrap gap-2' role='group' aria-label='Clear hold presets'>
+                    {HOLD_PRESETS.map(({ seconds, label }) => (
+                      <Button key={seconds} variant='outline' className='min-h-11' aria-pressed={Number(draft.clearHoldSec || '10') === seconds}
+                        onClick={() => set({ clearHoldSec: String(seconds) })}>{label}</Button>
+                    ))}
+                  </div>
+                </div>
+                <div className='flex flex-wrap gap-4'>
+                  <NumberField id='air-min-lockout' label='Minimum lockout (s)' value={draft.minLockoutSec} placeholder='0'
+                    hint='From the start of a hazard, even if it leaves sooner.' onChange={minLockoutSec => set({ minLockoutSec })} />
+                  <NumberField id='air-resume-ramp' label='Resume ramp (s)' value={draft.resumeRampSec} placeholder='0'
+                    hint='Live output fades up once permitted; 0 resumes immediately.' onChange={resumeRampSec => set({ resumeRampSec })} />
+                </div>
+              </> : draft.autoOff && <p className='text-muted-foreground text-xs'>This saved policy still simulates shutoff in offline replays.</p>}
+              <p className='text-muted-foreground text-xs'>
+                ADS-B does not see every aircraft. Keep observers, the site&apos;s procedures and a physical stop in place either way.
+              </p>
+            </TabsContent>
+          </Tabs>
+        </section>
+
+        <details className={CARD}>
+          <summary className='min-h-11 cursor-pointer pt-2 font-medium'>Warning time estimate</summary>
+          <NumberField id='air-lookahead' label='Look ahead (s)' value={draft.lookaheadSec} placeholder='30' hint={`Default ${FIELD_DEFAULTS.lookaheadSec}`} onChange={lookaheadSec => set({ lookaheadSec })} />
+          {canTime ? <>
+            <p className='text-muted-foreground text-sm'>
+              The brain sees the sky once every {draft.pollSec || '5'} s. This is the worst case for an aircraft flying straight at the site:
+              it is just outside the alert distance at one poll and is not seen again until the next.
+            </p>
+            {warningAction !== 'none' ? <div className='flex flex-wrap items-end gap-3'>
+              <NumberField id='air-notice' label='Notice wanted (s)' value={noticeSec} onChange={setNoticeSec} />
+            </div> : <p className='text-muted-foreground text-sm'>Warning-zone alerts are off. The estimate uses only the protected zone and look-ahead.</p>}
+            <table className='w-full text-sm tabular-nums'>
+              <thead className='text-muted-foreground text-left text-xs'>
+                <tr><th className='py-1 font-normal'>Aircraft</th><th className='font-normal'>Moves between polls</th>
+                  <th className='font-normal'>Worst-case notice</th>
+                  {warningAction !== 'none' && <><th className='font-normal'>Warning radius needed</th><th /></>}</tr>
+              </thead>
+              <tbody>
+                {PLANNING_SPEEDS.map(({ label, speedKt }) => {
+                  const base = { protectedNm: mapRadiusNm as number, pollSec: pollMs / 1000, lookaheadSec: lookahead, speedKt };
+                  const t = timing({ ...base, warningNm: warningAction === 'none' ? undefined : mapWarningNm });
+                  const want = Number(noticeSec) > 0 ? Number(noticeSec) : 0;
+                  const needed = warningRadiusFor(base, want);
+                  const enough = t.worstNoticeSec >= want && t.worstNoticeSec > 0;
+                  return (
+                    <tr key={label} className='border-t'>
+                      <td className='py-1.5'>{label} <span className='text-muted-foreground'>· {speedKt} kt</span></td>
+                      <td>{t.nmPerPoll.toFixed(1)} NM</td>
+                      <td className={enough ? '' : 'text-destructive font-medium'}>
+                        {t.worstNoticeSec > 0 ? `${Math.round(t.worstNoticeSec)} s` : 'None: can be inside first'}
+                      </td>
+                      {warningAction !== 'none' && <><td>{needed.toFixed(1)} NM</td>
+                        <td className='text-right'>
+                          {!enough && <Button size='sm' variant='outline' onClick={() => set({ warningRadiusMi: miles(needed) })}>Use {needed.toFixed(1)} NM</Button>}
+                        </td></>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <p className='text-muted-foreground text-xs'>
+              Notice is the time from the first alert until the aircraft reaches the protected ring. A faster poll, a wider warning radius
+              or a longer look-ahead all add notice. Feed delay is not included, so real notice is shorter, and an aircraft with no
+              transponder is never seen at all.
+            </p>
+          </> : <p className='text-muted-foreground text-sm'>Set the site and a protected radius to see how much notice the settings give.</p>}
+        </details>
+
+        <details className={CARD}>
+          <summary className='min-h-11 cursor-pointer pt-2 font-medium'>Site and map</summary>
+          <AircraftMap lat={number(draft.lat)} lon={number(draft.lon)} radiusNm={mapRadiusNm} warningRadiusNm={mapWarningNm} lookaheadSec={number(draft.lookaheadSec) ?? 30}
+            tracks={view?.activity?.tracks} onPick={(lat, lon) => set({ lat: String(lat), lon: String(lon) })}
+            onRadius={nm => setProtectedRadius(miles(Math.min(200, nm)))}
+            onWarningRadius={nm => set({ warningRadiusMi: miles(Math.min(200, Math.max(mapRadiusNm ?? 0, nm))) })} />
+          {view?.activity?.tracksAtMs !== undefined && (
+            <p className='text-muted-foreground text-xs'>Aircraft positions are from the brain&apos;s feed snapshot {ago(view.activity.tracksAtMs, nowMs)}.</p>
+          )}
+          <AircraftBasicsFields value={draft} onChange={set} disabled={busy} siteOnly />
+        </details>
+
+        <details className={CARD}>
+          <summary className='min-h-11 cursor-pointer pt-2 font-medium'>Operator notifications</summary>
           <div className='flex flex-wrap gap-4'>
-            <div className='flex flex-col gap-1.5'>
-              <Label htmlFor='air-proximity'>Nearby aircraft</Label>
-              <select id='air-proximity' className={SELECT} value={draft.proximitySeverity}
-                onChange={event => set({ proximitySeverity: event.target.value as AircraftDraft['proximitySeverity'] })}>
-                <option value='advisory'>Advisory</option><option value='warning'>Warning</option>
-              </select>
-            </div>
             <div className='flex flex-col gap-1.5'>
               <Label htmlFor='air-unknown'>Unknown airspace</Label>
               <select id='air-unknown' className={SELECT} value={draft.unknownSeverity}
@@ -546,7 +648,7 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
                 <span className='text-muted-foreground block text-xs'>When hidden, monitoring keeps running and a warning still appears.</span></>}
               onChange={showInOperatorUi => void send({ showInOperatorUi }, showInOperatorUi ? 'Aircraft button shown.' : 'Aircraft button hidden.', true)} />
           )}
-        </section>
+        </details>
 
         <details className={CARD}>
           <summary className='cursor-pointer font-medium'>Altitude ceiling</summary>

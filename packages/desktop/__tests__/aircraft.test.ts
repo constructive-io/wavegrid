@@ -6,13 +6,58 @@ import { openStore } from '@wavegrid/settings';
 import { aircraftAdmin, saveAircraftAdmin } from '../src/main/aircraft';
 import { quotaWindowStart, summarizeAircraftAudit } from '../src/main/aircraft-activity';
 import { ADSB_LOL_FREE, freshnessFor, pollBudget, pollSecondsFor, requestsLeft } from '../src/renderer/lib/aircraft-budget';
-import { draftFrom, moveProvider, policyFrom, toggleProvider, withDefaults } from '../src/renderer/lib/aircraft-form';
+import { draftFrom, liveLaserResponse, moveProvider, policyFrom, pollDisplay, pollSeconds, toggleProvider, withDefaults } from '../src/renderer/lib/aircraft-form';
 import { altitudeColour, bearingDeg, closest, compass, distanceNm, project } from '../src/renderer/lib/aircraft-geo';
 import { timing, warningRadiusFor } from '../src/renderer/lib/aircraft-timing';
 
 const POLICY = { enabled: true, site: { lat: 37.7793, lon: -122.4193 }, radiusNm: 2.123456, providers: [{ id: 'adsb-lol' as const }] };
 
 describe('aircraft form', () => {
+  it('preserves legacy modes until the live checkbox is changed, then sets shutoff and resume together', () => {
+    const legacy = { ...POLICY, autoOff: true, autoOn: false, liveAutomation: true };
+    const draft = draftFrom(legacy);
+    expect(policyFrom(draft, legacy).policy).toMatchObject({ autoOff: true, autoOn: false, liveAutomation: true });
+    for (const checked of [false, true]) {
+      expect(policyFrom({ ...draft, ...liveLaserResponse(checked) }, legacy).policy)
+        .toMatchObject({ autoOff: checked, autoOn: checked, liveAutomation: checked });
+    }
+  });
+
+  it('round trips the warning radius losslessly, and uses the same radius when the two inputs are set equal', () => {
+    const saved = { ...POLICY, warningRadiusNm: 4.123456 };
+    const draft = draftFrom(saved);
+    expect(policyFrom(draft, saved).policy?.warningRadiusNm).toBe(saved.warningRadiusNm);
+    expect(policyFrom({ ...draft, warningRadiusMi: draft.radiusMi }, saved).policy?.warningRadiusNm).toBe(POLICY.radiusNm);
+    expect(policyFrom({ ...draft, warningRadiusMi: '1' }, saved).error).toMatch(/warningRadiusNm/);
+  });
+
+  it('accepts setting the protected radius to the saved warning radius rounded up in miles', () => {
+    const saved = { ...POLICY, warningRadiusNm: 3 };
+    const draft = draftFrom(saved);
+    expect(draft.warningRadiusMi).toBe('3.452');
+    expect(policyFrom({ ...draft, radiusMi: draft.warningRadiusMi }, saved).policy)
+      .toMatchObject({ radiusNm: 3, warningRadiusNm: 3 });
+  });
+  it.each([
+    ['seconds', '30'], ['hourly', '120'], ['daily', '2880']
+  ] as const)('edits %s without storing a display-unit setting', (unit, value) => {
+    expect(pollDisplay('30', unit)).toBe(value);
+    expect(pollDisplay('', unit)).toBe('');
+    const { policy } = policyFrom({ ...draftFrom(POLICY), pollSec: pollSeconds(value, unit) }, POLICY);
+    expect(policy).toMatchObject({ pollIntervalMs: 30_000 });
+  });
+
+  it('preserves the exact stored interval across display-only changes and saves zero hold, minimum and ramp', () => {
+    const saved = { ...POLICY, pollIntervalMs: 3333.345, warningFlash: { enabled: true } };
+    const draft = { ...draftFrom(saved), clearHoldSec: '0', minLockoutSec: '120', resumeRampSec: '2.5' };
+    expect(pollDisplay(draft.pollSec, 'hourly')).not.toBe(pollDisplay(draft.pollSec, 'daily'));
+    const { policy } = policyFrom(draft, saved);
+    expect(policy).toMatchObject({
+      pollIntervalMs: saved.pollIntervalMs, clearHoldMs: 0, minLockoutMs: 120_000, resumeRampMs: 2500,
+      warningFlash: saved.warningFlash
+    });
+    expect(policyFrom({ ...draft, pollSec: pollSeconds('0', 'daily') }, saved).error).toMatch(/pollIntervalMs/);
+  });
   it('round-trips a stored policy without drifting the radius through miles', () => {
     const { policy, error } = policyFrom(draftFrom(POLICY), POLICY);
     expect(error).toBeUndefined();
@@ -56,7 +101,7 @@ describe('aircraft form', () => {
     const reset = withDefaults(tuned);
     expect(reset).toMatchObject({
       enabled: true, lat: '37.7793', lon: '-122.4193', radiusMi: tuned.radiusMi, providers: ['adsb-lol'],
-      pollSec: '', feedAgeSec: '', positionAgeSec: '', warningRadiusNm: '', unknownSeverity: 'warning', acknowledgementRequired: true
+      pollSec: '', feedAgeSec: '', positionAgeSec: '', warningRadiusMi: '', unknownSeverity: 'warning', acknowledgementRequired: true
     });
     expect(policyFrom(reset, POLICY).policy).toMatchObject({
       radiusNm: POLICY.radiusNm, pollIntervalMs: 5000, maxSnapshotAgeMs: 15_000, maxPositionAgeMs: 15_000
@@ -133,6 +178,7 @@ describe('aircraft feed activity', () => {
     expect(summarizeAircraftAudit(text, now)).toEqual({
       windowStartMs: reset,
       requestsToday: { 'adsb-lol': 2 },
+      attemptsToday: 3,
       rateLimitedToday: 1,
       airspace: 'CLEAR',
       reason: 'clear',
@@ -145,6 +191,11 @@ describe('aircraft feed activity', () => {
 
   it('is empty for a brain that has never polled', () => {
     expect(summarizeAircraftAudit('', now)).toEqual({ windowStartMs: reset, requestsToday: {}, rateLimitedToday: 0 });
+  });
+
+  it('counts remote attempts in the current UTC hour separately from the day', () => {
+    const text = [now - 1000, now].map(atMs => line({ type: 'detection', atMs, source: 'adsb-lol', snapshot: null })).join('\n');
+    expect(summarizeAircraftAudit(text, now)).toMatchObject({ attemptsToday: 2, attemptsThisHour: 1 });
   });
 });
 
@@ -224,6 +275,12 @@ describe('aircraft warning time', () => {
     expect(timing({ ...base, warningNm: needed, pollSec: 30, speedKt: 250 }).worstNoticeSec).toBeGreaterThanOrEqual(30);
     expect(warningRadiusFor({ protectedNm: 2, pollSec: 30, lookaheadSec: 30, speedKt: 120 }, 30)).toBe(4);
   });
+
+  it('uses only the protected look-ahead when warning-zone notices are disabled', () => {
+    const input = { protectedNm: 2, lookaheadSec: 30, pollSec: 5, speedKt: 100 };
+    expect(timing({ ...input, warningNm: 3 }).worstNoticeSec).toBeCloseTo(31);
+    expect(timing(input).worstNoticeSec).toBeCloseTo(25);
+  });
 });
 
 describe('aircraft admin on a local brain', () => {
@@ -254,6 +311,19 @@ describe('aircraft admin on a local brain', () => {
   it('rejects an invalid policy and keeps the saved one', async () => {
     await expect(saveAircraftAdmin(PROJECT, { config: { ...POLICY, radiusNm: 0 } })).rejects.toThrow(/radiusNm/);
     expect((await aircraftAdmin(PROJECT))?.config?.radiusNm).toBe(POLICY.radiusNm);
+  });
+
+  it('applies a local switch through the running brain only after persisting it', async () => {
+    const apply = jest.fn((project: string, enabled: boolean) => {
+      expect(openStore().getProjectConfig(project)?.aircraftLockout?.enabled).toBe(enabled);
+      return { monitoringApplied: true, liveOutputRestartRequired: enabled };
+    });
+    for (const enabled of [false, true]) {
+      expect(await saveAircraftAdmin(PROJECT, { enabled }, apply)).toMatchObject({
+        monitoringApplied: true, liveOutputRestartRequired: enabled
+      });
+      expect(apply).toHaveBeenLastCalledWith(PROJECT, enabled, expect.objectContaining({ enabled }));
+    }
   });
 
   it('stores a key without ever returning it', async () => {

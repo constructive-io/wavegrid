@@ -131,6 +131,46 @@ describe('Receiver', () => {
     expect(r.fallbackActive).toBe(false);
   });
 
+  it('ramps output after a valid permit, does not reset on renewal, and revokes immediately', async () => {
+    jest.useFakeTimers();
+    const input = new WebSocketInput({ url: 'ws://example.com:9999' });
+    jest.spyOn(input, 'connect').mockImplementation(() => {});
+    const requests = jest.spyOn(input, 'send').mockImplementation(() => {});
+    const keys = generateKeyPairSync('ed25519', {
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' }
+    });
+    const output = { send: jest.fn(), blackout: jest.fn(), sendCue: jest.fn(), close: jest.fn() };
+    const receiver = new Receiver({
+      input, output, aircraftPolicy: 'configured', verifyAircraftPermit: createPermitVerifier(keys.publicKey),
+      resumeRampMs: 1000, tickMs: 10
+    });
+    const sign = createPermitSigner(keys.privateKey);
+    const permit = () => input.emit('command', sign({
+      ...requests.mock.lastCall?.[0] as AircraftPermitRequest, allowed: true, ttlMs: 1500
+    }));
+    const brightness = () => output.send.mock.lastCall?.[0][0].b;
+    receiver.start();
+    try {
+      input.emit('connected');
+      input.emit('command', { action: 'calibrationPreview', grid: [{ h: 10, s: 20, b: 100 }] });
+      permit();
+      jest.advanceTimersByTime(500);
+      expect(brightness()).toBeCloseTo(50);
+      permit();
+      input.emit('command', { action: 'projector_cue', command: { cueDown: { page: 0, cue: 0 } } });
+      expect(output.sendCue).not.toHaveBeenCalledWith({ cueDown: { page: 0, cue: 0 } });
+      jest.advanceTimersByTime(500);
+      expect(brightness()).toBe(100);
+      input.emit('command', { action: 'aircraftPermitRevoke' });
+      expect(output.blackout.mock.lastCall?.[0][0].b).toBe(0);
+      expect(output.sendCue).toHaveBeenLastCalledWith({ stopAllNow: true });
+    } finally {
+      await receiver.stop();
+      jest.useRealTimers();
+    }
+  });
+
   it('should return output state with 49 cannons', () => {
     const r = new Receiver();
     const state = r.getOutputState();

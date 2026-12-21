@@ -4,7 +4,7 @@ WaveGrid's optional, **supplemental warning-only** aircraft monitor. It does not
 
 ## Configuration
 
-Save the aircraft policy from **Aircraft settings** in the Show UI as a project admin, from the desktop project config, or via `wavegrid projects config set aircraftLockout '<json>'`. Toggle monitoring with `wavegrid projects config set aircraftLockout.enabled true|false`. An absent policy disables monitoring. Restart the brain after changing policy or credentials. Verify the configured `readsb` file or loopback URL on the brain host.
+Save the aircraft policy from **Aircraft settings** in the Show UI as a project admin, from Desktop → Aircraft, or via `wavegrid projects config set aircraftLockout '<json>'`. Toggle monitoring with `wavegrid projects config set aircraftLockout.enabled true|false`. An absent policy disables monitoring. Restart the brain after changing policy or credentials, and restart receivers with the same updated policy for live automation. Verify the configured `readsb` file or loopback URL on the brain host.
 
 Example for an offline/mock test, **not site recommendations**:
 
@@ -13,16 +13,20 @@ Example for an offline/mock test, **not site recommendations**:
   "enabled": false,
   "site": { "lat": 0, "lon": 0 },
   "radiusNm": 2,
+  "warningRadiusNm": 3,
   "pollIntervalMs": 1000,
   "maxSnapshotAgeMs": 3500,
   "maxPositionAgeMs": 5000,
   "clearHoldMs": 10000,
+  "minLockoutMs": 0,
+  "resumeRampMs": 0,
+  "warningFlash": { "enabled": true },
   "providers": [{ "id": "readsb", "path": "/run/readsb/aircraft.json" }, { "id": "adsb-lol" }]
 }
 ```
 
 - The first healthy provider supplies fresh observations; all configured feeds can contribute threats. Missing or stale data cannot establish clearance. Acknowledgment and false-positive reports only affect notification workflows.
-- WaveGrid does not issue live aircraft permits or aircraft-triggered output commands. The signed-permit primitives remain separate for a future reviewed integration.
+- Output automation is off by default. When explicitly enabled, `radiusNm` is the protected radius and `warningRadiusNm` is the wider notification radius. See the operations guide for live permit requirements.
 
 ## Providers and API credentials
 

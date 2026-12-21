@@ -13,12 +13,35 @@ export interface AircraftBasicsDraft {
   radiusMi: string;
 }
 
-export function AircraftBasicsFields({ value, onChange, disabled, required, errorId }: {
+export function AircraftMonitoringSwitch({ checked, disabled, onChange }: {
+  checked: boolean;
+  disabled?: boolean;
+  onChange(checked: boolean): void;
+}) {
+  const id = useId();
+  return (
+    <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-2xl bg-white/[0.05] px-4 py-2 has-disabled:opacity-55">
+      <span className="min-w-0">
+        <span id={id} className="block text-base font-semibold">Monitor aircraft</span>
+        <span className="block text-sm opacity-75">Off stops all aircraft feed polling.</span>
+      </span>
+      <span className="relative flex h-11 min-w-13 items-center">
+        <input type="checkbox" role="switch" aria-labelledby={id} checked={checked} disabled={disabled}
+          onChange={event => onChange(event.target.checked)} className="peer sr-only" />
+        <span aria-hidden="true" className="h-8 w-13 rounded-full bg-white/20 transition-colors peer-checked:bg-sky-500 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-300" />
+        <span aria-hidden="true" className="pointer-events-none absolute left-1 h-6 w-6 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5" />
+      </span>
+    </label>
+  );
+}
+
+export function AircraftBasicsFields({ value, onChange, disabled, required, errorId, siteOnly }: {
   value: AircraftBasicsDraft;
   onChange(change: Partial<AircraftBasicsDraft>): void;
   disabled?: boolean;
   required?: boolean;
   errorId?: string;
+  siteOnly?: boolean;
 }) {
   const id = useId();
   const radius = Number(value.radiusMi);
@@ -26,18 +49,7 @@ export function AircraftBasicsFields({ value, onChange, disabled, required, erro
   return (
     <fieldset disabled={disabled} className="min-w-0 space-y-4 disabled:opacity-55" aria-describedby={errorId}>
       <legend className="sr-only">Basic aircraft settings</legend>
-      <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-2xl bg-white/[0.05] px-4 py-2">
-        <span className="min-w-0">
-          <span id={`${id}-monitor`} className="block text-base font-semibold">Monitor aircraft</span>
-          <span className="block text-sm opacity-75">Show alerts near your site</span>
-        </span>
-        <span className="relative flex h-11 min-w-13 items-center">
-          <input type="checkbox" role="switch" aria-labelledby={`${id}-monitor`} checked={value.enabled}
-            onChange={event => onChange({ enabled: event.target.checked })} className="peer sr-only" />
-          <span aria-hidden="true" className="h-8 w-13 rounded-full bg-white/20 transition-colors peer-checked:bg-sky-500 peer-focus-visible:ring-2 peer-focus-visible:ring-sky-300" />
-          <span aria-hidden="true" className="pointer-events-none absolute left-1 h-6 w-6 rounded-full bg-white shadow-sm transition-transform peer-checked:translate-x-5" />
-        </span>
-      </label>
+      {!siteOnly && <AircraftMonitoringSwitch checked={value.enabled} onChange={enabled => onChange({ enabled })} />}
       <div className="grid grid-cols-2 gap-3">
         {([['lat', 'Latitude'], ['lon', 'Longitude']] as const).map(([field, label]) => (
           <label key={field} className="grid min-w-0 gap-1.5 text-sm font-medium">
@@ -48,7 +60,7 @@ export function AircraftBasicsFields({ value, onChange, disabled, required, erro
           </label>
         ))}
       </div>
-      <div className="space-y-2 rounded-2xl bg-white/[0.05] p-3 sm:p-4">
+      {!siteOnly && <div className="space-y-2 rounded-2xl bg-white/[0.05] p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor={`${id}-radius-slider`} className="text-base font-semibold">Protected radius</label>
           <label className="flex items-center gap-1.5 text-sm font-medium">
@@ -72,7 +84,7 @@ export function AircraftBasicsFields({ value, onChange, disabled, required, erro
             </button>
           ))}
         </div>
-      </div>
+      </div>}
     </fieldset>
   );
 }

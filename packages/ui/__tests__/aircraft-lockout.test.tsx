@@ -1,13 +1,54 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { AircraftBasicsFields } from '@/components/aircraft-basics';
-import { AircraftLockoutControl } from '@/components/aircraft-lockout';
+import { AircraftLockoutControl, warningFlashFromFields } from '@/components/aircraft-lockout';
 import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
 import { aircraftDisclosure, keepAircraftSettingsOpen } from '@/components/aircraft-status-disclosure';
 import { MasterControlsToggle } from '@/components/controls';
-import { beginConnection, createSocketSnapshot } from '@/lib/socket-state';
+import { applySocketMessage, beginConnection, createSocketSnapshot } from '@/lib/socket-state';
 
 const muted = { enabled: false, unavailable: false, toggle: jest.fn() };
+
+it('keeps an omitted flash setting omitted on save unless an operator edits it', () => {
+  const fields = new FormData();
+  for (const [name, value] of Object.entries({ flashColor: '#fbbf24', flashPeriodMs: '1600', flashOpacity: '0.35', flashCount: '2' })) {
+    fields.set(name, value);
+  }
+  expect(warningFlashFromFields(fields, undefined)).toBeUndefined();
+  expect(warningFlashFromFields(fields, { enabled: true })).toMatchObject({ enabled: false });
+  fields.set('flashPeriodMs', '2000');
+  expect(warningFlashFromFields(fields, undefined)).toMatchObject({ enabled: false, periodMs: 2000 });
+  fields.set('flashEnabled', 'on');
+  expect(warningFlashFromFields(fields, undefined)).toMatchObject({ enabled: true, periodMs: 2000 });
+});
+
+it.each([
+  ['AIRCRAFT_DETECTED', false, true, true],
+  ['POTENTIAL_HAZARD', false, true, false],
+  ['UNKNOWN', false, true, false],
+  ['AIRCRAFT_DETECTED', true, true, false],
+  ['AIRCRAFT_DETECTED', false, false, false]
+] as const)('only flashes on an active connected aircraft warning (%s, acknowledged=%s, connected=%s)', (airspace, acknowledged, connected, flashes) => {
+  const { aircraftLockout: status } = applySocketMessage(createSocketSnapshot(), {
+    type: 'aircraft_lockout', reason: 'clear', inhibited: false, mode: 'WARNING_ONLY', airspace,
+    warningFlash: { enabled: true, color: '#efbb44', periodMs: 1800, opacity: 0.3, count: 2 },
+    warning: { id: 'w1', severity: 'advisory', notification: 1, acknowledgedBy: acknowledged ? 'operator' : undefined }
+  });
+  const html = renderToStaticMarkup(<AircraftLockoutControl status={status} connected={connected} adminToken={null} send={jest.fn()} sound={muted} />);
+  expect(html.includes('aircraft-warning-flash')).toBe(flashes);
+  if (flashes) expect(html).toContain('border-color:#efbb44;animation-duration:1800ms;animation-iteration-count:2');
+});
+
+it('keeps the warning-zone Nothing action quiet without saying the airspace is clear', () => {
+  const { aircraftLockout: status } = applySocketMessage(createSocketSnapshot(), {
+    type: 'aircraft_lockout', reason: 'clear', inhibited: false, mode: 'WARNING_ONLY',
+    airspace: 'AIRCRAFT_DETECTED', proximityAlertsDisabled: true
+  });
+  const html = renderToStaticMarkup(<AircraftLockoutControl status={status} connected adminToken={null} send={jest.fn()} sound={muted} />);
+  expect(html).toContain('Aircraft safety: Monitoring');
+  expect(html).toContain('aria-expanded="false"');
+  expect(html).not.toContain('Acknowledge warning');
+});
 
 it.each([
   ['WARNING_ONLY', 'WARNING_ONLY', 'Warnings only'],
@@ -80,6 +121,16 @@ it('keeps the open settings form mounted across a fresh connection epoch', () =>
   }
   expect(keepAircraftSettingsOpen(false, fresh.aircraftLockout, true)).toBe(false);
   expect(keepAircraftSettingsOpen(true, { ...active.aircraftLockout, airspace: 'DISABLED' }, true)).toBe(false);
+});
+
+it('keeps settings accessible when monitoring pauses with live output inhibited', () => {
+  const status = { reason: 'monitoring-paused', inhibited: true, airspace: 'UNKNOWN', mode: 'AUTO_OFF_AUTO_ON' };
+  expect(keepAircraftSettingsOpen(true, status, true)).toBe(true);
+  const markup = renderToStaticMarkup(<AircraftLockoutControl status={status}
+    connected adminToken="fixture" send={jest.fn()} sound={muted} />);
+  expect(markup).toContain('Monitoring paused — output inhibited');
+  expect(markup).toContain('aria-label="Aircraft settings"');
+  expect(markup).not.toContain('Confirm resume');
 });
 
 it('does not hide an active warning even when monitoring is disabled', () => {

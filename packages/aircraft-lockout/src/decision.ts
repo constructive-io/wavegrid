@@ -15,7 +15,7 @@ export interface AircraftSnapshot {
   incomplete?: boolean;
 }
 
-export type LockoutReason = 'disabled' | 'feed-unavailable' | 'aircraft-nearby' | 'holding' | 'clear' | 'manual';
+export type LockoutReason = 'disabled' | 'monitoring-paused' | 'feed-unavailable' | 'aircraft-nearby' | 'holding' | 'clear' | 'manual';
 export type AirspaceStatus = 'DISABLED' | 'UNKNOWN' | 'AIRCRAFT_DETECTED' | 'POTENTIAL_HAZARD' | 'AIRCRAFT_DEPARTED' | 'CLEAR';
 type ProviderId = AircraftProvider['id'];
 export type ProviderHealth = 'starting' | 'healthy' | 'stale' | 'unavailable' | 'missing-credentials';
@@ -75,6 +75,8 @@ export class AircraftLockout {
   private readonly missingCredentials = new Set<ProviderId>();
   private activeSource?: ProviderId;
   private clearSince?: number;
+  private hazardousTracks = new Set<string>();
+  private minLockoutUntil = -Infinity;
   private manual = false;
   private readonly observed = new Map<string, number>();
   private departureAt?: number;
@@ -85,12 +87,21 @@ export class AircraftLockout {
     this.missingCredentials.add(id);
   }
 
+  resetFeedObservations(): void {
+    this.snapshots.clear();
+    this.missingCredentials.clear();
+    this.activeSource = undefined;
+    this.clearSince = undefined;
+    this.departureAt = undefined;
+  }
+
   update(id: ProviderId, snapshot: AircraftSnapshot | null): LockoutStatus {
     this.status();
     if (snapshot && snapshot.generatedAtMs <= this.clock()) {
       if (snapshot.generatedAtMs > (this.latest.get(id) ?? -Infinity)) {
         this.snapshots.set(id, snapshot);
         this.latest.set(id, snapshot.generatedAtMs);
+        return this.assess(id);
       }
     } else {
       this.snapshots.set(id, null);
@@ -105,6 +116,10 @@ export class AircraftLockout {
   }
 
   status(): LockoutStatus {
+    return this.assess();
+  }
+
+  private assess(updatedSource?: ProviderId): LockoutStatus {
     if (!this.config.enabled) return { reason: 'disabled', inhibited: false, airspace: 'DISABLED' };
     const now = this.clock();
     const providers = this.config.providers.map(({ id }) => {
@@ -132,7 +147,7 @@ export class AircraftLockout {
     };
     const tracks = new Map<string, AircraftTrack>();
     const relevant = new Set<string>();
-    let hazard = false;
+    const hazardous = new Set<string>();
     for (const { id, health } of providers) {
       const sample = this.snapshots.get(id);
       if ((health !== 'healthy' && health !== 'stale') || !sample || now < sample.generatedAtMs ||
@@ -142,12 +157,12 @@ export class AircraftLockout {
         const threat = threatens(t, this.config, now);
         const distance = distanceNm(t, this.config.site);
         if (distance <= this.config.radiusNm) insideProtectedRadius = true;
-        if (threat) hazard = true;
+        if (threat) hazardous.add(t.id);
         if (threat || distance <= this.config.warningRadiusNm) {
           relevant.add(t.id);
           this.observed.set(t.id, Math.max(this.observed.get(t.id) ?? 0, t.positionAtMs));
         }
-        if (health === 'healthy' && t.positionAtMs > (tracks.get(t.id)?.positionAtMs ?? -Infinity)) tracks.set(t.id, t);
+        if (id === updatedSource && health === 'healthy' && t.positionAtMs > (tracks.get(t.id)?.positionAtMs ?? -Infinity)) tracks.set(t.id, t);
       }
     }
     if (snapshot) for (const [id, lastSeen] of this.observed) {
@@ -158,12 +173,18 @@ export class AircraftLockout {
       }
     }
     const missing = [...this.observed.keys()].filter(id => !relevant.has(id)).sort();
+    if (this.config.minLockoutMs > 0 && [...hazardous].some(id => !this.hazardousTracks.has(id))) {
+      this.minLockoutUntil = Math.max(this.minLockoutUntil, now + this.config.minLockoutMs);
+    }
+    this.hazardousTracks = hazardous;
+    const hazard = hazardous.size > 0;
     if (this.manual) return lock('manual', hazard ? 'POTENTIAL_HAZARD' : 'UNKNOWN');
     if (hazard) return lock('aircraft-nearby', 'POTENTIAL_HAZARD');
     if (!snapshot || missing.length) return lock('feed-unavailable', 'UNKNOWN', missing);
     this.clearSince ??= now;
     // Never complete a hold solely by repeatedly reading one snapshot.
-    const clear = snapshot.generatedAtMs >= this.clearSince + this.config.clearHoldMs;
+    const clearAfter = this.config.clearHoldMs === 0 ? -Infinity : this.clearSince + this.config.clearHoldMs;
+    const clear = snapshot.generatedAtMs >= Math.max(clearAfter, this.minLockoutUntil);
     const airspace = relevant.size ? 'AIRCRAFT_DETECTED'
       : this.departureAt === snapshot.generatedAtMs ? 'AIRCRAFT_DEPARTED' : clear ? 'CLEAR' : 'UNKNOWN';
     return { ...metadata, reason: clear ? 'clear' : 'holding', inhibited: !clear, airspace, insideProtectedRadius };

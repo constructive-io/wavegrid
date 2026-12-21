@@ -15,7 +15,7 @@
  *   FB4_HOST/PORT      Quick single-target FB4 OSC (alternative to routing file)
  */
 
-import { liveAircraftPolicyId } from '@wavegrid/aircraft-lockout';
+import { liveAircraftPolicyId, validateAircraftLockout } from '@wavegrid/aircraft-lockout';
 import { createJetstreamReceiverHandler, directJetstreamExecutor, parseJetstreamConfig } from '@wavegrid/jetstream';
 import { DEFAULT_BEYOND_PORT, loadWavegridConfig, type ResolvedConfig } from '@wavegrid/layout';
 import { AIRCRAFT_PUBLIC_KEY_FILE, loadPermitVerifier, permitKeyFiles } from '@wavegrid/lockout-permits';
@@ -207,6 +207,7 @@ export function startReceiver(resolved: ResolvedConfig = loadWavegridConfig(), o
     fallbackDelay: FALLBACK_DELAY,
     shard,
     aircraftPolicy,
+    resumeRampMs: aircraftPolicy ? validateAircraftLockout(resolved.config.aircraftLockout).resumeRampMs : undefined,
     verifyAircraftPermit,
     layout
   });

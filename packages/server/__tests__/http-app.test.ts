@@ -7,12 +7,12 @@ import * as http from 'http';
 import { tmpdir } from 'os';
 import { join } from 'path';
 
-import { createHttpApp } from '../src/http-app';
+import { createHttpApp, type HttpAppOptions } from '../src/http-app';
 
 /** Boot the handler on an ephemeral port and return its base URL + a closer. */
-async function boot(uiDir: string | null) {
+async function boot(uiDir: string | null, onAircraftMonitoringChanged?: HttpAppOptions['onAircraftMonitoringChanged']) {
   const resolved = loadWavegridConfig();
-  const handle = createHttpApp(resolved, { uiDir });
+  const handle = createHttpApp(resolved, { uiDir, onAircraftMonitoringChanged });
   const server = http.createServer((req, res) => {
     handle(req, res).catch(() => {
       if (!res.headersSent) res.writeHead(500);
@@ -34,6 +34,7 @@ describe('createHttpApp', () => {
   let base: string;
   let close: () => Promise<void>;
   let layout: { count: number };
+  const applyMonitoring = jest.fn(() => ({ monitoringApplied: true }));
 
   beforeAll(async () => {
     const store = mkdtempSync(join(tmpdir(), 'wg-http-store-'));
@@ -59,7 +60,7 @@ describe('createHttpApp', () => {
     writeFileSync(join(ui, 'assets', 'app.js'), 'console.log("hi")');
     cpSync(join(__dirname, '../../ui/public'), ui, { recursive: true });
 
-    ({ base, close, layout } = await boot(ui));
+    ({ base, close, layout } = await boot(ui, applyMonitoring));
   });
 
   afterAll(async () => {
@@ -215,7 +216,10 @@ describe('createHttpApp', () => {
     const store = openStore();
     expect(store.getIntegrationSecret('demo', 'adsbLolApiKey')).toBe(fixture);
     expect(JSON.stringify(store.exportProject('demo', { includeSecrets: true }))).not.toContain(fixture);
-    expect((await patch({ enabled: false, secrets: { adsbLolApiKey: null, openSkyClientId: null } })).status).toBe(200);
+    const disabled = await patch({ enabled: false, secrets: { adsbLolApiKey: null, openSkyClientId: null } });
+    expect(disabled.status).toBe(200);
+    expect(await disabled.json()).toMatchObject({ monitoringApplied: true });
+    expect(applyMonitoring).toHaveBeenLastCalledWith('demo', false, expect.objectContaining({ enabled: false }));
     expect(store.getIntegrationSecret('demo', 'adsbLolApiKey')).toBeUndefined();
     expect(store.getProjectConfig('demo')?.aircraftLockout?.enabled).toBe(false);
     const audit = readFileSync(join(store.logsDir('demo'), 'aircraft-safety.jsonl'), 'utf8');

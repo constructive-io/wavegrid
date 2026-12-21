@@ -62,6 +62,7 @@ export interface ReceiverConfig {
   /** Resolved layout — the single source of geometry (fixtures, cols/rows, count). */
   layout: Layout;
   aircraftPolicy?: string;
+  resumeRampMs?: number;
   verifyAircraftPermit?: PermitVerifier;
 }
 
@@ -106,6 +107,7 @@ export class Receiver {
   private inputBound = false;
   private nextForcedBlackout = 0;
   private aircraftInhibited = false;
+  private aircraftResumedAt?: number;
   private _sandbox: SandboxEngine | null = null;
   private _sandboxReady: Promise<SandboxEngine> | null = null;
   private _patternTime = 0;
@@ -162,6 +164,17 @@ export class Receiver {
     return !this.permitLease || this.permitLease.allowsOutput();
   }
 
+  private markAircraftResumed(): void {
+    if (this.aircraftInhibited) this.aircraftResumedAt = performance.now();
+    this.aircraftInhibited = false;
+  }
+
+  private aircraftOutputScale(): number {
+    const duration = this.config.resumeRampMs;
+    return duration && this.aircraftResumedAt !== undefined
+      ? Math.min(1, Math.max(0, (performance.now() - this.aircraftResumedAt) / duration)) : 1;
+  }
+
   private requestPermit(): void {
     if (!this._running || !this.permitConnected || !this.config.input.send) return;
     const request = this.permitLease?.request();
@@ -172,6 +185,7 @@ export class Receiver {
     const now = performance.now();
     if (!this.aircraftInhibited) {
       this.aircraftInhibited = true;
+      this.aircraftResumedAt = undefined;
       this.nextForcedBlackout = 0;
       this.config.output.sendCue?.({ stopAllNow: true });
     }
@@ -251,9 +265,10 @@ export class Receiver {
     input.on('command', (cmd: CommandMessage) => {
       if (cmd.action === 'aircraftPermit' || cmd.action === AIRCRAFT_PERMIT_REVOKE.action) {
         if (this._running && this.permitConnected && this.permitLease) {
+          if (!this.acceptsAircraftOutput()) this.sendAircraftBlackout();
           if (cmd.action === AIRCRAFT_PERMIT_REVOKE.action) this.permitLease.reset();
           else this.permitLease.receive(cmd);
-          if (this.acceptsAircraftOutput()) this.aircraftInhibited = false;
+          if (this.acceptsAircraftOutput()) this.markAircraftResumed();
           else this.sendAircraftBlackout();
         }
         return;
@@ -293,7 +308,8 @@ export class Receiver {
         return;
       }
       if (cmd.action === 'projector_cue') {
-        if (cmd.command && (this.acceptsAircraftOutput() || !('cueDown' in cmd.command))) this.config.output.sendCue?.(cmd.command);
+        if (cmd.command && (!('cueDown' in cmd.command) ||
+          (this.acceptsAircraftOutput() && this.aircraftOutputScale() === 1))) this.config.output.sendCue?.(cmd.command);
         return;
       }
       if (cmd.action === 'setSmoothness') {
@@ -371,7 +387,7 @@ export class Receiver {
         this.tick++;
 
         if (!this.acceptsAircraftOutput()) this.sendAircraftBlackout();
-        else this.aircraftInhibited = false;
+        else this.markAircraftResumed();
 
         // No grid yet — receiver is idle, waiting for first command
         if (!this.grid) return;
@@ -416,8 +432,11 @@ export class Receiver {
           : this._animState.brightness;
 
         // Send filtered output to the output adapter
-        if (this.acceptsAircraftOutput()) this.config.output.send(this.getOutputState(), this.calibrationPreview !== null);
-        else this.sendAircraftBlackout();
+        if (this.acceptsAircraftOutput()) {
+          const frame = this.getOutputState();
+          const scale = this.aircraftOutputScale();
+          this.config.output.send(scale < 1 ? frame.map(cell => ({ ...cell, b: cell.b * scale })) : frame, this.calibrationPreview !== null);
+        } else this.sendAircraftBlackout();
         this._tickErrors = 0;
       } catch (err) {
         this._tickErrors++;

@@ -1,4 +1,4 @@
-import { AircraftLockout, aircraftExtension, aircraftMode, createProvider, distanceNm, normalizeOpenSky, normalizeReadsb, ProviderRateLimit, validateAircraftLockout } from '../src';
+import { AircraftLockout, aircraftExtension, aircraftMode, AircraftMonitor, createProvider, distanceNm, normalizeOpenSky, normalizeReadsb, ProviderRateLimit, validateAircraftLockout } from '../src';
 import type { AircraftSnapshot, AircraftTrack } from '../src';
 
 const config = validateAircraftLockout({
@@ -58,6 +58,82 @@ it('waits for new clear observations, honors an inside track with unknown altitu
   expect(lock.update('readsb', snapshot(now)).reason).toBe('holding');
   now += 3000;
   expect(lock.status().reason).toBe('feed-unavailable');
+});
+
+it.each([0, 2000])('requires fresh observations after both the trigger minimum and the %i ms clear hold', clearHoldMs => {
+  let now = epoch;
+  const lock = new AircraftLockout({ ...config, clearHoldMs, minLockoutMs: 2500 }, () => now);
+  expect(lock.update('readsb', snapshot(now, [track(now)])).reason).toBe('aircraft-nearby');
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now, [track(now)])).reason).toBe('aircraft-nearby');
+  now += 1000;
+  const outward = () => snapshot(now, [track(now, { lon: 0.1 })]);
+  expect(lock.update('readsb', outward()).reason).toBe('holding');
+  now = epoch + Math.max(2500, 2000 + clearHoldMs);
+  expect(lock.status().inhibited).toBe(true);
+  expect(lock.update('readsb', outward()).reason).toBe('clear');
+});
+
+it('starts a new minimum when another aircraft becomes hazardous during a lockout', () => {
+  let now = epoch;
+  const lock = new AircraftLockout({ ...config, clearHoldMs: 0, minLockoutMs: 2500 }, () => now);
+  const aircraft = (lon = 0) => [track(now, { lon }), track(now, { id: 'def456', lon })];
+  expect(lock.update('readsb', snapshot(now, [track(now)])).reason).toBe('aircraft-nearby');
+  now += 1500;
+  expect(lock.update('readsb', snapshot(now, aircraft())).reason).toBe('aircraft-nearby');
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now, aircraft(0.1))).reason).toBe('holding');
+  now += 1500;
+  expect(lock.update('readsb', snapshot(now, aircraft(0.1))).reason).toBe('clear');
+});
+
+it('allows zero hold without allowing a disappeared track or unavailable feed to clear', () => {
+  let now = epoch;
+  const lock = new AircraftLockout({ ...config, clearHoldMs: 0 }, () => now);
+  expect(lock.status().inhibited).toBe(true);
+  expect(lock.update('readsb', snapshot(now, [track(now, { lon: 0.04 })]))).toMatchObject({
+    airspace: 'AIRCRAFT_DETECTED', inhibited: false
+  });
+  expect(lock.update('readsb', snapshot(++now, [track(now)]))).toMatchObject({ inhibited: true });
+  expect(lock.update('readsb', snapshot(++now))).toMatchObject({ reason: 'feed-unavailable' });
+  expect(lock.update('readsb', snapshot(++now, [track(now, { lon: 0.1 })]))).toMatchObject({
+    airspace: 'AIRCRAFT_DEPARTED', inhibited: false
+  });
+});
+
+it('does not use an already cached outward report to clear a hazard when the inside position expires', () => {
+  let now = epoch;
+  const lock = new AircraftLockout({ ...config, clearHoldMs: 0, maxSnapshotAgeMs: 10_000 }, () => now);
+  const outward = () => snapshot(now, [track(now, { lon: 0.1 })]);
+  lock.update('readsb', outward());
+  expect(lock.update('adsb-fi', snapshot(now, [track(now - 1500)]))).toMatchObject({ reason: 'aircraft-nearby' });
+  now += 600;
+  expect(lock.status()).toMatchObject({ reason: 'feed-unavailable', inhibited: true, missingTrackIds: ['abc123'] });
+  expect(lock.update('readsb', outward())).toMatchObject({ reason: 'clear', inhibited: false });
+});
+
+it('validates optional timing and a slow, bounded warning flash', () => {
+  expect(validateAircraftLockout({ ...config, clearHoldMs: 0, warningFlash: {} })).toMatchObject({
+    clearHoldMs: 0, minLockoutMs: 0, resumeRampMs: 0,
+    warningFlash: { enabled: true, color: '#fbbf24', periodMs: 1600, opacity: 0.35, count: 2 }
+  });
+  expect(() => validateAircraftLockout({ ...config, warningFlash: { periodMs: 99 } })).toThrow('warningFlash');
+  expect(() => validateAircraftLockout({ ...config, resumeRampMs: -1 })).toThrow('resumeRampMs');
+  expect(() => validateAircraftLockout({ ...config, minLockoutMs: -1 })).toThrow('minLockoutMs');
+});
+
+it('suppresses optional warning-zone notifications without suppressing protected-zone or unknown warnings', () => {
+  let now = epoch;
+  const monitor = new AircraftMonitor({ ...config, clearHoldMs: 0, proximitySeverity: 'none' }, () => now, jest.fn(), 'test');
+  expect(monitor.observe('readsb', snapshot(now, [track(now, { lon: 0.04 })]))).toMatchObject({
+    airspace: 'AIRCRAFT_DETECTED', inhibited: false, warning: undefined
+  });
+  expect(monitor.observe('readsb', snapshot(++now, [track(now)]))).toMatchObject({
+    airspace: 'POTENTIAL_HAZARD', inhibited: true, warning: { severity: 'critical' }
+  });
+  expect(monitor.observe('readsb', null)).toMatchObject({
+    airspace: 'UNKNOWN', inhibited: true, warning: { severity: 'warning' }
+  });
 });
 
 it('requires fresh observations from the fallback and then again on primary recovery', () => {
@@ -127,6 +203,22 @@ it('skips key-requiring adapters without credentials and passes through retry hi
     expect.objectContaining({ headers: { 'x-api-key': 'fixture' }, redirect: 'error' }));
 });
 
+it.each([undefined, { ...config, enabled: false, providers: [{ id: 'adsb-fi' }] }])(
+  'does not poll with an absent or disabled policy', value => {
+    const readSecrets = jest.fn();
+    const fetch = jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected poll'));
+    const hooks = aircraftExtension(value, jest.fn(), { readSecrets }).extension.setup({ publish: jest.fn() } as never);
+    try {
+      hooks.start?.();
+      expect(readSecrets).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      hooks.stop?.();
+      fetch.mockRestore();
+    }
+  }
+);
+
 it('publishes unavailable without a provider key, never broadcasts permits, and disposes heartbeat', () => {
   jest.useFakeTimers();
   try {
@@ -144,6 +236,87 @@ it('publishes unavailable without a provider key, never broadcasts permits, and 
     jest.advanceTimersByTime(2000);
     expect(publish).not.toHaveBeenCalled();
   } finally {
+    jest.useRealTimers();
+  }
+});
+
+it('raises a new unknown-airspace warning after resuming with no fresh data', () => {
+  const audit = jest.fn();
+  const monitor = new AircraftMonitor({ ...config, providers: [], acknowledgementRequired: true }, () => epoch, audit, 'test');
+  const first = monitor.assess().warning!;
+  expect(monitor.act('operator', { type: 'acknowledge', warningId: first.id })).toBe(true);
+  expect(monitor.assess().warning?.acknowledgedBy).toBe('operator');
+
+  monitor.resetFeedObservations();
+
+  const resumed = monitor.assess().warning!;
+  expect(resumed.id).not.toBe(first.id);
+  expect(resumed.acknowledgedBy).toBeUndefined();
+  expect(audit).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'warning', warning: resumed }));
+});
+
+it('keeps a paused live interlock inhibited and reports unknown rather than disabled', () => {
+  const publish = jest.fn();
+  const interlock = { assess: jest.fn(status => status.inhibited), request: jest.fn(), setSuspended: jest.fn() };
+  const registration = aircraftExtension({ ...config, liveAutomation: true, autoOff: true, providers: [] }, jest.fn(), {
+    createInterlock: () => interlock
+  });
+  const hooks = registration.extension.setup({ publish, getProject: () => null });
+  try {
+    hooks.start?.();
+    registration.setMonitoring(false);
+    expect(hooks.inhibitOutput?.()).toBe(true);
+    expect(interlock.assess).toHaveBeenLastCalledWith(expect.objectContaining({ inhibited: true }));
+    expect(publish).toHaveBeenLastCalledWith('operator', expect.objectContaining({
+      reason: 'monitoring-paused', airspace: 'UNKNOWN', inhibited: true
+    }));
+    registration.setMonitoring(true);
+    expect(publish).toHaveBeenLastCalledWith('operator', expect.objectContaining({
+      reason: 'feed-unavailable', inhibited: true
+    }));
+  } finally {
+    hooks.stop?.();
+  }
+});
+
+it('aborts in-flight polling and restarts immediately without reviving the old poll loop', async () => {
+  jest.useFakeTimers();
+  const signals: AbortSignal[] = [];
+  const responses: Array<(response: Response) => void> = [];
+  const fetch = jest.spyOn(globalThis, 'fetch').mockImplementation((_url, init) => {
+    signals.push(init!.signal!);
+    return new Promise(resolve => responses.push(resolve));
+  });
+  const publish = jest.fn();
+  const registration = aircraftExtension({
+    ...config, enabled: false, providers: [{ id: 'adsb-fi' }]
+  }, jest.fn());
+  const hooks = registration.extension.setup({ publish } as never);
+  try {
+    hooks.start?.();
+    expect(fetch).not.toHaveBeenCalled();
+    registration.setMonitoring(true);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    registration.setMonitoring(false);
+    expect(signals[0].aborted).toBe(true);
+    expect(publish).toHaveBeenLastCalledWith('operator', expect.objectContaining({ airspace: 'DISABLED' }));
+    await jest.advanceTimersByTimeAsync(4000);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    registration.setMonitoring(true);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const clearResponse = () => new Response(JSON.stringify({ ac: [], now: Date.now() }));
+    responses[0](clearResponse());
+    responses[1](clearResponse());
+    await jest.advanceTimersByTimeAsync(config.pollIntervalMs);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    responses[2](clearResponse());
+    await jest.advanceTimersByTimeAsync(0);
+    registration.setMonitoring(false);
+    await jest.advanceTimersByTimeAsync(4000);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  } finally {
+    hooks.stop?.();
+    fetch.mockRestore();
     jest.useRealTimers();
   }
 });

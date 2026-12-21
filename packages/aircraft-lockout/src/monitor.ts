@@ -41,6 +41,11 @@ export class AircraftMonitor {
     this.risk.markMissingCredentials(source);
   }
 
+  resetFeedObservations(): void {
+    this.risk.resetFeedObservations();
+    this.warning = this.notifications.assess(undefined, this.clock());
+  }
+
   observe(source: AircraftProvider['id'], snapshot: AircraftSnapshot | null, diagnostic?: string): AircraftMonitorStatus {
     this.audit({ type: 'detection', atMs: this.clock(), source, snapshot, diagnostic });
     this.risk.update(source, snapshot);
@@ -60,7 +65,7 @@ export class AircraftMonitor {
     const kind = status.airspace;
     const severity: AircraftWarningSeverity | undefined = kind === 'POTENTIAL_HAZARD' ? 'critical'
       : kind === 'UNKNOWN' ? this.config.unknownSeverity
-        : kind === 'AIRCRAFT_DETECTED' ? this.config.proximitySeverity : undefined;
+        : kind === 'AIRCRAFT_DETECTED' && this.config.proximitySeverity !== 'none' ? this.config.proximitySeverity : undefined;
     this.warning = this.notifications.assess(kind && severity ? { kind, severity } : undefined, this.clock());
     return { ...status, warning: this.warning, falsePositiveReporting: this.config.falsePositiveReporting };
   }

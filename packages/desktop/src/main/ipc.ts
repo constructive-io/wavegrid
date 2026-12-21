@@ -7,6 +7,7 @@ import { ipcMain } from 'electron';
 import { aircraftAdmin, saveAircraftAdmin } from '@/main/aircraft';
 import {
   sendToBrain,
+  setAircraftMonitoring,
   startBrain,
   startLocalReceiver,
   status,
@@ -135,7 +136,7 @@ export function registerAllIpc(): void {
   ipcMain.handle('brain:stopReceiver', () => stopLocalReceiver());
 
   ipcMain.handle('aircraft:get', (_e, project: string) => aircraftAdmin(project));
-  ipcMain.handle('aircraft:save', (_e, project: string, patch: AircraftAdminPatch) => saveAircraftAdmin(project, patch));
+  ipcMain.handle('aircraft:save', (_e, project: string, patch: AircraftAdminPatch) => saveAircraftAdmin(project, patch, setAircraftMonitoring));
 
   ipcMain.handle('doctor:report', (_e, project: string) => buildDoctorReport(project));
   ipcMain.handle('doctor:network', () => buildNetworkReport());

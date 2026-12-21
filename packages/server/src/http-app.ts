@@ -28,6 +28,10 @@ export interface HttpAppOptions {
    * waiting for its next sweep.
    */
   onSessionsRevoked?: () => void;
+  onAircraftMonitoringChanged?: (project: string, enabled: boolean, config: unknown) => {
+    monitoringApplied: boolean;
+    liveOutputRestartRequired?: boolean;
+  };
 }
 
 const MIME: Record<string, string> = {
@@ -461,6 +465,7 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
       if (!caller) return;
       const store = openStore();
       res.setHeader('Cache-Control', 'no-store');
+      let monitoringUpdate: ReturnType<NonNullable<HttpAppOptions['onAircraftMonitoringChanged']>> | undefined;
       if (method === 'PATCH') {
         try {
           const body: unknown = JSON.parse(await readBody(req));
@@ -492,8 +497,12 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
             appendAircraftAudit(store, caller.project, {
               type: 'configuration', atMs: Date.now(), actor: caller.username, action: 'save-requested', config: next
             });
+            const prior = config.aircraftLockout;
             config.aircraftLockout = next;
             store.saveProjectConfig(caller.project, config);
+            if (body.enabled !== undefined || next.enabled !== prior?.enabled) {
+              monitoringUpdate = opts.onAircraftMonitoringChanged?.(caller.project, next.enabled !== false, next);
+            }
           }
         } catch (error) {
           // Avoid reflecting JSON parser messages, which can include key material.
@@ -512,6 +521,8 @@ export function createHttpApp(resolved: ResolvedConfig, opts: HttpAppOptions = {
         ok: true,
         config: policy,
         configured: config.aircraftLockout !== undefined,
+        monitoringApplied: false,
+        ...monitoringUpdate,
         secrets: aircraftSecrets(store, caller.project).status
       });
       return;

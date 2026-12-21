@@ -112,6 +112,9 @@ export interface AircraftFeedActivity {
   windowStartMs: number;
   /** Successful requests per remote provider since `windowStartMs`. */
   requestsToday: Record<string, number>;
+  /** Remote poll attempts recorded in the current UTC hour/day. */
+  attemptsThisHour?: number;
+  attemptsToday?: number;
   /** Times a provider started refusing requests since `windowStartMs`. */
   rateLimitedToday: number;
   airspace?: string;
@@ -136,6 +139,8 @@ export interface AircraftAdminView {
   showInOperatorUi: boolean;
   /** Only known for a local brain, whose audit log is on this disk. */
   activity?: AircraftFeedActivity;
+  monitoringApplied?: boolean;
+  liveOutputRestartRequired?: boolean;
   /** Why a remote brain's settings could not be read or saved. */
   error?: string;
 }

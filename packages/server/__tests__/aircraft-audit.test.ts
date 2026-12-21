@@ -1,3 +1,4 @@
+import type { AircraftLockoutSettings } from '@wavegrid/aircraft-lockout';
 import { loadWavegridConfig } from '@wavegrid/layout';
 import { openStore } from '@wavegrid/settings';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -5,6 +6,35 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { loadBrainExtensions } from '../src/brain-extensions';
+
+it('starts monitoring without claiming live shutoff for a brain started with monitoring off', () => {
+  const root = mkdtempSync(join(tmpdir(), 'wg-aircraft-restart-'));
+  const saved = process.env.APPSTASH_BASE_DIR;
+  process.env.APPSTASH_BASE_DIR = root;
+  const policy: AircraftLockoutSettings = {
+    enabled: false, liveAutomation: true, autoOff: true,
+    site: { lat: 0, lon: 0 }, radiusNm: 2, providers: []
+  };
+  const publish = jest.fn();
+  const extensions = loadBrainExtensions(loadWavegridConfig({ overrides: { aircraftLockout: policy } }), {
+    getProject: () => ({ store: openStore(), project: 'test' }),
+    publish
+  });
+  try {
+    extensions.start();
+    expect(extensions.setAircraftMonitoring('test', true, { ...policy, enabled: true })).toEqual({
+      monitoringApplied: true, liveOutputRestartRequired: true
+    });
+    expect(publish).toHaveBeenLastCalledWith('operator', expect.objectContaining({
+      airspace: 'UNKNOWN', mode: 'WARNING_ONLY', inhibited: false
+    }));
+  } finally {
+    extensions.stop();
+    if (saved === undefined) delete process.env.APPSTASH_BASE_DIR;
+    else process.env.APPSTASH_BASE_DIR = saved;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 it('continues auditing the startup aircraft policy in its original project after a switch', () => {
   const env = { ...process.env };

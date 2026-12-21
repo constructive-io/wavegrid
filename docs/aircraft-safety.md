@@ -44,13 +44,22 @@ These are software validation bounds for supplemental monitoring and offline tes
 | --- | --- |
 | `site`, `radiusNm` | Required; latitude ±90°, longitude ±180°, circular protected radius 0.01–200 NM. |
 | `warningRadiusNm` | 1.5× protected radius (max 200 NM); must be at least the protected radius and at most 200 NM. |
+| `warningFlash` | Omit or set `enabled: false` to disable. When enabled, the Show UI pulses its screen edge on a new warning-zone alert. Default options: `color: "#fbbf24"` (six-digit hex), `periodMs: 1600` (1,000–5,000), `opacity: 0.35` (0.05–0.5), `count: 2` (1–3). Suppressed with reduced motion. Customize in Show UI → Aircraft settings → Advanced. |
 | `altitudeCeilingFt`, `altitudeReference` | No ceiling by default; optional −2,000–100,000 ft with explicit barometric or geometric reference (neither is AGL). Missing altitude never suppresses a possible hazard. |
 | `lookaheadSec` | 30 s; 0–120 s. Projection adds possible hazards based on reported speed and course; it never proves departure. |
 | `providers`, `pollIntervalMs` | adsb.fi by default; up to four distinct ordered sources; 5 s poll, accepted 250–300,000 ms (remote min 1,000 ms). |
 | `maxSnapshotAgeMs`, `maxPositionAgeMs` | Feed: max(15 s, 2× poll) by default; accepted 2× poll to 600 s. Position: 15 s default; accepted 1–600,000 ms. |
-| `clearHoldMs` | 10 s default; 1–600,000 ms. |
-| `proximitySeverity`, `unknownSeverity` | Proximity defaults to advisory (can raise to warning); unknown defaults to warning (can raise to critical); hazard is always critical. |
+| `clearHoldMs` | 10 s default; 0–600,000 ms. Counts from the first clear observation. At 0, there is no additional hold, but stale or missing positions still block resumption. |
+| `minLockoutMs` | 0 by default; 0–600,000 ms. Minimum from the start of each hazard; a new hazard restarts this timer. A fresh observation must meet both this deadline and the clear hold deadline. |
+| `resumeRampMs` | 0 (instant resume) by default; 0–600,000 ms. Live receivers fade brightness up after permit acquisition and still black out immediately when inhibited. New projector cue starts are ignored until the ramp completes; stop commands are unaffected. |
+| `proximitySeverity`, `unknownSeverity` | Proximity defaults to advisory (can raise to warning or choose `none` for no warning-zone notification); unknown defaults to warning (can raise to critical); a protected-zone hazard is always critical. |
 | `notificationIntervalMs`, `acknowledgementRequired`, `falsePositiveReporting` | 30 s reminder (5–300 s); acknowledgment and reporting enabled by default. |
+
+In Desktop → Aircraft, the amber Warning zone and red Protected zone tabs each have a radius slider and numeric input. In Warning zone, choose Nothing, Show warning (the default), or Show warning + flash screen. Flash settings appear when you select the flash option. Protected-zone hazards always warn. Checking **Apply to live lasers** in Protected zone turns on automatic shutoff and automatic resume, and reveals clear hold (on exit, 10 seconds, 2 minutes, 5 minutes, or a custom duration), minimum lockout, and resume ramp settings. Existing manual-resume or replay-only policies keep their behavior until you change the checkbox or reset to defaults.
+
+The **Monitor aircraft** switch at the top saves independently once a policy exists. It immediately starts or stops polling on a running brain; turning it off cancels in-flight requests and scheduled polls. If live output automation is active, stopping monitoring leaves output inhibited until monitoring is restored and the policy allows output again. The switch does not arm live automation on a brain that started with monitoring off. Arming automation and other policy changes still require a restart. Desktop shows the last logged poll, an estimated next poll, and logged remote poll attempts for the current UTC hour and day. These are counts from the local audit log, not provider billing records; remote-brain activity is unavailable in Desktop.
+
+Poll presets and the rate unit selector remain with the feed settings. Seconds between polls, requests per hour, and requests per day all write the same `pollIntervalMs`; provider backoff can reduce the actual request rate. Changing a live policy requires restarting the brain and receivers with matching saved policy and current software.
 
 ## Diagnostics, recovery and audit
 

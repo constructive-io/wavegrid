@@ -404,28 +404,22 @@ export function AircraftMap({ lat, lon, radiusNm, warningRadiusNm, lookaheadSec 
           {hud && centre && (onRadius || onWarningRadius) && (
             <div className='absolute left-2 top-24 z-[1000] w-60 space-y-2.5 rounded-lg border border-white/10 bg-[#0b1220]/75 p-3 text-xs text-slate-200 shadow-lg backdrop-blur-sm'>
               {onRadius && (
-                <label className='block'>
+                <div>
                   <span className='flex items-baseline justify-between'>
                     <span className='font-medium' style={{ color: PROTECTED }}>Protected radius</span>
                     <span className='tabular-nums'>{protectedNm ? protectedText(protectedNm) : 'not set'}</span>
                   </span>
-                  <input type='range' className='mt-1 w-full accent-red-400' min={0.02} max={10} step={0.01}
-                    value={protectedNm ? Math.min(10, protectedNm * MILES_PER_NM) : 0.02}
-                    onChange={event => onRadius(Number(event.target.value) / MILES_PER_NM)} />
-                </label>
+                </div>
               )}
               {onWarningRadius && (
-                <label className='block'>
+                <div>
                   <span className='flex items-baseline justify-between'>
                     <span className='font-medium' style={{ color: WARNING }}>Warning radius</span>
                     <span className='tabular-nums'>{warningNm ? `${warningNm.toFixed(1)} NM` : 'not set'}</span>
                   </span>
-                  <input type='range' className='mt-1 w-full accent-amber-400' min={0.1} max={20} step={0.1}
-                    value={warningNm ? Math.min(20, warningNm) : 0.1}
-                    onChange={event => onWarningRadius(Math.max(protectedNm ?? 0, Number(event.target.value)))} />
-                </label>
+                </div>
               )}
-              <p className='text-slate-400'>Or drag the grips on the rings, and the white dot to move the site.</p>
+              <p className='text-slate-400'>Drag the grips on the rings to resize, or the white dot to move the site.</p>
             </div>
           )}
           {hud ? <>
