@@ -66,7 +66,8 @@ export function aircraftExtension<Store>(
         const policy = liveAircraftPolicyId(value);
         const interlock = policy && config ? createInterlock?.(policy, config, writeAudit) : undefined;
         const initialStatus = (): AircraftLiveStatus => ({
-          reason: enabled ? 'feed-unavailable' : 'disabled', airspace: enabled ? 'UNKNOWN' : 'DISABLED',
+          reason: enabled ? 'feed-unavailable' : policy ? 'monitoring-paused' : 'disabled',
+          airspace: enabled || policy ? 'UNKNOWN' : 'DISABLED',
           inhibited: !!policy, mode: policy && config ? aircraftMode(config) : 'WARNING_ONLY',
           configuredMode, configurationError, radiusNm: config?.radiusNm,
           warningFlash: config?.warningFlash, proximityAlertsDisabled: config?.proximitySeverity === 'none'

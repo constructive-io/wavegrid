@@ -15,7 +15,7 @@ export interface AircraftSnapshot {
   incomplete?: boolean;
 }
 
-export type LockoutReason = 'disabled' | 'feed-unavailable' | 'aircraft-nearby' | 'holding' | 'clear' | 'manual';
+export type LockoutReason = 'disabled' | 'monitoring-paused' | 'feed-unavailable' | 'aircraft-nearby' | 'holding' | 'clear' | 'manual';
 export type AirspaceStatus = 'DISABLED' | 'UNKNOWN' | 'AIRCRAFT_DETECTED' | 'POTENTIAL_HAZARD' | 'AIRCRAFT_DEPARTED' | 'CLEAR';
 type ProviderId = AircraftProvider['id'];
 export type ProviderHealth = 'starting' | 'healthy' | 'stale' | 'unavailable' | 'missing-credentials';

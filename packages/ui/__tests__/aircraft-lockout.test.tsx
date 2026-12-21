@@ -123,6 +123,16 @@ it('keeps the open settings form mounted across a fresh connection epoch', () =>
   expect(keepAircraftSettingsOpen(true, { ...active.aircraftLockout, airspace: 'DISABLED' }, true)).toBe(false);
 });
 
+it('keeps settings accessible when monitoring pauses with live output inhibited', () => {
+  const status = { reason: 'monitoring-paused', inhibited: true, airspace: 'UNKNOWN', mode: 'AUTO_OFF_AUTO_ON' };
+  expect(keepAircraftSettingsOpen(true, status, true)).toBe(true);
+  const markup = renderToStaticMarkup(<AircraftLockoutControl status={status}
+    connected adminToken="fixture" send={jest.fn()} sound={muted} />);
+  expect(markup).toContain('Monitoring paused — output inhibited');
+  expect(markup).toContain('aria-label="Aircraft settings"');
+  expect(markup).not.toContain('Confirm resume');
+});
+
 it('does not hide an active warning even when monitoring is disabled', () => {
   const markup = renderToStaticMarkup(<AircraftLockoutControl
     status={{

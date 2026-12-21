@@ -240,6 +240,30 @@ it('publishes unavailable without a provider key, never broadcasts permits, and 
   }
 });
 
+it('keeps a paused live interlock inhibited and reports unknown rather than disabled', () => {
+  const publish = jest.fn();
+  const interlock = { assess: jest.fn(status => status.inhibited), request: jest.fn(), setSuspended: jest.fn() };
+  const registration = aircraftExtension({ ...config, liveAutomation: true, autoOff: true, providers: [] }, jest.fn(), {
+    createInterlock: () => interlock
+  });
+  const hooks = registration.extension.setup({ publish, getProject: () => null });
+  try {
+    hooks.start?.();
+    registration.setMonitoring(false);
+    expect(hooks.inhibitOutput?.()).toBe(true);
+    expect(interlock.assess).toHaveBeenLastCalledWith(expect.objectContaining({ inhibited: true }));
+    expect(publish).toHaveBeenLastCalledWith('operator', expect.objectContaining({
+      reason: 'monitoring-paused', airspace: 'UNKNOWN', inhibited: true
+    }));
+    registration.setMonitoring(true);
+    expect(publish).toHaveBeenLastCalledWith('operator', expect.objectContaining({
+      reason: 'feed-unavailable', inhibited: true
+    }));
+  } finally {
+    hooks.stop?.();
+  }
+});
+
 it('aborts in-flight polling and restarts immediately without reviving the old poll loop', async () => {
   jest.useFakeTimers();
   const signals: AbortSignal[] = [];

@@ -364,6 +364,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
     settingsButton.current?.focus();
   };
   const airspace = connected && status?.airspace && Object.hasOwn(LABELS, status.airspace) ? status.airspace : 'UNKNOWN';
+  const monitoringPaused = connected && status?.reason === 'monitoring-paused';
   const quietWarningZone = airspace === 'AIRCRAFT_DETECTED' && status?.proximityAlertsDisabled === true;
   const displayAirspace = quietWarningZone ? 'CLEAR' : airspace;
   const mode = connected ? status?.mode : undefined;
@@ -382,7 +383,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
       !!(connected && (status?.configurationError || status?.auditUnavailable || controlsOutput))
   });
   const radius = connected && status?.radiusNm ? `${Number((status.radiusNm * MILES_PER_NM).toFixed(3))} mi` : undefined;
-  const summary = quietWarningZone ? 'Monitoring' : airspace === 'CLEAR' ? 'Clear'
+  const summary = monitoringPaused ? 'Monitoring paused — output inhibited' : quietWarningZone ? 'Monitoring' : airspace === 'CLEAR' ? 'Clear'
     : airspace === 'POTENTIAL_HAZARD' || airspace === 'AIRCRAFT_DETECTED'
       ? radius && status?.insideProtectedRadius ? `Aircraft within ${radius}`
         : radius ? (airspace === 'POTENTIAL_HAZARD' ? `Possible aircraft entry into ${radius} zone` : `Aircraft near ${radius} zone`)
@@ -440,7 +441,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
         {warning.acknowledgementRequired ? 'Acknowledge warning' : 'Acknowledge'}
       </button>}>
       {warning?.acknowledgedBy && <p className="mt-2 text-sm text-slate-300">Acknowledged by {warning.acknowledgedBy}</p>}
-      {connected && status && controlsOutput && <button type="button" className={SECONDARY_ACTION}
+      {connected && status && controlsOutput && !monitoringPaused && <button type="button" className={SECONDARY_ACTION}
         onClick={() => send({ type: 'aircraft_manual_blackout', inhibited: !status.inhibited })}>
         {status.inhibited ? 'Confirm resume' : 'Suspend output'}
       </button>}
@@ -460,7 +461,7 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
       {connected && status?.auditUnavailable && <p role="alert">Aircraft audit write failed. Check the brain logs directory.</p>}
       <div hidden={!detailsOpen || settingsOpen} className="mt-2 max-h-[26dvh] space-y-1 overflow-auto rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-slate-300">
         <p>
-          {LABELS[airspace] ?? LABELS.UNKNOWN}
+          {monitoringPaused ? 'Resume aircraft monitoring in Settings before resuming output.' : LABELS[airspace] ?? LABELS.UNKNOWN}
           {!connected ? ' · Disconnected' : status?.source ? ` · Source: ${status.source}` : ''}
           {warning ? ` · Priority: ${warning.severity}` : ''}
           {connected && airspace === 'UNKNOWN' && status?.providers?.length === 0 ? ' · No feed configured' : ''}
