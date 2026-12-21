@@ -27,7 +27,7 @@ const SECONDARY_ACTION = 'min-h-11 rounded-xl px-2.5 text-sm font-medium text-sl
 const SAVE_ACTION = 'min-h-11 w-full rounded-xl bg-accent px-4 text-base font-semibold text-[#050508] hover:bg-blue-400 focus-visible:ring-2 focus-visible:ring-sky-300';
 const ADVANCED_INPUT = 'min-h-11 max-w-full rounded-xl border border-white/15 bg-surface px-3 text-base focus-visible:ring-2 focus-visible:ring-sky-300';
 const PROVIDERS = ['readsb', 'adsb-lol', 'adsb-fi', 'opensky'] as const;
-const FLASH_DEFAULTS = { enabled: false, color: '#fbbf24', periodMs: 1600, opacity: 0.35, count: 2 };
+const FLASH_DEFAULTS = { color: '#fbbf24', periodMs: 1600, opacity: 0.35, count: 2 };
 const CREDENTIALS = [
   { name: 'adsbLolApiKey', label: 'adsb.lol API key', url: 'https://www.adsb.lol/request' },
   { name: 'openSkyClientId', label: 'OpenSky client ID', url: 'https://opensky-network.org/my-opensky/account' },
@@ -129,6 +129,9 @@ function AircraftSettings({ token }: { token: string }) {
     const string = (key: string) => String(fields.get(key) ?? '').trim();
     const number = (key: string) => string(key) ? Number(string(key)) : NaN;
     const optional = (key: string) => string(key) ? number(key) : undefined;
+    const autoOff = fields.get('protectedAction') === 'off';
+    const warningAction = string('warningAction');
+    fields.set('flashEnabled', warningAction === 'flash' ? 'on' : '');
     const providers = selected.map(id => ({
       id,
       ...(id === 'readsb' ? (/^https?:/i.test(string('readsb')) ? { url: string('readsb') } : { path: string('readsb') }) : {})
@@ -136,7 +139,8 @@ function AircraftSettings({ token }: { token: string }) {
     void save({ config: {
       ...config,
       ...readBasics(simpleForm.current),
-      autoOff: fields.get('autoOff') === 'on', autoOn: fields.get('autoOn') === 'on',
+      autoOff, autoOn: autoOff && fields.get('autoOn') === 'on',
+      liveAutomation: autoOff && (config?.liveAutomation ?? false),
       warningRadiusNm: optional('warningRadiusNm'),
       altitudeCeilingFt: optional('altitudeCeilingFt'), altitudeReference: string('altitudeReference') || undefined,
       pollIntervalMs: optional('pollIntervalMs'), maxSnapshotAgeMs: optional('maxSnapshotAgeMs'),
@@ -144,7 +148,7 @@ function AircraftSettings({ token }: { token: string }) {
       minLockoutMs: optional('minLockoutMs'), resumeRampMs: optional('resumeRampMs'),
       warningFlash: warningFlashFromFields(fields, config?.warningFlash),
       notificationIntervalMs: optional('notificationIntervalMs'),
-      proximitySeverity: string('proximitySeverity'),
+      proximitySeverity: warningAction === 'none' ? 'none' : string('proximitySeverity'),
       unknownSeverity: string('unknownSeverity'),
       acknowledgementRequired: fields.get('acknowledgementRequired') === 'on',
       falsePositiveReporting: fields.get('falsePositiveReporting') === 'on',
@@ -190,10 +194,22 @@ function AircraftSettings({ token }: { token: string }) {
           <form key={version} onSubmit={submit} className="pb-3 text-sm">
             <fieldset disabled={busy} className="space-y-3">
               <div className="flex flex-wrap gap-3">
-                <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="autoOff" defaultChecked={config?.autoOff} /> Simulate auto-off</label>
-                <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="autoOn" defaultChecked={config?.autoOn} /> Simulate auto-on</label>
+                <label className="flex flex-col gap-1 font-medium text-amber-300">When in the warning zone
+                  <select className={`${ADVANCED_INPUT} text-slate-100`} name="warningAction"
+                    defaultValue={config?.proximitySeverity === 'none' ? 'none' : config?.warningFlash?.enabled ? 'flash' : 'warn'}>
+                    <option value="none">Nothing</option><option value="warn">Show warning</option>
+                    <option value="flash">Show warning + flash screen</option>
+                  </select>
+                </label>
+                <label className="flex flex-col gap-1 font-medium text-red-300">When in the protected (red) zone
+                  <select className={`${ADVANCED_INPUT} text-slate-100`} name="protectedAction" defaultValue={config?.autoOff ? 'off' : 'warn'}>
+                    <option value="warn">Warn only</option><option value="off">Shut off output</option>
+                  </select>
+                </label>
+                <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="autoOn" defaultChecked={config?.autoOn} /> Automatically resume after the clear hold</label>
               </div>
-              <p className="text-slate-400">Auto-on requires auto-off. Neither setting controls live lasers.</p>
+              <p className="text-slate-400">{config?.liveAutomation ? 'Live output automation is enabled. Choose Warn only to turn it off.'
+                : 'Shutoff is replay only unless live automation is enabled in Desktop.'}</p>
               <div className="flex flex-wrap gap-3">
                 {field('warningRadiusNm', 'Proximity warning (NM)', config?.warningRadiusNm)}
                 {field('altitudeCeilingFt', 'Ceiling (ft, optional)', config?.altitudeCeilingFt)}
@@ -211,7 +227,7 @@ function AircraftSettings({ token }: { token: string }) {
                 {field('lookaheadSec', 'Lookahead (s, optional)', config?.lookaheadSec)}
                 {field('notificationIntervalMs', 'Reminder interval (ms)', config?.notificationIntervalMs)}
                 <label className="flex flex-col gap-1">Nearby track priority
-                  <select className={ADVANCED_INPUT} name="proximitySeverity" defaultValue={config?.proximitySeverity ?? 'advisory'}>
+                  <select className={ADVANCED_INPUT} name="proximitySeverity" defaultValue={config?.proximitySeverity === 'warning' ? 'warning' : 'advisory'}>
                     <option value="advisory">Advisory</option><option value="warning">Warning</option>
                   </select>
                 </label>
@@ -224,9 +240,6 @@ function AircraftSettings({ token }: { token: string }) {
                 <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="falsePositiveReporting" defaultChecked={config?.falsePositiveReporting ?? true} /> Allow false-positive reports</label>
               </div>
               <div className="flex flex-wrap gap-3">
-                <label className="flex min-h-11 items-center gap-2">
-                  <input type="checkbox" name="flashEnabled" defaultChecked={config?.warningFlash?.enabled ?? FLASH_DEFAULTS.enabled} /> Flash screen edges on aircraft warning
-                </label>
                 <label className="flex flex-col gap-1">Flash color
                   <input className={ADVANCED_INPUT} name="flashColor" type="color" defaultValue={config?.warningFlash?.color ?? FLASH_DEFAULTS.color} />
                 </label>
@@ -351,6 +364,8 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
     settingsButton.current?.focus();
   };
   const airspace = connected && status?.airspace && Object.hasOwn(LABELS, status.airspace) ? status.airspace : 'UNKNOWN';
+  const quietWarningZone = airspace === 'AIRCRAFT_DETECTED' && status?.proximityAlertsDisabled === true;
+  const displayAirspace = quietWarningZone ? 'CLEAR' : airspace;
   const mode = connected ? status?.mode : undefined;
   const modeLabel = mode === 'WARNING_ONLY' ? WARNINGS_ONLY
     : mode === 'AUTO_OFF_MANUAL_ON' ? 'Auto-off, manual resume'
@@ -358,30 +373,30 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   const controlsOutput = mode === 'AUTO_OFF_MANUAL_ON' || mode === 'AUTO_OFF_AUTO_ON';
   const warning = connected ? status?.warning : undefined;
   const flash = status?.warningFlash;
-  const flashWarning = flash?.enabled && warning && !warning.acknowledgedBy &&
-    (airspace === 'AIRCRAFT_DETECTED' || airspace === 'POTENTIAL_HAZARD') ? warning : undefined;
+  const flashWarning = !quietWarningZone && flash?.enabled && warning && !warning.acknowledgedBy &&
+    airspace === 'AIRCRAFT_DETECTED' ? warning : undefined;
   const reporting = !!warning && report?.warningId === warning.id;
   const disclosure = useAircraftDisclosure({
-    airspace, warning,
+    airspace: displayAirspace, warning,
     pinned: settingsOpen || detailsOpen || reporting || sound.unavailable ||
       !!(connected && (status?.configurationError || status?.auditUnavailable || controlsOutput))
   });
   const radius = connected && status?.radiusNm ? `${Number((status.radiusNm * MILES_PER_NM).toFixed(3))} mi` : undefined;
-  const summary = airspace === 'CLEAR' ? 'Clear'
+  const summary = quietWarningZone ? 'Monitoring' : airspace === 'CLEAR' ? 'Clear'
     : airspace === 'POTENTIAL_HAZARD' || airspace === 'AIRCRAFT_DETECTED'
       ? radius && status?.insideProtectedRadius ? `Aircraft within ${radius}`
         : radius ? (airspace === 'POTENTIAL_HAZARD' ? `Possible aircraft entry into ${radius} zone` : `Aircraft near ${radius} zone`)
           : LABELS[airspace]
       : airspace === 'UNKNOWN' ? 'No data — status unknown' : LABELS[airspace];
   const tone = airspace === 'CLEAR' && !warning ? 'clear' : airspace === 'POTENTIAL_HAZARD' ? 'danger'
-    : warning || airspace === 'UNKNOWN' || airspace === 'AIRCRAFT_DETECTED' ? 'caution' : 'neutral';
+    : warning || airspace === 'UNKNOWN' || (!quietWarningZone && airspace === 'AIRCRAFT_DETECTED') ? 'caution' : 'neutral';
   const statusLabel = airspace === 'CLEAR' && radius ? `Clear · ${radius}` : summary;
   const announcement = warning && !warning.acknowledgedBy ? `${ANNOUNCEMENT_PREFIX[warning.severity]}. ${statusLabel}` : statusLabel;
 
   if (!showAircraftControl(status, connected) && !(adminToken && settingsOpen)) return null;
 
-  const toolbarTone = airspace === 'UNKNOWN' ? 'caution'
-    : airspace === 'POTENTIAL_HAZARD' || (connected && status?.insideProtectedRadius) ? 'danger' : 'neutral';
+  const toolbarTone = airspace === 'UNKNOWN' || (!quietWarningZone && airspace === 'AIRCRAFT_DETECTED') ? 'caution'
+    : airspace === 'POTENTIAL_HAZARD' || (!quietWarningZone && connected && status?.insideProtectedRadius) ? 'danger' : 'neutral';
   const toggle = !!status && airspace !== 'DISABLED' && (
     <AircraftToolbarButton label={statusLabel} tone={toolbarTone} buttonRef={toolbarButton}
       expanded={disclosure.expanded} canCollapse={disclosure.canCollapse}

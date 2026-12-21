@@ -84,6 +84,7 @@ export interface AircraftStatus {
   airspace?: string;
   radiusNm?: number;
   warningFlash?: WarningFlash;
+  proximityAlertsDisabled?: boolean;
   insideProtectedRadius?: boolean;
   mode?: string;
   configuredMode?: string;
@@ -128,6 +129,7 @@ function aircraftStatus(value: unknown): AircraftStatus | undefined {
     airspace: text(data.airspace),
     radiusNm: typeof data.radiusNm === 'number' && Number.isFinite(data.radiusNm) && data.radiusNm > 0 ? data.radiusNm : undefined,
     warningFlash: readWarningFlash(data.warningFlash),
+    proximityAlertsDisabled: data.proximityAlertsDisabled === true,
     insideProtectedRadius: typeof data.insideProtectedRadius === 'boolean' ? data.insideProtectedRadius : undefined,
     mode: text(data.mode),
     configuredMode: text(data.configuredMode),

@@ -112,6 +112,9 @@ export interface AircraftFeedActivity {
   windowStartMs: number;
   /** Successful requests per remote provider since `windowStartMs`. */
   requestsToday: Record<string, number>;
+  /** Remote poll attempts recorded in the current UTC hour/day. */
+  attemptsThisHour?: number;
+  attemptsToday?: number;
   /** Times a provider started refusing requests since `windowStartMs`. */
   rateLimitedToday: number;
   airspace?: string;

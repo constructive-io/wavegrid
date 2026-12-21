@@ -3,6 +3,7 @@
 import type { AircraftFeedActivity, AircraftMapTrack } from '@/types/ipc';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
 
 /** Providers that read a file or loopback URL on the brain: no quota to spend. */
 const LOCAL_SOURCES = new Set(['readsb']);
@@ -79,6 +80,7 @@ export function quotaWindowStart(nowMs: number): number {
  */
 export function summarizeAircraftAudit(text: string, nowMs: number): AircraftFeedActivity {
   const windowStartMs = quotaWindowStart(nowMs);
+  const hourStartMs = Math.floor(nowMs / HOUR_MS) * HOUR_MS;
   const activity: AircraftFeedActivity = { windowStartMs, requestsToday: {}, rateLimitedToday: 0 };
   // Successful snapshots from the last TRAIL_MS before the newest one, oldest first.
   const recent: Snapshot[] = [];
@@ -111,7 +113,9 @@ export function summarizeAircraftAudit(text: string, nowMs: number): AircraftFee
         while (recent[0].atMs < line.atMs - TRAIL_MS) recent.shift();
         activity.tracksAtMs = line.atMs;
       }
-      if (line.atMs < windowStartMs || LOCAL_SOURCES.has(line.source)) continue;
+      if (line.atMs < windowStartMs || line.atMs > nowMs || LOCAL_SOURCES.has(line.source)) continue;
+      activity.attemptsToday = (activity.attemptsToday ?? 0) + 1;
+      if (line.atMs >= hourStartMs) activity.attemptsThisHour = (activity.attemptsThisHour ?? 0) + 1;
       if (ok) activity.requestsToday[line.source] = (activity.requestsToday[line.source] ?? 0) + 1;
       else if (line.diagnostic === 'rate-limited') activity.rateLimitedToday++;
     }

@@ -24,7 +24,7 @@ it('keeps an omitted flash setting omitted on save unless an operator edits it',
 
 it.each([
   ['AIRCRAFT_DETECTED', false, true, true],
-  ['POTENTIAL_HAZARD', false, true, true],
+  ['POTENTIAL_HAZARD', false, true, false],
   ['UNKNOWN', false, true, false],
   ['AIRCRAFT_DETECTED', true, true, false],
   ['AIRCRAFT_DETECTED', false, false, false]
@@ -37,6 +37,17 @@ it.each([
   const html = renderToStaticMarkup(<AircraftLockoutControl status={status} connected={connected} adminToken={null} send={jest.fn()} sound={muted} />);
   expect(html.includes('aircraft-warning-flash')).toBe(flashes);
   if (flashes) expect(html).toContain('border-color:#efbb44;animation-duration:1800ms;animation-iteration-count:2');
+});
+
+it('keeps the warning-zone Nothing action quiet without saying the airspace is clear', () => {
+  const { aircraftLockout: status } = applySocketMessage(createSocketSnapshot(), {
+    type: 'aircraft_lockout', reason: 'clear', inhibited: false, mode: 'WARNING_ONLY',
+    airspace: 'AIRCRAFT_DETECTED', proximityAlertsDisabled: true
+  });
+  const html = renderToStaticMarkup(<AircraftLockoutControl status={status} connected adminToken={null} send={jest.fn()} sound={muted} />);
+  expect(html).toContain('Aircraft safety: Monitoring');
+  expect(html).toContain('aria-expanded="false"');
+  expect(html).not.toContain('Acknowledge warning');
 });
 
 it.each([

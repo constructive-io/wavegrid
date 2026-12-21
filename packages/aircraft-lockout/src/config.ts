@@ -34,7 +34,7 @@ export interface AircraftLockoutConfig {
   warningFlash?: AircraftWarningFlash;
   lookaheadSec: number;
   notificationIntervalMs: number;
-  proximitySeverity: 'advisory' | 'warning';
+  proximitySeverity: 'none' | 'advisory' | 'warning';
   unknownSeverity: 'warning' | 'critical';
   acknowledgementRequired: boolean;
   falsePositiveReporting: boolean;
@@ -125,7 +125,9 @@ export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
   const notificationIntervalMs = number('notificationIntervalMs', 5_000, 300_000, 30_000);
   const proximitySeverity = value.proximitySeverity === undefined ? 'advisory' : value.proximitySeverity;
   const unknownSeverity = value.unknownSeverity === undefined ? 'warning' : value.unknownSeverity;
-  if (proximitySeverity !== 'advisory' && proximitySeverity !== 'warning') return fail('proximitySeverity must be advisory or warning');
+  if (proximitySeverity !== 'none' && proximitySeverity !== 'advisory' && proximitySeverity !== 'warning') {
+    return fail('proximitySeverity must be none, advisory or warning');
+  }
   if (unknownSeverity !== 'warning' && unknownSeverity !== 'critical') return fail('unknownSeverity must be warning or critical');
   const acknowledgementRequired = boolean('acknowledgementRequired', true);
   const falsePositiveReporting = boolean('falsePositiveReporting', true);

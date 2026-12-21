@@ -3,7 +3,8 @@
 // and its validation are unit-checkable.
 import { type AircraftLockoutSettings, validateAircraftLockoutSettings } from '@wavegrid/aircraft-lockout/config';
 
-const MILES_PER_NM = 1852 / 1609.344;
+export const MILES_PER_NM = 1852 / 1609.344;
+export const WARNING_FLASH_DEFAULTS = { color: '#fbbf24', periodMs: 1600, opacity: 0.35, count: 2 };
 
 export const PROVIDER_IDS = ['readsb', 'adsb-lol', 'adsb-fi', 'opensky'] as const;
 export type ProviderId = typeof PROVIDER_IDS[number];
@@ -40,7 +41,7 @@ export interface AircraftDraft {
   lat: string;
   lon: string;
   radiusMi: string;
-  warningRadiusNm: string;
+  warningRadiusMi: string;
   altitudeCeilingFt: string;
   altitudeReference: '' | 'barometric' | 'geometric';
   pollSec: string;
@@ -51,7 +52,8 @@ export interface AircraftDraft {
   resumeRampSec: string;
   lookaheadSec: string;
   reminderSec: string;
-  proximitySeverity: 'advisory' | 'warning';
+  proximitySeverity: NonNullable<AircraftLockoutSettings['proximitySeverity']>;
+  warningFlash?: AircraftLockoutSettings['warningFlash'];
   unknownSeverity: 'warning' | 'critical';
   acknowledgementRequired: boolean;
   falsePositiveReporting: boolean;
@@ -65,7 +67,7 @@ export interface AircraftDraft {
 /** Stored values are shown exactly; only a unit conversion is rounded for display. */
 const text = (value: number | undefined) => value === undefined ? '' : String(value);
 const seconds = (ms: number | undefined) => ms === undefined ? '' : String(ms / 1000);
-const miles = (nm: number) => String(Number((nm * MILES_PER_NM).toFixed(3)));
+export const miles = (nm?: number) => nm === undefined ? '' : String(Number((nm * MILES_PER_NM).toFixed(3)));
 
 export function draftFrom(policy?: AircraftLockoutSettings): AircraftDraft {
   const readsb = policy?.providers?.find(p => p.id === 'readsb');
@@ -74,7 +76,7 @@ export function draftFrom(policy?: AircraftLockoutSettings): AircraftDraft {
     lat: text(policy?.site?.lat),
     lon: text(policy?.site?.lon),
     radiusMi: policy?.radiusNm === undefined ? '' : miles(policy.radiusNm),
-    warningRadiusNm: text(policy?.warningRadiusNm),
+    warningRadiusMi: miles(policy?.warningRadiusNm),
     altitudeCeilingFt: text(policy?.altitudeCeilingFt),
     altitudeReference: policy?.altitudeReference ?? '',
     pollSec: seconds(policy?.pollIntervalMs),
@@ -86,6 +88,7 @@ export function draftFrom(policy?: AircraftLockoutSettings): AircraftDraft {
     lookaheadSec: text(policy?.lookaheadSec),
     reminderSec: seconds(policy?.notificationIntervalMs),
     proximitySeverity: policy?.proximitySeverity ?? 'advisory',
+    warningFlash: policy?.warningFlash,
     unknownSeverity: policy?.unknownSeverity ?? 'warning',
     acknowledgementRequired: policy?.acknowledgementRequired ?? true,
     falsePositiveReporting: policy?.falsePositiveReporting ?? true,
@@ -106,14 +109,16 @@ const optional = (value: string, scale = 1) => value.trim() === '' ? undefined :
  * did not touch it cannot drift through the miles round trip.
  */
 export function policyFrom(draft: AircraftDraft, saved?: AircraftLockoutSettings): { policy?: AircraftLockoutSettings; error?: string } {
-  const radiusNm = saved?.radiusNm !== undefined && draft.radiusMi === miles(saved.radiusNm)
-    ? saved.radiusNm : Number(draft.radiusMi) / MILES_PER_NM;
+  const radiusNm = radiusInNm(draft.radiusMi, saved?.radiusNm);
+  const warningRadiusNm = draft.warningRadiusMi === '' ? undefined
+    : draft.warningRadiusMi === draft.radiusMi && draft.warningRadiusMi !== miles(saved?.warningRadiusNm) ? radiusNm
+      : radiusInNm(draft.warningRadiusMi, saved?.warningRadiusNm);
   const location = draft.readsb.trim();
   const raw = {
     enabled: draft.enabled,
     site: { lat: draft.lat.trim() === '' ? NaN : Number(draft.lat), lon: draft.lon.trim() === '' ? NaN : Number(draft.lon) },
     radiusNm: draft.radiusMi.trim() === '' ? NaN : radiusNm,
-    warningRadiusNm: optional(draft.warningRadiusNm),
+    warningRadiusNm,
     altitudeCeilingFt: optional(draft.altitudeCeilingFt),
     altitudeReference: draft.altitudeReference || undefined,
     pollIntervalMs: draft.pollSec === seconds(saved?.pollIntervalMs) ? saved?.pollIntervalMs : optional(draft.pollSec, 1000),
@@ -122,7 +127,7 @@ export function policyFrom(draft: AircraftDraft, saved?: AircraftLockoutSettings
     clearHoldMs: optional(draft.clearHoldSec, 1000),
     minLockoutMs: optional(draft.minLockoutSec, 1000),
     resumeRampMs: optional(draft.resumeRampSec, 1000),
-    warningFlash: saved?.warningFlash,
+    warningFlash: draft.warningFlash,
     lookaheadSec: optional(draft.lookaheadSec),
     notificationIntervalMs: optional(draft.reminderSec, 1000),
     proximitySeverity: draft.proximitySeverity,
@@ -159,7 +164,6 @@ export function withDefaults(draft: AircraftDraft): AircraftDraft {
 
 /** The value each optional field takes when it is left blank. */
 export const FIELD_DEFAULTS = {
-  warningRadiusNm: '1.5 × the protected radius',
   pollSec: '5 s',
   feedAgeSec: '15 s, or twice the poll if longer',
   positionAgeSec: '15 s',
@@ -168,6 +172,15 @@ export const FIELD_DEFAULTS = {
   reminderSec: '30 s',
   altitudeCeilingFt: 'no ceiling'
 };
+
+export function radiusInNm(value: string, saved?: number): number {
+  if (saved !== undefined && value === miles(saved)) return saved;
+  return value === miles(200) ? 200 : Number(value) / MILES_PER_NM;
+}
+
+export function liveLaserResponse(checked: boolean): Pick<AircraftDraft, 'liveAutomation' | 'autoOff' | 'autoOn'> {
+  return { liveAutomation: checked, autoOff: checked, autoOn: checked };
+}
 
 /** Add or remove a provider, keeping the conventional order for a new one. */
 export function toggleProvider(providers: ProviderId[], id: ProviderId, on: boolean): ProviderId[] {

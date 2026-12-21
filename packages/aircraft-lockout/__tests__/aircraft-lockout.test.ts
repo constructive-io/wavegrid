@@ -1,4 +1,4 @@
-import { AircraftLockout, aircraftExtension, aircraftMode, createProvider, distanceNm, normalizeOpenSky, normalizeReadsb, ProviderRateLimit, validateAircraftLockout } from '../src';
+import { AircraftLockout, aircraftExtension, aircraftMode, AircraftMonitor, createProvider, distanceNm, normalizeOpenSky, normalizeReadsb, ProviderRateLimit, validateAircraftLockout } from '../src';
 import type { AircraftSnapshot, AircraftTrack } from '../src';
 
 const config = validateAircraftLockout({
@@ -122,6 +122,20 @@ it('validates optional timing and a slow, bounded warning flash', () => {
   expect(() => validateAircraftLockout({ ...config, minLockoutMs: -1 })).toThrow('minLockoutMs');
 });
 
+it('suppresses optional warning-zone notifications without suppressing protected-zone or unknown warnings', () => {
+  let now = epoch;
+  const monitor = new AircraftMonitor({ ...config, clearHoldMs: 0, proximitySeverity: 'none' }, () => now, jest.fn(), 'test');
+  expect(monitor.observe('readsb', snapshot(now, [track(now, { lon: 0.04 })]))).toMatchObject({
+    airspace: 'AIRCRAFT_DETECTED', inhibited: false, warning: undefined
+  });
+  expect(monitor.observe('readsb', snapshot(++now, [track(now)]))).toMatchObject({
+    airspace: 'POTENTIAL_HAZARD', inhibited: true, warning: { severity: 'critical' }
+  });
+  expect(monitor.observe('readsb', null)).toMatchObject({
+    airspace: 'UNKNOWN', inhibited: true, warning: { severity: 'warning' }
+  });
+});
+
 it('requires fresh observations from the fallback and then again on primary recovery', () => {
   let now = epoch;
   const lock = new AircraftLockout(config, () => now);
@@ -188,6 +202,22 @@ it('skips key-requiring adapters without credentials and passes through retry hi
   expect(fetcher).toHaveBeenCalledWith('https://api.adsb.lol/v2/point/0/0/2',
     expect.objectContaining({ headers: { 'x-api-key': 'fixture' }, redirect: 'error' }));
 });
+
+it.each([undefined, { ...config, enabled: false, providers: [{ id: 'adsb-fi' }] }])(
+  'does not poll with an absent or disabled policy', value => {
+    const readSecrets = jest.fn();
+    const fetch = jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected poll'));
+    const hooks = aircraftExtension(value, jest.fn(), { readSecrets }).extension.setup({ publish: jest.fn() } as never);
+    try {
+      hooks.start?.();
+      expect(readSecrets).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+    } finally {
+      hooks.stop?.();
+      fetch.mockRestore();
+    }
+  }
+);
 
 it('publishes unavailable without a provider key, never broadcasts permits, and disposes heartbeat', () => {
   jest.useFakeTimers();

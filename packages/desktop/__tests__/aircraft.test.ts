@@ -6,13 +6,30 @@ import { openStore } from '@wavegrid/settings';
 import { aircraftAdmin, saveAircraftAdmin } from '../src/main/aircraft';
 import { quotaWindowStart, summarizeAircraftAudit } from '../src/main/aircraft-activity';
 import { ADSB_LOL_FREE, freshnessFor, pollBudget, pollSecondsFor, requestsLeft } from '../src/renderer/lib/aircraft-budget';
-import { draftFrom, moveProvider, policyFrom, pollDisplay, pollSeconds, toggleProvider, withDefaults } from '../src/renderer/lib/aircraft-form';
+import { draftFrom, liveLaserResponse, moveProvider, policyFrom, pollDisplay, pollSeconds, toggleProvider, withDefaults } from '../src/renderer/lib/aircraft-form';
 import { altitudeColour, bearingDeg, closest, compass, distanceNm, project } from '../src/renderer/lib/aircraft-geo';
 import { timing, warningRadiusFor } from '../src/renderer/lib/aircraft-timing';
 
 const POLICY = { enabled: true, site: { lat: 37.7793, lon: -122.4193 }, radiusNm: 2.123456, providers: [{ id: 'adsb-lol' as const }] };
 
 describe('aircraft form', () => {
+  it('preserves legacy modes until the live checkbox is changed, then sets shutoff and resume together', () => {
+    const legacy = { ...POLICY, autoOff: true, autoOn: false, liveAutomation: true };
+    const draft = draftFrom(legacy);
+    expect(policyFrom(draft, legacy).policy).toMatchObject({ autoOff: true, autoOn: false, liveAutomation: true });
+    for (const checked of [false, true]) {
+      expect(policyFrom({ ...draft, ...liveLaserResponse(checked) }, legacy).policy)
+        .toMatchObject({ autoOff: checked, autoOn: checked, liveAutomation: checked });
+    }
+  });
+
+  it('round trips the warning radius losslessly, and uses the same radius when the two inputs are set equal', () => {
+    const saved = { ...POLICY, warningRadiusNm: 4.123456 };
+    const draft = draftFrom(saved);
+    expect(policyFrom(draft, saved).policy?.warningRadiusNm).toBe(saved.warningRadiusNm);
+    expect(policyFrom({ ...draft, warningRadiusMi: draft.radiusMi }, saved).policy?.warningRadiusNm).toBe(POLICY.radiusNm);
+    expect(policyFrom({ ...draft, warningRadiusMi: '1' }, saved).error).toMatch(/warningRadiusNm/);
+  });
   it.each([
     ['seconds', '30'], ['hourly', '120'], ['daily', '2880']
   ] as const)('edits %s without storing a display-unit setting', (unit, value) => {
@@ -76,7 +93,7 @@ describe('aircraft form', () => {
     const reset = withDefaults(tuned);
     expect(reset).toMatchObject({
       enabled: true, lat: '37.7793', lon: '-122.4193', radiusMi: tuned.radiusMi, providers: ['adsb-lol'],
-      pollSec: '', feedAgeSec: '', positionAgeSec: '', warningRadiusNm: '', unknownSeverity: 'warning', acknowledgementRequired: true
+      pollSec: '', feedAgeSec: '', positionAgeSec: '', warningRadiusMi: '', unknownSeverity: 'warning', acknowledgementRequired: true
     });
     expect(policyFrom(reset, POLICY).policy).toMatchObject({
       radiusNm: POLICY.radiusNm, pollIntervalMs: 5000, maxSnapshotAgeMs: 15_000, maxPositionAgeMs: 15_000
@@ -153,6 +170,7 @@ describe('aircraft feed activity', () => {
     expect(summarizeAircraftAudit(text, now)).toEqual({
       windowStartMs: reset,
       requestsToday: { 'adsb-lol': 2 },
+      attemptsToday: 3,
       rateLimitedToday: 1,
       airspace: 'CLEAR',
       reason: 'clear',
@@ -165,6 +183,11 @@ describe('aircraft feed activity', () => {
 
   it('is empty for a brain that has never polled', () => {
     expect(summarizeAircraftAudit('', now)).toEqual({ windowStartMs: reset, requestsToday: {}, rateLimitedToday: 0 });
+  });
+
+  it('counts remote attempts in the current UTC hour separately from the day', () => {
+    const text = [now - 1000, now].map(atMs => line({ type: 'detection', atMs, source: 'adsb-lol', snapshot: null })).join('\n');
+    expect(summarizeAircraftAudit(text, now)).toMatchObject({ attemptsToday: 2, attemptsThisHour: 1 });
   });
 });
 
