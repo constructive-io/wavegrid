@@ -5,8 +5,8 @@
 export interface TimingInput {
   /** Protected radius, nautical miles. */
   protectedNm: number;
-  /** Warning radius, nautical miles. */
-  warningNm: number;
+  /** Warning radius, nautical miles; omitted when warning-zone alerts are off. */
+  warningNm?: number;
   pollSec: number;
   /** Seconds the brain projects each aircraft forward along its heading. */
   lookaheadSec: number;
@@ -33,7 +33,7 @@ export interface Timing {
 
 export function timing({ protectedNm, warningNm, pollSec, lookaheadSec, speedKt }: TimingInput): Timing {
   const nmPerSec = speedKt / 3600;
-  const alertAtNm = Math.max(warningNm, protectedNm + nmPerSec * lookaheadSec);
+  const alertAtNm = Math.max(warningNm ?? protectedNm, protectedNm + nmPerSec * lookaheadSec);
   return {
     nmPerPoll: nmPerSec * pollSec,
     alertAtNm,

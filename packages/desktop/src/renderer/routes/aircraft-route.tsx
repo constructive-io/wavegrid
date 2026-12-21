@@ -564,18 +564,19 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
               The brain sees the sky once every {draft.pollSec || '5'} s. This is the worst case for an aircraft flying straight at the site:
               it is just outside the alert distance at one poll and is not seen again until the next.
             </p>
-            <div className='flex flex-wrap items-end gap-3'>
+            {warningAction !== 'none' ? <div className='flex flex-wrap items-end gap-3'>
               <NumberField id='air-notice' label='Notice wanted (s)' value={noticeSec} onChange={setNoticeSec} />
-            </div>
+            </div> : <p className='text-muted-foreground text-sm'>Warning-zone alerts are off. The estimate uses only the protected zone and look-ahead.</p>}
             <table className='w-full text-sm tabular-nums'>
               <thead className='text-muted-foreground text-left text-xs'>
                 <tr><th className='py-1 font-normal'>Aircraft</th><th className='font-normal'>Moves between polls</th>
-                  <th className='font-normal'>Worst-case notice</th><th className='font-normal'>Warning radius needed</th><th /></tr>
+                  <th className='font-normal'>Worst-case notice</th>
+                  {warningAction !== 'none' && <><th className='font-normal'>Warning radius needed</th><th /></>}</tr>
               </thead>
               <tbody>
                 {PLANNING_SPEEDS.map(({ label, speedKt }) => {
                   const base = { protectedNm: mapRadiusNm as number, pollSec: pollMs / 1000, lookaheadSec: lookahead, speedKt };
-                  const t = timing({ ...base, warningNm: mapWarningNm as number });
+                  const t = timing({ ...base, warningNm: warningAction === 'none' ? undefined : mapWarningNm });
                   const want = Number(noticeSec) > 0 ? Number(noticeSec) : 0;
                   const needed = warningRadiusFor(base, want);
                   const enough = t.worstNoticeSec >= want && t.worstNoticeSec > 0;
@@ -586,10 +587,10 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
                       <td className={enough ? '' : 'text-destructive font-medium'}>
                         {t.worstNoticeSec > 0 ? `${Math.round(t.worstNoticeSec)} s` : 'None: can be inside first'}
                       </td>
-                      <td>{needed.toFixed(1)} NM</td>
+                      {warningAction !== 'none' && <><td>{needed.toFixed(1)} NM</td>
                       <td className='text-right'>
                         {!enough && <Button size='sm' variant='outline' onClick={() => set({ warningRadiusMi: miles(needed) })}>Use {needed.toFixed(1)} NM</Button>}
-                      </td>
+                      </td></>}
                     </tr>
                   );
                 })}

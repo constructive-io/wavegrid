@@ -267,6 +267,12 @@ describe('aircraft warning time', () => {
     expect(timing({ ...base, warningNm: needed, pollSec: 30, speedKt: 250 }).worstNoticeSec).toBeGreaterThanOrEqual(30);
     expect(warningRadiusFor({ protectedNm: 2, pollSec: 30, lookaheadSec: 30, speedKt: 120 }, 30)).toBe(4);
   });
+
+  it('uses only the protected look-ahead when warning-zone notices are disabled', () => {
+    const input = { protectedNm: 2, lookaheadSec: 30, pollSec: 5, speedKt: 100 };
+    expect(timing({ ...input, warningNm: 3 }).worstNoticeSec).toBeCloseTo(31);
+    expect(timing(input).worstNoticeSec).toBeCloseTo(25);
+  });
 });
 
 describe('aircraft admin on a local brain', () => {
