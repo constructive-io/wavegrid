@@ -3,6 +3,46 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.8.0 (2026-12-22)
+
+### Bug Fixes
+
+- **auth:** enforce session revocation on live sockets and add a sign-out button ([380a36a](https://github.com/constructive-io/wavegrid/commit/380a36a747c995b90a738e2b2b02bf8484af469c))
+- **desktop:** authenticate the embedded UI against a joined brain; isolate the store in desktop tests ([5bbda39](https://github.com/constructive-io/wavegrid/commit/5bbda3997e8f10fb8e0e1303401f1e6c18ffe021))
+- make Wavegrid package exports work in Node ([#205](https://github.com/constructive-io/wavegrid/issues/205)) ([c8c35be](https://github.com/constructive-io/wavegrid/commit/c8c35be6e355efae846a5927fc15a33e8b998a58))
+- preserve existing plugin save-as destinations ([e3ad207](https://github.com/constructive-io/wavegrid/commit/e3ad20751be3b93b0aa5aa63ba0c60cc339575c7))
+- reject reserved plugin parameter names ([944b157](https://github.com/constructive-io/wavegrid/commit/944b1571eb34a80c6a0556182208dea18c4039da))
+- restore missing plugins on in-place project saves ([cac7a92](https://github.com/constructive-io/wavegrid/commit/cac7a92628673a56a2a856899c8ba3b4acc09235))
+- **settings,layout:** import keeps the local OSC target; inline layouts export as JSON, not the default preset ([ae6cc8b](https://github.com/constructive-io/wavegrid/commit/ae6cc8b8eeba93cfa4b2e2be583e6164d3a30e23))
+- **settings:** a kept receiver.lightMap does not bring back removed receiver settings ([3f6cff6](https://github.com/constructive-io/wavegrid/commit/3f6cff604355afa64f3222fb57ef0179eaf6eb28))
+- **settings:** a project file's osc block replaces the local one whole on refresh ([74bd738](https://github.com/constructive-io/wavegrid/commit/74bd738716470dc91c8aaf21441a44d44c0f134e))
+- **settings:** keep a local receiver.lightMap on refresh unless the file names an active light map ([9989098](https://github.com/constructive-io/wavegrid/commit/998909863af3e7ca7217c16cac74c29a50f7cda8))
+- **settings:** reject "." and ".." as project names, keep the local OSC target on project-file refresh ([366ca23](https://github.com/constructive-io/wavegrid/commit/366ca233562ecc757ccfdebbf2efd5a8ff8f4464))
+- **settings:** validate light map names before opening, and apply removed looks/devices on refresh ([8e4dfd0](https://github.com/constructive-io/wavegrid/commit/8e4dfd071ccc335dd9fbc26121e27d2d85f71867))
+
+### Features
+
+- .wavegrid project files kept outside the repo, plus explicit fixture layouts ([4634dce](https://github.com/constructive-io/wavegrid/commit/4634dcefa74a1a31f469ca376eed52b40dda23c4))
+- **access,desktop:** named access keys + two-column lights debugger ([9c18c83](https://github.com/constructive-io/wavegrid/commit/9c18c83af0b78671553cb6e56e751aec2c709af3))
+- **access:** admin/operator roles + server-side login sessions ([5b4410c](https://github.com/constructive-io/wavegrid/commit/5b4410c8f7a33b53e81a6b7d638e13672ba1f09b))
+- **access:** shared guest passphrase — one low-privilege operator to hand out ([f78ae60](https://github.com/constructive-io/wavegrid/commit/f78ae60cd0a3bf38ff46c0b397e770deb8c68859))
+- **auth:** sessions last 30 days instead of 60 minutes ([30b8041](https://github.com/constructive-io/wavegrid/commit/30b8041694663bff054c3e9925da270c0aed320c))
+- **cli:** wavegrid doctor — local + whole-installation diagnostics ([823568a](https://github.com/constructive-io/wavegrid/commit/823568a6085fbe5d9909d551c7b8b9d6f6788455))
+- **desktop,settings:** named light-map library + active-selection ([f1a500d](https://github.com/constructive-io/wavegrid/commit/f1a500d55680441dd3dd2a88f0d1efca33b9b7a2))
+- **desktop:** Join a brain receiver-only mode ([7afb0bf](https://github.com/constructive-io/wavegrid/commit/7afb0bfe61faf6fec849d104735c2d09ba7b9a83))
+- **devices:** authenticated self-registration + user-named device registry ([8a7eab1](https://github.com/constructive-io/wavegrid/commit/8a7eab1eff48a3f9ddb5b605cb2dfaec327ead47))
+- **devices:** operator-assigned shards (wavegrid devices assign) + receiver auto-pickup ([e58f50f](https://github.com/constructive-io/wavegrid/commit/e58f50fc6f40fa97251b81b99a7b8a6c73a0199c))
+- **discovery:** machine-local device identity + mDNS brain discovery ([5e5035a](https://github.com/constructive-io/wavegrid/commit/5e5035a32f0a45870606de4088f52ca6ee87556a))
+- **jetstream:** control MSP150 plugs in WaveGrid ([8c0dc71](https://github.com/constructive-io/wavegrid/commit/8c0dc71112676b47623df136a1d21941d8320232))
+- load and transport project-folder plugins safely ([ec754f6](https://github.com/constructive-io/wavegrid/commit/ec754f6e13adf76ef968520ab27a8aafe8dd2029))
+- **projects:** portable export/import (config + devices + users; identity/IPs never travel) ([244116c](https://github.com/constructive-io/wavegrid/commit/244116c557fcef8d675dbcd4fcf8ad42c2b6f2a3))
+- render project plugin tabs and declarative controls ([d80162a](https://github.com/constructive-io/wavegrid/commit/d80162a9bed13b42435fdc30b94cd24f0f50a7cc))
+- **settings,cli,desktop:** clear all — wipe the store behind a typed confirm ([4a825f2](https://github.com/constructive-io/wavegrid/commit/4a825f2633e2794105bcdf8e1391eb9a9b2c2000))
+- **settings:** centralize projects, secrets, users & config in an appstash store ([2a02a44](https://github.com/constructive-io/wavegrid/commit/2a02a44b2ce8cf009ab4e4e231cf09375c3340d0))
+- **shelly:** smart plug control with burst and wave sequences ([#189](https://github.com/constructive-io/wavegrid/issues/189)) ([6ad66f1](https://github.com/constructive-io/wavegrid/commit/6ad66f1d3aa5e1734f20c72415d24dd21af859e9))
+- **sync:** revisioned server-mediated config sync + replication (Phase D) ([5a5ddfb](https://github.com/constructive-io/wavegrid/commit/5a5ddfbbff1beebe87f1feb5752fcd209459df34))
+- **sync:** validate scopes server-side + make UI a sync consumer ([dbecce4](https://github.com/constructive-io/wavegrid/commit/dbecce48b1d9bec34d1a338e8fa66bc75f824dcb))
+
 # [1.7.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/settings@1.6.0...@wavegrid/settings@1.7.0) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/settings

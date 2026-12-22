@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/scene-viewer",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Embeddable Three.js viewer for Wavegrid scene previews",
   "main": "index.js",
   "module": "esm/index.js",
@@ -35,11 +35,11 @@
     "test": "jest"
   },
   "dependencies": {
+    "@wavegrid/constructive-3d": "workspace:*",
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/multiview": "workspace:*",
     "@wavegrid/scene": "workspace:*",
     "@wavegrid/tablet-controller": "workspace:*",
-    "@wavegrid/constructive-3d": "workspace:*",
     "postprocessing": "^6.36.7",
     "three": "^0.170.0"
   },

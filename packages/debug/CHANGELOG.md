@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.3.0 (2026-12-22)
+
+### Bug Fixes
+
+- **debug:** use SIMULATOR_URL env var for WebSocket endpoint ([48aa63d](https://github.com/constructive-io/wavegrid/commit/48aa63dd1be4157580552080a6fe756188091cda))
+
+### Features
+
+- add @wavegrid/debug package — interactive 7×7 grid zone mapper ([925538e](https://github.com/constructive-io/wavegrid/commit/925538eadbab6bb93194daa9f848dbe95eaf040f))
+
 # [1.2.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/debug@1.1.1...@wavegrid/debug@1.2.0) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/debug

@@ -3,6 +3,55 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.12.0 (2026-12-22)
+
+### Bug Fixes
+
+- **cli,desktop:** report when a project-file refresh kept this machine's OSC target ([e0f4c4b](https://github.com/constructive-io/wavegrid/commit/e0f4c4bf34ee9b3b4a970ec802b706c99783bca8))
+- **deps:** bump inquirerer to 4.9.7 ([#179](https://github.com/constructive-io/wavegrid/issues/179)) ([aeb740e](https://github.com/constructive-io/wavegrid/commit/aeb740ea5fc3f90525710b371e991b2b2ebc8134))
+- **desktop:** give the show's receiver the selected project's OSC target ([777b3e2](https://github.com/constructive-io/wavegrid/commit/777b3e25e9c4b54a7bd029b3b988fa278b1dd7cb))
+- **osc:** default the BEYOND host to 127.0.0.1 ([449d61b](https://github.com/constructive-io/wavegrid/commit/449d61ba11cd8923d019338501019952c6ad2f0f))
+- **osc:** log unreachable OSC targets instead of crashing the receiver ([#178](https://github.com/constructive-io/wavegrid/issues/178)) ([89aa01e](https://github.com/constructive-io/wavegrid/commit/89aa01e0e1c6982caeaeda7c4ce096f4b626c76b))
+- **receiver:** prefer configured brain over discovery ([e533b54](https://github.com/constructive-io/wavegrid/commit/e533b543a75b1df2598df114cf4cf7e686346c26))
+- **settings,layout:** import keeps the local OSC target; inline layouts export as JSON, not the default preset ([ae6cc8b](https://github.com/constructive-io/wavegrid/commit/ae6cc8b8eeba93cfa4b2e2be583e6164d3a30e23))
+- **ui:** fixed 7x7 dot size for all layouts + store-authoritative JWT secret ([4676bee](https://github.com/constructive-io/wavegrid/commit/4676bee49bdc5cd8753200ea81948b052f9c0bf3))
+
+### Features
+
+- .wavegrid project files kept outside the repo, plus explicit fixture layouts ([4634dce](https://github.com/constructive-io/wavegrid/commit/4634dcefa74a1a31f469ca376eed52b40dda23c4))
+- **access,desktop:** named access keys + two-column lights debugger ([9c18c83](https://github.com/constructive-io/wavegrid/commit/9c18c83af0b78671553cb6e56e751aec2c709af3))
+- **access:** shared guest passphrase — one low-privilege operator to hand out ([f78ae60](https://github.com/constructive-io/wavegrid/commit/f78ae60cd0a3bf38ff46c0b397e770deb8c68859))
+- **cli:** drop the local wavegrid.json option from init (store-only) ([cf51c1c](https://github.com/constructive-io/wavegrid/commit/cf51c1ccf763db11daa160dfa0cca9ca1a2a51c1))
+- **cli:** group project commands under `projects`, add global `settings` ([d5fa053](https://github.com/constructive-io/wavegrid/commit/d5fa0536ab0bfc01ef7ff0f1d05dbb1231c85314))
+- **cli:** interactive menus + graceful prompts across every command ([14408fd](https://github.com/constructive-io/wavegrid/commit/14408fd176a389743dce350986f437c5a5b9fef6))
+- **cli:** interactive OSC target setup wizard (projects osc) ([c94018b](https://github.com/constructive-io/wavegrid/commit/c94018bdee4afe2f2569f5cbb982236fdf0c4534))
+- **cli:** interactive subcommand menu for bare `users`/`secrets` ([3741cc3](https://github.com/constructive-io/wavegrid/commit/3741cc3832cd0da49e6cd609f889bf82fd832190))
+- **cli:** run server+receiver in-process; embed as deps (no pnpm/workspace) ([1471cb3](https://github.com/constructive-io/wavegrid/commit/1471cb3cab6ff70a9ac07a3369a01774d866c534))
+- **cli:** wavegrid config set — change layout/port/mode after init ([d7d345b](https://github.com/constructive-io/wavegrid/commit/d7d345b52b4a31259a6bf2d405abc3eba7d23af1))
+- **cli:** wavegrid doctor — local + whole-installation diagnostics ([823568a](https://github.com/constructive-io/wavegrid/commit/823568a6085fbe5d9909d551c7b8b9d6f6788455))
+- **cli:** wavegrid signals — send, probe and listen to OSC for debugging Pangolin ([f67695b](https://github.com/constructive-io/wavegrid/commit/f67695bae7d187454eb4fc1225807483d8fe6b3d))
+- config-driven layouts (grids/rings/filled rings) + wavegrid CLI ([e523411](https://github.com/constructive-io/wavegrid/commit/e523411c82bdb59e0a99cc83c0e7dfe93372d30f))
+- **desktop,doctor:** live Status dashboard + receiver controls ([715fd92](https://github.com/constructive-io/wavegrid/commit/715fd922340ca75d28b1322cbde994fcb9bb6954))
+- **desktop,doctor:** scan-to-open QR, network diagnostics, scrollable tool panel ([b428007](https://github.com/constructive-io/wavegrid/commit/b4280078c5e5ccd766deea3446b4099cd56357c4))
+- **desktop:** Join a brain receiver-only mode ([7afb0bf](https://github.com/constructive-io/wavegrid/commit/7afb0bfe61faf6fec849d104735c2d09ba7b9a83))
+- **devices:** authenticated self-registration + user-named device registry ([8a7eab1](https://github.com/constructive-io/wavegrid/commit/8a7eab1eff48a3f9ddb5b605cb2dfaec327ead47))
+- **devices:** operator-assigned shards (wavegrid devices assign) + receiver auto-pickup ([e58f50f](https://github.com/constructive-io/wavegrid/commit/e58f50fc6f40fa97251b81b99a7b8a6c73a0199c))
+- **discovery:** machine-local device identity + mDNS brain discovery ([5e5035a](https://github.com/constructive-io/wavegrid/commit/5e5035a32f0a45870606de4088f52ca6ee87556a))
+- **jetstream:** control MSP150 plugs in WaveGrid ([8c0dc71](https://github.com/constructive-io/wavegrid/commit/8c0dc71112676b47623df136a1d21941d8320232))
+- **layout:** concentric ring layouts — hollow centres, symmetric discs, per-project shorthand ([4b65a26](https://github.com/constructive-io/wavegrid/commit/4b65a264f7334f34eed91217961fd775ca553a8a))
+- **layout:** grace-28 preset — 12 + 12 + inner ring of 4 ([f5d0e2e](https://github.com/constructive-io/wavegrid/commit/f5d0e2ecff66d2b5890fe003f1de1cf7c0c071e8))
+- probe the OSC target, default BEYOND to 8000, add an in-app OSC debugger ([74a13bc](https://github.com/constructive-io/wavegrid/commit/74a13bc66314513a70ac0bf314eb936845cb76f8))
+- **projects:** portable export/import (config + devices + users; identity/IPs never travel) ([244116c](https://github.com/constructive-io/wavegrid/commit/244116c557fcef8d675dbcd4fcf8ad42c2b6f2a3))
+- **routing:** one unified routing spec, per-device configs generated from it ([0c6f265](https://github.com/constructive-io/wavegrid/commit/0c6f265cfa73d4061ce925bd230d0ddf4b81c107))
+- **settings,cli,desktop:** clear all — wipe the store behind a typed confirm ([4a825f2](https://github.com/constructive-io/wavegrid/commit/4a825f2633e2794105bcdf8e1391eb9a9b2c2000))
+- **settings:** centralize projects, secrets, users & config in an appstash store ([2a02a44](https://github.com/constructive-io/wavegrid/commit/2a02a44b2ce8cf009ab4e4e231cf09375c3340d0))
+- **shelly:** smart plug control with burst and wave sequences ([#189](https://github.com/constructive-io/wavegrid/issues/189)) ([6ad66f1](https://github.com/constructive-io/wavegrid/commit/6ad66f1d3aa5e1734f20c72415d24dd21af859e9))
+- **sync:** per-project sync.enabled toggle + secrets gate ([c291409](https://github.com/constructive-io/wavegrid/commit/c291409da2c62b2fcf98213f5b36164a94b39431))
+- **sync:** revisioned server-mediated config sync + replication (Phase D) ([5a5ddfb](https://github.com/constructive-io/wavegrid/commit/5a5ddfbbff1beebe87f1feb5752fcd209459df34))
+- **sync:** server-less coordinator election + sync_merge re-home ([7259763](https://github.com/constructive-io/wavegrid/commit/725976377a39aa890dd9d177fba99239282b9197))
+- **ui,desktop:** explain a red connection dot + follow the project in use ([408e578](https://github.com/constructive-io/wavegrid/commit/408e5783f2812243f3a3dbcf0dc6cf2171d8ffc9))
+- **ui,server:** unified brain — Vite SPA served by the server + server/receiver commands ([7577690](https://github.com/constructive-io/wavegrid/commit/757769075a110bd77b07920aceea0233434d9df9))
+
 ## [1.11.1](https://github.com/constructive-io/wavegrid/compare/@wavegrid/cli@1.11.0...@wavegrid/cli@1.11.1) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/cli

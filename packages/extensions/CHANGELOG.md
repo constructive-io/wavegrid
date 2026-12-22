@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.6.0 (2026-12-22)
+
+### Features
+
+- **shelly:** smart plug control with burst and wave sequences ([#189](https://github.com/constructive-io/wavegrid/issues/189)) ([6ad66f1](https://github.com/constructive-io/wavegrid/commit/6ad66f1d3aa5e1734f20c72415d24dd21af859e9))
+
 # [1.5.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/extensions@1.4.1...@wavegrid/extensions@1.5.0) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/extensions

@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/webgl",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "description": "WebGL 3D viewer for Wavegrid installations",
   "scripts": {
@@ -13,12 +13,12 @@
   "dependencies": {
     "@constructive-3d/core": "0.25.0",
     "@constructive-3d/threejs": "0.29.0",
+    "@wavegrid/constructive-3d": "workspace:*",
     "@wavegrid/fixture-bindings": "workspace:*",
     "@wavegrid/layout": "workspace:*",
     "@wavegrid/scene": "workspace:*",
     "@wavegrid/scene-viewer": "workspace:*",
     "@wavegrid/tablet-controller": "workspace:*",
-    "@wavegrid/constructive-3d": "workspace:*",
     "three": "^0.170.0"
   },
   "devDependencies": {

@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.5.0 (2026-12-22)
+
+### Features
+
+- **pool:** Hold / Fade toggle — held strokes stay until Dissolve or Blackout ([6e53b0e](https://github.com/constructive-io/wavegrid/commit/6e53b0e77534d210210f25520ca3c1a03ce30d22))
+- **pool:** Hold works in Droplets — each ripple leaves its colour behind ([c0778b3](https://github.com/constructive-io/wavegrid/commit/c0778b3cdb961633871d55def9f9227b82c32bdc))
+- **pool:** Rotate — a constant slow turn of the whole pool under every mode ([05b9346](https://github.com/constructive-io/wavegrid/commit/05b934691098893883c6e469a6029a51ced22398))
+- **pool:** run the Pool field on the server; UI sends gestures and draws the shared field ([401b809](https://github.com/constructive-io/wavegrid/commit/401b8094b71b8f25a08d9d3535f3097dfdae4c58))
+- **pool:** the current — drags stir a slow persistent flow that carries the light ([afde7e7](https://github.com/constructive-io/wavegrid/commit/afde7e7ce98e859b3d5ab57d02a0cc92ec92ab39))
+- projector fixture kind, interleaved 12x2 layout, dormant projector control API ([f1e3c51](https://github.com/constructive-io/wavegrid/commit/f1e3c516e16bf75ce8ac0276eca4c066b1cb4535))
+
 # [1.4.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/pool@1.3.2...@wavegrid/pool@1.4.0) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/pool

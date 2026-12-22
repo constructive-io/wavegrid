@@ -3,6 +3,37 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.9.0 (2026-12-22)
+
+### Bug Fixes
+
+- **desktop:** give the show's receiver the selected project's OSC target ([777b3e2](https://github.com/constructive-io/wavegrid/commit/777b3e25e9c4b54a7bd029b3b988fa278b1dd7cb))
+- **layout:** reject empty perimeters and non-integer grid coordinates in fixtures layouts ([55e120f](https://github.com/constructive-io/wavegrid/commit/55e120fb80a2ae30599e60a76e3f8c70eacbfc18))
+- make Wavegrid package exports work in Node ([#205](https://github.com/constructive-io/wavegrid/issues/205)) ([c8c35be](https://github.com/constructive-io/wavegrid/commit/c8c35be6e355efae846a5927fc15a33e8b998a58))
+- **settings,layout:** import keeps the local OSC target; inline layouts export as JSON, not the default preset ([ae6cc8b](https://github.com/constructive-io/wavegrid/commit/ae6cc8b8eeba93cfa4b2e2be583e6164d3a30e23))
+
+### Features
+
+- .wavegrid project files kept outside the repo, plus explicit fixture layouts ([4634dce](https://github.com/constructive-io/wavegrid/commit/4634dcefa74a1a31f469ca376eed52b40dda23c4))
+- **cli:** wavegrid doctor — local + whole-installation diagnostics ([823568a](https://github.com/constructive-io/wavegrid/commit/823568a6085fbe5d9909d551c7b8b9d6f6788455))
+- config-driven layouts (grids/rings/filled rings) + wavegrid CLI ([e523411](https://github.com/constructive-io/wavegrid/commit/e523411c82bdb59e0a99cc83c0e7dfe93372d30f))
+- **desktop,settings:** named light-map library + active-selection ([f1a500d](https://github.com/constructive-io/wavegrid/commit/f1a500d55680441dd3dd2a88f0d1efca33b9b7a2))
+- **desktop:** canvas light-map debugger — tap-to-map, identify, auto-map ([e8e5e70](https://github.com/constructive-io/wavegrid/commit/e8e5e702bf04fea7eab60b8c4ecf9d626c0f7c5d))
+- **desktop:** Join a brain receiver-only mode ([7afb0bf](https://github.com/constructive-io/wavegrid/commit/7afb0bfe61faf6fec849d104735c2d09ba7b9a83))
+- Grace numbering that matches the venue, and desktop navigation updates ([b1b2f25](https://github.com/constructive-io/wavegrid/commit/b1b2f254b5ba7ac4b41d6dec6f552ccc7ee09253))
+- **jetstream:** control MSP150 plugs in WaveGrid ([8c0dc71](https://github.com/constructive-io/wavegrid/commit/8c0dc71112676b47623df136a1d21941d8320232))
+- **layout:** concentric ring layouts — hollow centres, symmetric discs, per-project shorthand ([4b65a26](https://github.com/constructive-io/wavegrid/commit/4b65a264f7334f34eed91217961fd775ca553a8a))
+- **layout:** grace-28 preset — 12 + 12 + inner ring of 4 ([f5d0e2e](https://github.com/constructive-io/wavegrid/commit/f5d0e2ecff66d2b5890fe003f1de1cf7c0c071e8))
+- **layout:** shared light-map helpers + deterministic auto-map heuristics ([d9235e4](https://github.com/constructive-io/wavegrid/commit/d9235e4a6e36c16a5a43d4cffa106cdf900680b3))
+- probe the OSC target, default BEYOND to 8000, add an in-app OSC debugger ([74a13bc](https://github.com/constructive-io/wavegrid/commit/74a13bc66314513a70ac0bf314eb936845cb76f8))
+- projector fixture kind, interleaved 12x2 layout, dormant projector control API ([f1e3c51](https://github.com/constructive-io/wavegrid/commit/f1e3c516e16bf75ce8ac0276eca4c066b1cb4535))
+- **routing:** one unified routing spec, per-device configs generated from it ([0c6f265](https://github.com/constructive-io/wavegrid/commit/0c6f265cfa73d4061ce925bd230d0ddf4b81c107))
+- **settings:** centralize projects, secrets, users & config in an appstash store ([2a02a44](https://github.com/constructive-io/wavegrid/commit/2a02a44b2ce8cf009ab4e4e231cf09375c3340d0))
+- **shelly:** smart plug control with burst and wave sequences ([#189](https://github.com/constructive-io/wavegrid/issues/189)) ([6ad66f1](https://github.com/constructive-io/wavegrid/commit/6ad66f1d3aa5e1734f20c72415d24dd21af859e9))
+- **sync:** per-project sync.enabled toggle + secrets gate ([c291409](https://github.com/constructive-io/wavegrid/commit/c291409da2c62b2fcf98213f5b36164a94b39431))
+- **ui,desktop:** explain a red connection dot + follow the project in use ([408e578](https://github.com/constructive-io/wavegrid/commit/408e5783f2812243f3a3dbcf0dc6cf2171d8ffc9))
+- **ui:** Nova tab — ring-motion presets + ring laser-map assignment ([de76651](https://github.com/constructive-io/wavegrid/commit/de76651ef285e016b453d7e798538ac7592aab7b))
+
 # [1.8.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/layout@1.7.0...@wavegrid/layout@1.8.0) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/layout

@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 0.5.0 (2026-12-22)
+
+### Bug Fixes
+
+- make Wavegrid package exports work in Node ([#205](https://github.com/constructive-io/wavegrid/issues/205)) ([c8c35be](https://github.com/constructive-io/wavegrid/commit/c8c35be6e355efae846a5927fc15a33e8b998a58))
+
+### Features
+
+- **shelly:** smart plug control with burst and wave sequences ([#189](https://github.com/constructive-io/wavegrid/issues/189)) ([6ad66f1](https://github.com/constructive-io/wavegrid/commit/6ad66f1d3aa5e1734f20c72415d24dd21af859e9))
+
 # [0.4.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/shelly@0.3.2...@wavegrid/shelly@0.4.0) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/shelly

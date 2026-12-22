@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 0.5.0 (2026-12-22)
+
+### Features
+
+- **blocks-scene:** add SceneViewport block for Constructive Blocks ([#204](https://github.com/constructive-io/wavegrid/issues/204)) ([86f6196](https://github.com/constructive-io/wavegrid/commit/86f619636a55ae43d1f396f17c6eb168b38fed62))
+
 ## [0.4.1](https://github.com/constructive-io/wavegrid/compare/@wavegrid/blocks-scene@0.4.0...@wavegrid/blocks-scene@0.4.1) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/blocks-scene

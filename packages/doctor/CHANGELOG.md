@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.7.0 (2026-12-22)
+
+### Bug Fixes
+
+- make Wavegrid package exports work in Node ([#205](https://github.com/constructive-io/wavegrid/issues/205)) ([c8c35be](https://github.com/constructive-io/wavegrid/commit/c8c35be6e355efae846a5927fc15a33e8b998a58))
+
+### Features
+
+- **desktop,doctor:** live Status dashboard + receiver controls ([715fd92](https://github.com/constructive-io/wavegrid/commit/715fd922340ca75d28b1322cbde994fcb9bb6954))
+- **desktop,doctor:** scan-to-open QR, network diagnostics, scrollable tool panel ([b428007](https://github.com/constructive-io/wavegrid/commit/b4280078c5e5ccd766deea3446b4099cd56357c4))
+- **desktop:** Join a brain receiver-only mode ([7afb0bf](https://github.com/constructive-io/wavegrid/commit/7afb0bfe61faf6fec849d104735c2d09ba7b9a83))
+- load and transport project-folder plugins safely ([ec754f6](https://github.com/constructive-io/wavegrid/commit/ec754f6e13adf76ef968520ab27a8aafe8dd2029))
+- probe the OSC target, default BEYOND to 8000, add an in-app OSC debugger ([74a13bc](https://github.com/constructive-io/wavegrid/commit/74a13bc66314513a70ac0bf314eb936845cb76f8))
+
 ## [1.6.1](https://github.com/constructive-io/wavegrid/compare/@wavegrid/doctor@1.6.0...@wavegrid/doctor@1.6.1) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/doctor

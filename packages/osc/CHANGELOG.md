@@ -3,6 +3,34 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.5.0 (2026-12-22)
+
+### Bug Fixes
+
+- **osc:** calibrate ColorSlider to usable 28–218 range ([d38699b](https://github.com/constructive-io/wavegrid/commit/d38699b9eaebd37d14ee35977586d2613e170580))
+- **osc:** drop Saturation (not working via OSC), use white zone for desaturated colors ([18a19b3](https://github.com/constructive-io/wavegrid/commit/18a19b3e977978cc4965554de482cb5ac44b7743))
+- **osc:** explicit float typing + diff-only sending ([dba290e](https://github.com/constructive-io/wavegrid/commit/dba290eb9472b7fb5bce6cd88c2252c3c23162cf))
+- **osc:** log unreachable OSC targets instead of crashing the receiver ([#178](https://github.com/constructive-io/wavegrid/issues/178)) ([89aa01e](https://github.com/constructive-io/wavegrid/commit/89aa01e0e1c6982caeaeda7c4ce096f4b626c76b))
+- **osc:** use /beyond/zone/ addressing instead of /beyond/projector/ ([0e7dfba](https://github.com/constructive-io/wavegrid/commit/0e7dfba503353db7bf4d81e8a07fdd5375556a6a))
+- **osc:** use ColorSlider/Saturation/Brightness for BEYOND livecontrol ([3973c38](https://github.com/constructive-io/wavegrid/commit/3973c38fa130da5dfcf14a3e76a4f7e41a98ff06))
+- **receiver:** static import of @wavegrid/osc, break circular dep, clean error logging ([7f35811](https://github.com/constructive-io/wavegrid/commit/7f35811d3bbb1b4f72bbae59bb7864b2985f33a2))
+
+### Features
+
+- **cli:** wavegrid signals — send, probe and listen to OSC for debugging Pangolin ([f67695b](https://github.com/constructive-io/wavegrid/commit/f67695bae7d187454eb4fc1225807483d8fe6b3d))
+- modularize laser system — new QuickJS pattern packages ([e5d2982](https://github.com/constructive-io/wavegrid/commit/e5d2982176ca37bd00b39af46d453101a3a77c75))
+- **osc:** add 'rgb' color mode — separate alpha+R+G+B livecontrol messages ([74bdc3f](https://github.com/constructive-io/wavegrid/commit/74bdc3f4c01ac485d3c7ab3216cd802db32b6eb6))
+- **osc:** add RGBA color mode as alternative to ColorSlider ([1459989](https://github.com/constructive-io/wavegrid/commit/14599893cc3240bca266204a023cbf21cc5d2f54))
+- **osc:** DEBUG_OSC logging flag + default BEYOND port to 7001 ([f77dcba](https://github.com/constructive-io/wavegrid/commit/f77dcba2510debbbbd851001aaaa4201296425a9))
+- probe the OSC target, default BEYOND to 8000, add an in-app OSC debugger ([74a13bc](https://github.com/constructive-io/wavegrid/commit/74a13bc66314513a70ac0bf314eb936845cb76f8))
+- projector fixture kind, interleaved 12x2 layout, dormant projector control API ([f1e3c51](https://github.com/constructive-io/wavegrid/commit/f1e3c516e16bf75ce8ac0276eca4c066b1cb4535))
+- rename simulator to server, fix broadcast, add mic input ([b222368](https://github.com/constructive-io/wavegrid/commit/b222368624a494d73ac64d0c1a648e43f34cff18))
+
+### Reverts
+
+- Revert "send beyond zones by name" ([1555a7f](https://github.com/constructive-io/wavegrid/commit/1555a7fe6c852b9168a02035eeb6856dc6705921))
+- remove all dump/QuickJS code, restore pre-dump main ([46fa9dc](https://github.com/constructive-io/wavegrid/commit/46fa9dc322f5a5a445a076be318afbf219782b4b)), closes [#2](https://github.com/constructive-io/wavegrid/issues/2) [#9](https://github.com/constructive-io/wavegrid/issues/9) [#1](https://github.com/constructive-io/wavegrid/issues/1)
+
 # [1.4.0](https://github.com/constructive-io/wavegrid/compare/@wavegrid/osc@1.3.1...@wavegrid/osc@1.4.0) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/osc

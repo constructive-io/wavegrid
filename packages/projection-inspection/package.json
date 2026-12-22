@@ -1,12 +1,15 @@
 {
   "name": "@wavegrid/projection-inspection",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Offline projection issue evidence for Constructive 3D scenes",
   "main": "index.js",
   "module": "esm/index.js",
   "types": "index.d.ts",
   "license": "SEE LICENSE IN LICENSE",
-  "publishConfig": { "access": "public", "directory": "dist" },
+  "publishConfig": {
+    "access": "public",
+    "directory": "dist"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/constructive-io/wavegrid",
@@ -19,6 +22,10 @@
     "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src",
     "test": "jest"
   },
-  "dependencies": { "@constructive-3d/core": "0.25.0" },
-  "devDependencies": { "makage": "^0.3.0" }
+  "dependencies": {
+    "@constructive-3d/core": "0.25.0"
+  },
+  "devDependencies": {
+    "makage": "^0.3.0"
+  }
 }

@@ -3,6 +3,65 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# 1.9.0 (2026-12-22)
+
+### Bug Fixes
+
+- 6 command-mode bugs — paint, keepalive, tick order, setSmoothness ([e34d0cd](https://github.com/constructive-io/wavegrid/commit/e34d0cd56a524603c162e107f96bc7099b7ac1f2))
+- add crash logging and tick error recovery to receiver ([fbf6045](https://github.com/constructive-io/wavegrid/commit/fbf6045346e81fe772b444394d5722006da5cbf0))
+- **desktop:** give the show's receiver the selected project's OSC target ([777b3e2](https://github.com/constructive-io/wavegrid/commit/777b3e25e9c4b54a7bd029b3b988fa278b1dd7cb))
+- heart-breathe lingers at full brightness, quick dip at low ([1ab2f04](https://github.com/constructive-io/wavegrid/commit/1ab2f0437ae115906109cad83d59215b6d3cb5f7))
+- lower speed minimum to 0.001x and apply speed to receiver patterns ([3fd3845](https://github.com/constructive-io/wavegrid/commit/3fd384560539c4734786799834e3d2caefcc9651))
+- orientation transforms on receiver + heart scene + heart-breathe animation ([d10a0db](https://github.com/constructive-io/wavegrid/commit/d10a0db0661bd8a7d83ddd41064be303b5ddd9f0))
+- receiver keeps playing active content on signal loss ([f006c55](https://github.com/constructive-io/wavegrid/commit/f006c5560c72744e8c2bb88413e450bd14786eb8))
+- receiver lazily initializes grid — no output until first command ([3217c06](https://github.com/constructive-io/wavegrid/commit/3217c062d6797f781b30233011ec59b4933540f5))
+- receiver produces zero output until a visual command arrives ([629cee3](https://github.com/constructive-io/wavegrid/commit/629cee3e6a437d0fa6776218be1f6f2365d056f7))
+- receiver resets grid to black on visual mode switch ([fb140e7](https://github.com/constructive-io/wavegrid/commit/fb140e7bede319c5b28a2efc4217c8e282a33374)), closes [#81](https://github.com/constructive-io/wavegrid/issues/81)
+- receiver starts dark — no color initialization until server sends commands ([8975077](https://github.com/constructive-io/wavegrid/commit/89750771a384f0d63bf18f1f1a1c898a9c828a83))
+- **receiver:** hoist @wavegrid/osc for workspace resolution + log real errors on load failure ([cce7ef9](https://github.com/constructive-io/wavegrid/commit/cce7ef9c43502e22d6f9bd3b15fc2c4e0e28161e))
+- **receiver:** read light-map from WG_STATE_DIR, resolve routing config from cwd ([866a38d](https://github.com/constructive-io/wavegrid/commit/866a38dc1564fcefc1cfd2dab753216138729562))
+- **receiver:** static import of @wavegrid/osc, break circular dep, clean error logging ([7f35811](https://github.com/constructive-io/wavegrid/commit/7f35811d3bbb1b4f72bbae59bb7864b2985f33a2))
+- **receiver:** type array as OutputAdapter[] to fix build ([b7eed99](https://github.com/constructive-io/wavegrid/commit/b7eed9979d287f9983c0bbc523328e209174ab9b))
+- reject all unauthenticated WebSocket connections ([372d94e](https://github.com/constructive-io/wavegrid/commit/372d94e0b2c1dc52be54815c9158dbc33bc70437))
+- remove snap-to-black on mode switch — restore smooth LP crossfade ([513449e](https://github.com/constructive-io/wavegrid/commit/513449e9b1a2123122a059b1f96de58684d8281d))
+- resolve ROUTING_CONFIG path relative to workspace root ([bf93add](https://github.com/constructive-io/wavegrid/commit/bf93adda6a28304155deb4c649acb536580d2455))
+- speed command now reaches receiver and supports 0.01x minimum ([5db3df6](https://github.com/constructive-io/wavegrid/commit/5db3df600820684fd738d79f924e228bc86d200e))
+- speed slider now works correctly on receiver and server patterns ([e5bbfa5](https://github.com/constructive-io/wavegrid/commit/e5bbfa52b25f516d7863e7a9449168db8e1f40a2))
+- zero grid cells on clear command in receiver ([9e53c02](https://github.com/constructive-io/wavegrid/commit/9e53c02c4834c7d3a7fe6ee93ee3d5fb9e1c8957))
+
+### Features
+
+- add @illuminate/receiver — brain with independent LP filter + sine fallback ([1bf12db](https://github.com/constructive-io/wavegrid/commit/1bf12db3ebc8364316e8e9b4fef00a61350478d6))
+- add QuickJS sandbox for dynamic JS pattern evaluation ([059927a](https://github.com/constructive-io/wavegrid/commit/059927a520a7d12cf52a53f37f2741733571ed0c))
+- add receiver command mode with local animation engine ([344553d](https://github.com/constructive-io/wavegrid/commit/344553d7bac3caea9a65e4171b430c33dda58017))
+- add receiver debug UI — shows grid before routing ([8147457](https://github.com/constructive-io/wavegrid/commit/814745784a90e651267bcfe35848f7ad6456bddf))
+- **cli:** run server+receiver in-process; embed as deps (no pnpm/workspace) ([1471cb3](https://github.com/constructive-io/wavegrid/commit/1471cb3cab6ff70a9ac07a3369a01774d866c534))
+- **cli:** wavegrid doctor — local + whole-installation diagnostics ([823568a](https://github.com/constructive-io/wavegrid/commit/823568a6085fbe5d9909d551c7b8b9d6f6788455))
+- config-driven layouts (grids/rings/filled rings) + wavegrid CLI ([e523411](https://github.com/constructive-io/wavegrid/commit/e523411c82bdb59e0a99cc83c0e7dfe93372d30f))
+- configurable grid size across all packages + README updates ([416629d](https://github.com/constructive-io/wavegrid/commit/416629d311480bf187bf078cea2104628fc6966d))
+- **desktop:** Aircraft screen with map, request budget and live output control ([f1c3ca3](https://github.com/constructive-io/wavegrid/commit/f1c3ca38b602201f6a426f14d844a3419122b0a7))
+- **desktop:** Join a brain receiver-only mode ([7afb0bf](https://github.com/constructive-io/wavegrid/commit/7afb0bfe61faf6fec849d104735c2d09ba7b9a83))
+- **discovery:** machine-local device identity + mDNS brain discovery ([5e5035a](https://github.com/constructive-io/wavegrid/commit/5e5035a32f0a45870606de4088f52ca6ee87556a))
+- **jetstream:** control MSP150 plugs in WaveGrid ([8c0dc71](https://github.com/constructive-io/wavegrid/commit/8c0dc71112676b47623df136a1d21941d8320232))
+- modularize laser system — new QuickJS pattern packages ([e5d2982](https://github.com/constructive-io/wavegrid/commit/e5d2982176ca37bd00b39af46d453101a3a77c75))
+- **osc:** add RGBA color mode as alternative to ColorSlider ([1459989](https://github.com/constructive-io/wavegrid/commit/14599893cc3240bca266204a023cbf21cc5d2f54))
+- **osc:** DEBUG_OSC logging flag + default BEYOND port to 7001 ([f77dcba](https://github.com/constructive-io/wavegrid/commit/f77dcba2510debbbbd851001aaaa4201296425a9))
+- playlist system + fix Pride/Patterns tabs + pride anims in Anim tab ([d152412](https://github.com/constructive-io/wavegrid/commit/d152412067500e02ad858b461b81d5bd9ac3b1f2))
+- probe the OSC target, default BEYOND to 8000, add an in-app OSC debugger ([74a13bc](https://github.com/constructive-io/wavegrid/commit/74a13bc66314513a70ac0bf314eb936845cb76f8))
+- projector fixture kind, interleaved 12x2 layout, dormant projector control API ([f1e3c51](https://github.com/constructive-io/wavegrid/commit/f1e3c516e16bf75ce8ac0276eca4c066b1cb4535))
+- **receiver:** add BEYOND_GRID_ORDER toggle for column-major projector mapping ([0ba0e6f](https://github.com/constructive-io/wavegrid/commit/0ba0e6f737c11542e1e49055e8b698d9f8afc80d))
+- **receiver:** OSC output adapters for BEYOND and FB4 hardware ([531fbcb](https://github.com/constructive-io/wavegrid/commit/531fbcb6b6b57b4dbeb6cefb6976ce79308caf2f))
+- **receiver:** shard support — split 49 cannons across multiple receivers ([828ab0e](https://github.com/constructive-io/wavegrid/commit/828ab0ec913b5e4bfd032e4b3a06f56c9a16d39f))
+- **routing:** one unified routing spec, per-device configs generated from it ([0c6f265](https://github.com/constructive-io/wavegrid/commit/0c6f265cfa73d4061ce925bd230d0ddf4b81c107))
+- sandbox brain pattern previews with shared QuickJS runtime ([b800cef](https://github.com/constructive-io/wavegrid/commit/b800cef2ad61c907105da0c40aea31e8a0553ff2))
+- **shelly:** smart plug control with burst and wave sequences ([#189](https://github.com/constructive-io/wavegrid/issues/189)) ([6ad66f1](https://github.com/constructive-io/wavegrid/commit/6ad66f1d3aa5e1734f20c72415d24dd21af859e9))
+- **ui,server:** unified brain — Vite SPA served by the server + server/receiver commands ([7577690](https://github.com/constructive-io/wavegrid/commit/757769075a110bd77b07920aceea0233434d9df9))
+
+### Reverts
+
+- Revert "send beyond zones by name" ([1555a7f](https://github.com/constructive-io/wavegrid/commit/1555a7fe6c852b9168a02035eeb6856dc6705921))
+- remove all dump/QuickJS code, restore pre-dump main ([46fa9dc](https://github.com/constructive-io/wavegrid/commit/46fa9dc322f5a5a445a076be318afbf219782b4b)), closes [#2](https://github.com/constructive-io/wavegrid/issues/2) [#9](https://github.com/constructive-io/wavegrid/issues/9) [#1](https://github.com/constructive-io/wavegrid/issues/1)
+
 ## [1.8.1](https://github.com/constructive-io/wavegrid/compare/@wavegrid/receiver@1.8.0...@wavegrid/receiver@1.8.1) (2026-12-05)
 
 **Note:** Version bump only for package @wavegrid/receiver
