@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/constructive-3d",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Renderer-independent Constructive 3D scene conversion for Wavegrid",
   "main": "index.js",
   "module": "esm/index.js",

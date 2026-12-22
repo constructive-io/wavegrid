@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/aircraft-simulation",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Offline aircraft trajectory replay and simulated laser safety controls",
   "main": "index.js",
   "module": "esm/index.js",

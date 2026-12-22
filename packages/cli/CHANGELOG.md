@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.12.1](https://github.com/constructive-io/wavegrid/compare/@wavegrid/cli@1.12.0...@wavegrid/cli@1.12.1) (2026-12-22)
+
+**Note:** Version bump only for package @wavegrid/cli
+
 # 1.12.0 (2026-12-22)
 
 ### Bug Fixes

@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/calibration",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Camera-driven RGB projector calibration and simulation",
   "main": "index.js",
   "module": "esm/index.js",

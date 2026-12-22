@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/jetstream",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Local Jetstream MSP150 smart plug control for WaveGrid",
   "main": "index.js",
   "module": "esm/index.js",

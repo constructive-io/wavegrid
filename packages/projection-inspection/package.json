@@ -1,6 +1,6 @@
 {
   "name": "@wavegrid/projection-inspection",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Offline projection issue evidence for Constructive 3D scenes",
   "main": "index.js",
   "module": "esm/index.js",
