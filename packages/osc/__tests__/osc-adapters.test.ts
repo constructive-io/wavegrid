@@ -9,6 +9,7 @@ import {
   encodeFB4Messages,
   createRoutedOutput,
   encodeBeyondCueMessage,
+  encodeBeyondMuteMessages,
   encodeBeyondProjectorMessages,
   RoutedOscOutput,
 } from '../src/osc-adapters';
@@ -466,6 +467,66 @@ describe('encodeBeyondCueMessage', () => {
     expect(encodeBeyondCueMessage({ stopAllNow: true })).toEqual({
       address: '/beyond/general/StopAllNow', value: [], ints: true
     });
+  });
+});
+
+describe('encodeBeyondMuteMessages', () => {
+  it('mutes and unmutes each mapped zone with float 1/0 and never emits toggle 2', () => {
+    expect(encodeBeyondMuteMessages({ 0: 1, 2: 3, 1: 1 }, true)).toEqual([
+      { address: '/beyond/zone/1/mute', value: 1 },
+      { address: '/beyond/zone/3/mute', value: 1 }
+    ]);
+    expect(encodeBeyondMuteMessages({ 0: 1, 2: 3 }, false, 2)).toEqual([
+      { address: '/beyond/zone/0/mute', value: 0 },
+      { address: '/beyond/zone/1/mute', value: 0 },
+      { address: '/beyond/zone/3/mute', value: 0 }
+    ]);
+    for (const muted of [true, false]) {
+      for (const msg of encodeBeyondMuteMessages({ 0: 0, 1: 5 }, muted, 4)) {
+        expect(msg.value).not.toBe(2);
+        expect(msg.value === 0 || msg.value === 1).toBe(true);
+      }
+    }
+  });
+});
+
+describe('BeyondOscOutput aircraft inhibit', () => {
+  it('mutes without StopAllNow, restores livecontrol before unmute, and ignores blackout for restore', async () => {
+    const port = nextPort();
+    const mock = await createMockOscReceiver(port);
+    const output = new BeyondOscOutput({
+      host: '127.0.0.1', port, projectorMap: { 0: 2 }, sendEveryNFrames: 1
+    });
+    try {
+      output.connect();
+      output.send(makeSingleGrid(0, 0, 100, 80));
+      await output.flush();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      mock.packets.length = 0;
+
+      output.setAircraftInhibit(true);
+      output.blackout([{ h: 0, s: 0, b: 0 }]);
+      await output.flush();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      expect(mock.packets.some(p => p.address === '/beyond/general/StopAllNow')).toBe(false);
+      expect(mock.packets.filter(p => p.address === '/beyond/zone/2/mute').map(p => p.args)).toEqual([[1]]);
+      mock.packets.length = 0;
+
+      output.setAircraftInhibit(false);
+      await output.flush();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      const muteIdx = mock.packets.findIndex(p => p.address === '/beyond/zone/2/mute');
+      expect(muteIdx).toBeGreaterThan(-1);
+      expect(mock.packets[muteIdx].args).toEqual([0]);
+      const brightBeforeUnmute = mock.packets.findIndex(p =>
+        p.address === '/beyond/zone/2/livecontrol/Brightness' && p.args[0] === 80);
+      expect(brightBeforeUnmute).toBeGreaterThan(-1);
+      expect(brightBeforeUnmute).toBeLessThan(muteIdx);
+      expect(mock.packets.every(p => !(p.address.endsWith('/mute') && p.args[0] === 2))).toBe(true);
+    } finally {
+      output.close();
+      await mock.close();
+    }
   });
 });
 

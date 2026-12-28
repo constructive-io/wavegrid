@@ -31,6 +31,18 @@ export interface AircraftLockoutConfig {
   clearHoldMs: number;
   minLockoutMs: number;
   resumeRampMs: number;
+  /**
+   * Retire a vanished nearby track after this many ms of consecutive healthy,
+   * hazard-free snapshots (default 150 s). Still subject to `clearHoldMs`.
+   */
+  vanishedTrackMs: number;
+  /** Consecutive healthy hazard-free polls required before vanished-track retirement. */
+  vanishedTrackHealthyPolls: number;
+  /**
+   * Accept provider timestamps up to this many ms ahead of the local clock
+   * (default 2000) so millisecond NTP/clock jitter does not invalidate feeds.
+   */
+  maxFutureSkewMs: number;
   warningFlash?: AircraftWarningFlash;
   lookaheadSec: number;
   notificationIntervalMs: number;
@@ -120,6 +132,10 @@ export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
   const clearHoldMs = number('clearHoldMs', 0, 600_000, 10_000);
   const minLockoutMs = number('minLockoutMs', 0, 600_000, 0);
   const resumeRampMs = number('resumeRampMs', 0, 600_000, 0);
+  const vanishedTrackMs = number('vanishedTrackMs', 30_000, 600_000, 150_000);
+  const vanishedTrackHealthyPolls = number('vanishedTrackHealthyPolls', 1, 10, 3);
+  if (!Number.isInteger(vanishedTrackHealthyPolls)) return fail('vanishedTrackHealthyPolls must be an integer');
+  const maxFutureSkewMs = number('maxFutureSkewMs', 0, 5_000, 2_000);
   const warningFlash = value.warningFlash === undefined ? undefined : validateWarningFlash(value.warningFlash);
   const lookaheadSec = number('lookaheadSec', 0, 120, 30);
   const notificationIntervalMs = number('notificationIntervalMs', 5_000, 300_000, 30_000);
@@ -157,7 +173,8 @@ export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
     altitudeCeilingFt: typeof altitudeCeilingFt === 'number' ? altitudeCeilingFt : undefined,
     altitudeReference: altitudeReference === 'barometric' || altitudeReference === 'geometric' ? altitudeReference : undefined,
     pollIntervalMs, maxSnapshotAgeMs, maxPositionAgeMs,
-    clearHoldMs, minLockoutMs, resumeRampMs, warningFlash, lookaheadSec, notificationIntervalMs, proximitySeverity, unknownSeverity,
+    clearHoldMs, minLockoutMs, resumeRampMs, vanishedTrackMs, vanishedTrackHealthyPolls, maxFutureSkewMs,
+    warningFlash, lookaheadSec, notificationIntervalMs, proximitySeverity, unknownSeverity,
     acknowledgementRequired, falsePositiveReporting,
     providers: normalized
   };

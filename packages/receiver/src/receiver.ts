@@ -165,7 +165,11 @@ export class Receiver {
   }
 
   private markAircraftResumed(): void {
-    if (this.aircraftInhibited) this.aircraftResumedAt = performance.now();
+    if (this.aircraftInhibited) {
+      this.aircraftResumedAt = performance.now();
+      // Unmute even while idle (no visual command yet) so a BEYOND cue under mute resumes.
+      this.config.output.setAircraftInhibit?.(false);
+    }
     this.aircraftInhibited = false;
   }
 
@@ -181,13 +185,18 @@ export class Receiver {
     if (request) this.config.input.send(request);
   }
 
+  /**
+   * Blank output for aircraft inhibit without stopping BEYOND cues.
+   * Mutes mapped zones once, then keeps sending zero frames every 250 ms.
+   * Shutdown leaves zones muted (does not unmute).
+   */
   private sendAircraftBlackout(): void {
     const now = performance.now();
     if (!this.aircraftInhibited) {
       this.aircraftInhibited = true;
       this.aircraftResumedAt = undefined;
       this.nextForcedBlackout = 0;
-      this.config.output.sendCue?.({ stopAllNow: true });
+      this.config.output.setAircraftInhibit?.(true);
     }
     if (now < this.nextForcedBlackout) return;
     this.nextForcedBlackout = now + 250;

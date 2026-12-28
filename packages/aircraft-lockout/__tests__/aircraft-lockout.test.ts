@@ -115,11 +115,96 @@ it('does not use an already cached outward report to clear a hazard when the ins
 it('validates optional timing and a slow, bounded warning flash', () => {
   expect(validateAircraftLockout({ ...config, clearHoldMs: 0, warningFlash: {} })).toMatchObject({
     clearHoldMs: 0, minLockoutMs: 0, resumeRampMs: 0,
+    vanishedTrackMs: 150_000, vanishedTrackHealthyPolls: 3, maxFutureSkewMs: 2_000,
     warningFlash: { enabled: true, color: '#fbbf24', periodMs: 1600, opacity: 0.35, count: 2 }
   });
   expect(() => validateAircraftLockout({ ...config, warningFlash: { periodMs: 99 } })).toThrow('warningFlash');
   expect(() => validateAircraftLockout({ ...config, resumeRampMs: -1 })).toThrow('resumeRampMs');
   expect(() => validateAircraftLockout({ ...config, minLockoutMs: -1 })).toThrow('minLockoutMs');
+  expect(() => validateAircraftLockout({ ...config, vanishedTrackMs: 1_000 })).toThrow('vanishedTrackMs');
+  expect(() => validateAircraftLockout({ ...config, vanishedTrackHealthyPolls: 1.5 })).toThrow('vanishedTrackHealthyPolls');
+  expect(() => validateAircraftLockout({ ...config, maxFutureSkewMs: 6_000 })).toThrow('maxFutureSkewMs');
+});
+
+it('retires a vanished track after the configured healthy window, then still applies the clear hold', () => {
+  let now = epoch;
+  const lock = new AircraftLockout({
+    ...config, clearHoldMs: 1000, vanishedTrackMs: 2_000, vanishedTrackHealthyPolls: 3, maxSnapshotAgeMs: 60_000
+  }, () => now);
+  expect(lock.update('readsb', snapshot(now, [track(now)])).reason).toBe('aircraft-nearby');
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now))).toMatchObject({
+    reason: 'feed-unavailable', airspace: 'UNKNOWN', missingTrackIds: ['abc123'], inhibited: true
+  });
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now))).toMatchObject({ missingTrackIds: ['abc123'], inhibited: true });
+  now += 1000;
+  // Third consecutive healthy empty poll and 2s elapsed → retire, then clear hold starts.
+  const retired = lock.update('readsb', snapshot(now));
+  expect(retired).toMatchObject({ reason: 'holding', inhibited: true });
+  expect(retired.missingTrackIds).toBeUndefined();
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now))).toMatchObject({ reason: 'clear', inhibited: false });
+});
+
+it('resets vanished-track recovery on feed failure and does not retire early', () => {
+  let now = epoch;
+  const lock = new AircraftLockout({
+    ...config, clearHoldMs: 0, vanishedTrackMs: 2_000, vanishedTrackHealthyPolls: 3, maxSnapshotAgeMs: 60_000
+  }, () => now);
+  lock.update('readsb', snapshot(now, [track(now)]));
+  now += 1000;
+  lock.update('readsb', snapshot(now)); // missing poll 1
+  now += 1000;
+  lock.update('readsb', snapshot(now)); // missing poll 2
+  now += 1000;
+  expect(lock.update('readsb', null)).toMatchObject({ reason: 'feed-unavailable', missingTrackIds: ['abc123'] });
+  now += 1000;
+  // Recovery restarted after failure — three more healthy polls required.
+  expect(lock.update('readsb', snapshot(now))).toMatchObject({ missingTrackIds: ['abc123'] });
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now))).toMatchObject({ missingTrackIds: ['abc123'] });
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now))).toMatchObject({ reason: 'clear', inhibited: false });
+});
+
+it('accepts snapshots slightly ahead of the local clock and rejects far-future ones', () => {
+  let now = epoch;
+  const lock = new AircraftLockout({
+    ...config, clearHoldMs: 0, maxFutureSkewMs: 2_000, maxSnapshotAgeMs: 60_000
+  }, () => now);
+  expect(lock.update('readsb', snapshot(now + 192))).toMatchObject({ reason: 'clear', inhibited: false });
+  now += 1000;
+  expect(lock.update('readsb', snapshot(now + 2_000))).toMatchObject({ reason: 'clear', source: 'readsb' });
+  now += 1000;
+  // 2001 ms ahead exceeds the skew budget → treated as unavailable for this provider.
+  expect(lock.update('readsb', snapshot(now + 2_001))).toMatchObject({
+    reason: 'feed-unavailable', providers: expect.arrayContaining([{ id: 'readsb', health: 'unavailable' }])
+  });
+});
+
+it('treats a position within the skew budget as usable and marks zero-skew future positions stale', () => {
+  let now = epoch;
+  const skewed = new AircraftLockout({
+    ...config, clearHoldMs: 0, maxFutureSkewMs: 2_000, maxSnapshotAgeMs: 60_000
+  }, () => now);
+  // Millisecond NTP jitter ahead of the laptop clock must not discard a hazard.
+  expect(skewed.update('readsb', snapshot(now, [track(now + 192)]))).toMatchObject({
+    reason: 'aircraft-nearby', inhibited: true
+  });
+  expect(skewed.update('readsb', snapshot(now + 1, [track(now + 2_001)]))).toMatchObject({
+    reason: 'feed-unavailable', providers: expect.arrayContaining([{ id: 'readsb', health: 'stale' }])
+  });
+  const strict = new AircraftLockout({
+    ...config, clearHoldMs: 0, maxFutureSkewMs: 0, maxSnapshotAgeMs: 60_000
+  }, () => now);
+  expect(strict.update('readsb', snapshot(now, [track(now + 1)]))).toMatchObject({
+    reason: 'feed-unavailable', providers: expect.arrayContaining([{ id: 'readsb', health: 'stale' }])
+  });
+  now += 1;
+  expect(strict.update('readsb', snapshot(now, [track(now)]))).toMatchObject({
+    reason: 'aircraft-nearby', inhibited: true
+  });
 });
 
 it('suppresses optional warning-zone notifications without suppressing protected-zone or unknown warnings', () => {
@@ -224,7 +309,7 @@ it('publishes unavailable without a provider key, never broadcasts permits, and 
   try {
     const publish = jest.fn();
     const extension = aircraftExtension({ ...config, providers: [{ id: 'adsb-lol' }] }, jest.fn());
-    const hooks = extension.extension.setup({ getProject: () => null, publish });
+    const hooks = extension.extension.setup({ getProject: (): null => null, publish });
     hooks.start?.();
     expect(publish).toHaveBeenCalledWith('operator', expect.objectContaining({
       reason: 'feed-unavailable', airspace: 'UNKNOWN', inhibited: false, mode: 'WARNING_ONLY',
@@ -261,7 +346,7 @@ it('keeps a paused live interlock inhibited and reports unknown rather than disa
   const registration = aircraftExtension({ ...config, liveAutomation: true, autoOff: true, providers: [] }, jest.fn(), {
     createInterlock: () => interlock
   });
-  const hooks = registration.extension.setup({ publish, getProject: () => null });
+  const hooks = registration.extension.setup({ publish, getProject: (): null => null });
   try {
     hooks.start?.();
     registration.setMonitoring(false);

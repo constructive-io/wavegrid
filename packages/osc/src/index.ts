@@ -27,6 +27,7 @@ export {
   DEBUG_OSC,
   encodeBeyondCueMessage,
   encodeBeyondMessages,
+  encodeBeyondMuteMessages,
   encodeBeyondProjectorMessages,
   encodeFB4Messages,
   FB4OscOutput,
