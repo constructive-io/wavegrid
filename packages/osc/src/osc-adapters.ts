@@ -69,9 +69,9 @@ export type ProjectorCueCommand =
   | { stopAllNow: true };
 
 /**
- * Generic output adapter interface. `sendProjector`/`sendCue` are optional:
- * only BEYOND-backed adapters can honour them, and the HSB `send` path is
- * untouched by their presence.
+ * Generic output adapter interface. `sendProjector`/`sendCue`/`setAircraftInhibit`
+ * are optional: only BEYOND-backed adapters can honour them, and the HSB `send`
+ * path is untouched by their presence.
  */
 export interface OutputAdapter {
   send(grid: CannonState[]): void;
@@ -79,6 +79,12 @@ export interface OutputAdapter {
   /** Projector-only controls keyed by logical index. Non-projectors are ignored. */
   sendProjector?(controls: Record<number, ProjectorControl>): void;
   sendCue?(command: ProjectorCueCommand): void;
+  /**
+   * Aircraft inhibit for BEYOND: mute mapped zones without stopping cues.
+   * `true` sends `/beyond/zone/<n>/mute` float `1`; `false` restores the last
+   * non-blackout livecontrol values then unmutes with float `0` (never `2`).
+   */
+  setAircraftInhibit?(inhibited: boolean): void;
   /** Resolve `true` once every send issued so far has gone out or failed, `false` if `timeoutMs` passed first. */
   flush?(timeoutMs?: number): Promise<boolean>;
   close(): void;
@@ -310,12 +316,33 @@ export function encodeBeyondCueMessage(command: ProjectorCueCommand): OscMessage
   return { address: '/beyond/general/StopAllNow', value: [], ints: true };
 }
 
+/**
+ * Encode zone mute/unmute for aircraft inhibit.
+ * Pangolin: float `1` mutes, float `0` unmutes. Never send `2` (toggle).
+ */
+export function encodeBeyondMuteMessages(
+  projectorMap: Record<number, number>,
+  muted: boolean,
+  extraZones = 0
+): OscMessage[] {
+  const zones = new Set<number>(Object.values(projectorMap));
+  for (let zone = 0; zone < extraZones; zone++) zones.add(zone);
+  return [...zones].sort((a, b) => a - b).map(zone => ({
+    address: `/beyond/zone/${zone}/mute`,
+    value: muted ? 1 : 0
+  }));
+}
+
 export class BeyondOscOutput implements OutputAdapter {
   private client: Client | null = null;
   private config: BeyondOscConfig;
   private frameCount = 0;
   private sendInterval: number;
   private prevGrid: CannonState[] | undefined;
+  /** Last non-blackout HSB frame — restored on aircraft unmute so cues can resume. */
+  private restorableGrid: CannonState[] | undefined;
+  private lastProjectorControls: Record<number, ProjectorControl> = {};
+  private aircraftInhibited = false;
   private wasDirectCalibration = false;
 
   constructor(config: BeyondOscConfig) {
@@ -329,11 +356,43 @@ export class BeyondOscOutput implements OutputAdapter {
   }
 
   send(grid: CannonState[], calibration = false): void {
+    this.restorableGrid = grid.map(c => ({ h: c.h, s: c.s, b: c.b }));
     this.sendFrame(grid, calibration, false);
   }
 
   blackout(grid: CannonState[]): void {
+    // Blackout frames blank output but must not replace restorable livecontrol.
     this.sendFrame(grid, this.config.directCalibrationZoneCount !== undefined, true);
+  }
+
+  /**
+   * Mute mapped zones on inhibit; restore last livecontrol then unmute on release.
+   * Does not stop cues (`StopAllNow` remains for explicit projector_cue stops).
+   */
+  setAircraftInhibit(inhibited: boolean): void {
+    if (!this.client || inhibited === this.aircraftInhibited) return;
+    this.aircraftInhibited = inhibited;
+    if (inhibited) {
+      this.sendMute(true);
+      return;
+    }
+    if (this.restorableGrid) this.sendFrame(this.restorableGrid, false, true);
+    if (Object.keys(this.lastProjectorControls).length > 0) {
+      const messages = encodeBeyondProjectorMessages(this.lastProjectorControls, this.config.projectorMap);
+      for (const msg of messages) sendOsc(this.client, msg);
+    }
+    this.sendMute(false);
+  }
+
+  private sendMute(muted: boolean): void {
+    if (!this.client) return;
+    const messages = encodeBeyondMuteMessages(
+      this.config.projectorMap, muted, this.config.directCalibrationZoneCount ?? 0
+    );
+    if (DEBUG_OSC) {
+      console.log(`  [OSC→BEYOND] aircraft ${muted ? 'mute' : 'unmute'} | ${messages.length} zones`);
+    }
+    for (const msg of messages) sendFloats(this.client, msg.address, msg.value);
   }
 
   private sendFrame(grid: CannonState[], calibration: boolean, force: boolean): void {
@@ -385,6 +444,7 @@ export class BeyondOscOutput implements OutputAdapter {
 
   sendProjector(controls: Record<number, ProjectorControl>): void {
     if (!this.client) return;
+    this.lastProjectorControls = { ...this.lastProjectorControls, ...controls };
     const messages = encodeBeyondProjectorMessages(controls, this.config.projectorMap);
     if (DEBUG_OSC && messages.length) {
       console.log(`  [OSC→BEYOND] projector | ${messages.length} msgs to ${this.config.host}:${this.config.port}`);
@@ -669,6 +729,10 @@ export class RoutedOscOutput implements OutputAdapter {
 
   sendCue(command: ProjectorCueCommand): void {
     for (const adapter of this.beyondAdapters) adapter.sendCue(command);
+  }
+
+  setAircraftInhibit(inhibited: boolean): void {
+    for (const adapter of this.beyondAdapters) adapter.setAircraftInhibit(inhibited);
   }
 
   /** Logical indices routed as projectors. */

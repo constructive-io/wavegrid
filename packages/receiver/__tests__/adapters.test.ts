@@ -62,6 +62,18 @@ describe('MultiOutput', () => {
     expect(a[0][0].h).toBe(10);
     multi.close();
   });
+
+  it('forwards aircraft inhibit to children that support it', () => {
+    const inhibit = jest.fn();
+    const multi = new MultiOutput([
+      new CallbackOutput(() => {}),
+      { send: jest.fn(), setAircraftInhibit: inhibit, close: jest.fn() }
+    ]);
+    multi.setAircraftInhibit(true);
+    multi.setAircraftInhibit(false);
+    expect(inhibit.mock.calls).toEqual([[true], [false]]);
+    multi.close();
+  });
 });
 
 describe('WebSocketInput', () => {

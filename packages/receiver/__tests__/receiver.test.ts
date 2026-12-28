@@ -41,7 +41,10 @@ describe('Receiver', () => {
       privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
       publicKeyEncoding: { type: 'spki', format: 'pem' }
     });
-    const output = { send: jest.fn(), blackout: jest.fn(), sendCue: jest.fn(), sendProjector: jest.fn(), close: jest.fn() };
+    const output = {
+      send: jest.fn(), blackout: jest.fn(), sendCue: jest.fn(), sendProjector: jest.fn(),
+      setAircraftInhibit: jest.fn(), close: jest.fn()
+    };
     const receiver = new Receiver({
       input, output, shard, aircraftPolicy: 'configured', verifyAircraftPermit: createPermitVerifier(keys.publicKey),
       tickMs: 10, fallbackDelay: 30
@@ -56,11 +59,12 @@ describe('Receiver', () => {
     try {
       const black = Array.from({ length: shard ? 2 : 49 }, () => ({ h: 0, s: 0, b: 0 }));
       expect(output.blackout).toHaveBeenCalledWith(black);
-      expect(output.sendCue).toHaveBeenCalledWith({ stopAllNow: true });
+      expect(output.setAircraftInhibit).toHaveBeenCalledWith(true);
+      expect(output.sendCue).not.toHaveBeenCalledWith({ stopAllNow: true });
       input.emit('connected');
       command('projector_cue', { command: { cueDown: { page: 0, cue: 0 } } });
       command('projector', { controls: { 3: { sizex: 100 } } });
-      expect(output.sendCue).toHaveBeenCalledTimes(1);
+      expect(output.sendCue).not.toHaveBeenCalled();
       expect(output.sendProjector).not.toHaveBeenCalled();
       deliver(permit({ policy: 'other' }));
       command('calibrationPreview', { grid: Array.from({ length: 49 }, () => ({ h: 0, s: 0, b: 100 })) });
@@ -77,18 +81,20 @@ describe('Receiver', () => {
       jest.setSystemTime(Date.now() + 60_000);
       command('keepalive');
       jest.advanceTimersByTime(20);
+      expect(output.setAircraftInhibit).toHaveBeenCalledWith(false);
       expect(output.send.mock.calls.at(-1)?.[0]).toEqual(black.map(cell => ({ ...cell, b: 100 })));
       command('calibrationPreview', { grid: null });
       command('setAnimation', { name: 'rainbow' });
       command('projector_cue', { command: { cueDown: { page: 0, cue: 0 } } });
-      expect(output.sendCue).toHaveBeenCalledTimes(2);
+      expect(output.sendCue).toHaveBeenCalledWith({ cueDown: { page: 0, cue: 0 } });
       jest.advanceTimersByTime(200);
       deliver(signed); // A used challenge cannot prolong the active lease.
       jest.advanceTimersByTime(50);
       command('keepalive');
       jest.advanceTimersByTime(40);
-      expect(output.sendCue).toHaveBeenLastCalledWith({ stopAllNow: true });
+      expect(output.setAircraftInhibit).toHaveBeenLastCalledWith(true);
       expect(output.blackout).toHaveBeenLastCalledWith(black);
+      expect(output.sendCue).not.toHaveBeenCalledWith({ stopAllNow: true });
       output.send.mockClear();
       jest.advanceTimersByTime(250);
       expect(output.blackout.mock.calls.length).toBeGreaterThan(2);
@@ -113,14 +119,58 @@ describe('Receiver', () => {
       output.send.mockClear();
       output.sendCue.mockClear();
       output.blackout.mockClear();
+      output.setAircraftInhibit.mockClear();
       command('aircraftPermitRevoke', { allowed: true });
-      expect(output.sendCue).toHaveBeenLastCalledWith({ stopAllNow: true });
+      expect(output.setAircraftInhibit).toHaveBeenLastCalledWith(true);
       expect(output.blackout).toHaveBeenLastCalledWith(black);
+      expect(output.sendCue).not.toHaveBeenCalledWith({ stopAllNow: true });
       deliver(inFlight);
       jest.advanceTimersByTime(20);
       expect(output.send).not.toHaveBeenCalled();
     } finally {
       receiver.stop();
+      jest.useRealTimers();
+    }
+  });
+
+  it('mutes on inhibit, unmutes when idle after a valid permit, and stays muted on shutdown', async () => {
+    jest.useFakeTimers();
+    const input = new WebSocketInput({ url: 'ws://example.com:9999' });
+    jest.spyOn(input, 'connect').mockImplementation(() => {});
+    const requests = jest.spyOn(input, 'send').mockImplementation(() => {});
+    const keys = generateKeyPairSync('ed25519', {
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' }
+    });
+    const output = {
+      send: jest.fn(), blackout: jest.fn(), sendCue: jest.fn(),
+      setAircraftInhibit: jest.fn(), close: jest.fn()
+    };
+    const receiver = new Receiver({
+      input, output, aircraftPolicy: 'configured', verifyAircraftPermit: createPermitVerifier(keys.publicKey),
+      tickMs: 10
+    });
+    const sign = createPermitSigner(keys.privateKey);
+    receiver.start();
+    try {
+      expect(output.setAircraftInhibit).toHaveBeenCalledWith(true);
+      expect(output.sendCue).not.toHaveBeenCalled();
+      input.emit('connected');
+      // Still idle — no visual command — but a valid permit must unmute BEYOND cues.
+      input.emit('command', sign({
+        ...requests.mock.lastCall?.[0] as AircraftPermitRequest, allowed: true, ttlMs: 1500
+      }));
+      jest.advanceTimersByTime(20);
+      expect(output.setAircraftInhibit).toHaveBeenLastCalledWith(false);
+      expect(output.send).not.toHaveBeenCalled();
+      output.setAircraftInhibit.mockClear();
+      // Explicit stop commands still use StopAllNow.
+      input.emit('command', { type: 'command', action: 'projector_cue', command: { stopAllNow: true } });
+      expect(output.sendCue).toHaveBeenCalledWith({ stopAllNow: true });
+    } finally {
+      await receiver.stop();
+      expect(output.setAircraftInhibit).toHaveBeenCalledWith(true);
+      expect(output.setAircraftInhibit).not.toHaveBeenCalledWith(false);
       jest.useRealTimers();
     }
   });
@@ -140,7 +190,10 @@ describe('Receiver', () => {
       privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
       publicKeyEncoding: { type: 'spki', format: 'pem' }
     });
-    const output = { send: jest.fn(), blackout: jest.fn(), sendCue: jest.fn(), close: jest.fn() };
+    const output = {
+      send: jest.fn(), blackout: jest.fn(), sendCue: jest.fn(),
+      setAircraftInhibit: jest.fn(), close: jest.fn()
+    };
     const receiver = new Receiver({
       input, output, aircraftPolicy: 'configured', verifyAircraftPermit: createPermitVerifier(keys.publicKey),
       resumeRampMs: 1000, tickMs: 10
@@ -164,7 +217,8 @@ describe('Receiver', () => {
       expect(brightness()).toBe(100);
       input.emit('command', { action: 'aircraftPermitRevoke' });
       expect(output.blackout.mock.lastCall?.[0][0].b).toBe(0);
-      expect(output.sendCue).toHaveBeenLastCalledWith({ stopAllNow: true });
+      expect(output.setAircraftInhibit).toHaveBeenLastCalledWith(true);
+      expect(output.sendCue).not.toHaveBeenCalledWith({ stopAllNow: true });
     } finally {
       await receiver.stop();
       jest.useRealTimers();

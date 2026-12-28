@@ -40,6 +40,11 @@ export interface OutputAdapter {
   sendProjector?(controls: Record<number, ProjectorControl>): void;
   /** Show-level BEYOND cue command. Optional. */
   sendCue?(command: ProjectorCueCommand): void;
+  /**
+   * Aircraft inhibit for BEYOND: mute zones without stopping cues (`true`), or
+   * restore livecontrol and unmute (`false`). Optional; FB4 uses blackout alone.
+   */
+  setAircraftInhibit?(inhibited: boolean): void;
   flush?(timeoutMs?: number): Promise<boolean>;
   /** Clean up resources (close sockets, etc). */
   close(): void;
@@ -161,6 +166,10 @@ export class MultiOutput implements OutputAdapter {
 
   sendCue(command: ProjectorCueCommand): void {
     for (const out of this.outputs) out.sendCue?.(command);
+  }
+
+  setAircraftInhibit(inhibited: boolean): void {
+    for (const out of this.outputs) out.setAircraftInhibit?.(inhibited);
   }
 
   send(grid: CannonState[], calibration = false): void {

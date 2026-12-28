@@ -50,8 +50,10 @@ function project(track: AircraftTrack, distance: number, bearing: number): Aircr
 }
 
 function threatens(track: AircraftTrack, cfg: AircraftLockoutConfig, now: number): boolean {
+  const skew = cfg.maxFutureSkewMs;
   const age = now - track.positionAtMs;
-  if (age < 0 || age > cfg.maxPositionAgeMs) return false;
+  // Reject far-future positions; allow bounded clock skew so NTP jitter is not a hazard miss.
+  if (age < -skew || age > cfg.maxPositionAgeMs) return false;
   const alt = cfg.altitudeReference === 'geometric' ? track.geometricFt : track.barometricFt;
   if (alt !== undefined && cfg.altitudeCeilingFt !== undefined && alt > cfg.altitudeCeilingFt) return false;
   if (distanceNm(cfg.site, track) <= cfg.radiusNm) return true;
@@ -65,7 +67,7 @@ function threatens(track: AircraftTrack, cfg: AircraftLockoutConfig, now: number
     Math.cos(a) * Math.sin(b) - Math.sin(a) * Math.cos(b) * Math.cos(deltaLon));
   const course = track.trackDeg * RAD;
   const along = Math.atan2(Math.sin(d) * Math.cos(bearing - course), Math.cos(d)) * EARTH_NM;
-  const limit = track.groundSpeedKt * (cfg.lookaheadSec + age / 1000) / 3600;
+  const limit = track.groundSpeedKt * (cfg.lookaheadSec + Math.max(0, age) / 1000) / 3600;
   return along > 0 && distanceNm(cfg.site, project(track, Math.min(along, limit), course)) <= cfg.radiusNm;
 }
 
@@ -80,6 +82,10 @@ export class AircraftLockout {
   private manual = false;
   private readonly observed = new Map<string, number>();
   private departureAt?: number;
+  /** First local time each vanished track was missing during the current recovery window. */
+  private readonly vanishedSince = new Map<string, number>();
+  /** Consecutive fresh healthy hazard-free primary polls while tracks remain missing. */
+  private vanishedHealthyPolls = 0;
 
   constructor(private readonly config: AircraftLockoutConfig, private readonly clock: () => number = Date.now) {}
 
@@ -93,11 +99,15 @@ export class AircraftLockout {
     this.activeSource = undefined;
     this.clearSince = undefined;
     this.departureAt = undefined;
+    this.vanishedSince.clear();
+    this.vanishedHealthyPolls = 0;
   }
 
   update(id: ProviderId, snapshot: AircraftSnapshot | null): LockoutStatus {
     this.status();
-    if (snapshot && snapshot.generatedAtMs <= this.clock()) {
+    const skew = this.config.maxFutureSkewMs;
+    // Accept snapshots slightly ahead of the local clock (NTP/jitter); reject far-future ones.
+    if (snapshot && snapshot.generatedAtMs <= this.clock() + skew) {
       if (snapshot.generatedAtMs > (this.latest.get(id) ?? -Infinity)) {
         this.snapshots.set(id, snapshot);
         this.latest.set(id, snapshot.generatedAtMs);
@@ -105,6 +115,9 @@ export class AircraftLockout {
       }
     } else {
       this.snapshots.set(id, null);
+      // Any feed failure or far-future rejection restarts vanished-track recovery.
+      this.vanishedHealthyPolls = 0;
+      this.vanishedSince.clear();
     }
     return this.status();
   }
@@ -122,13 +135,14 @@ export class AircraftLockout {
   private assess(updatedSource?: ProviderId): LockoutStatus {
     if (!this.config.enabled) return { reason: 'disabled', inhibited: false, airspace: 'DISABLED' };
     const now = this.clock();
+    const skew = this.config.maxFutureSkewMs;
     const providers = this.config.providers.map(({ id }) => {
       const sample = this.snapshots.get(id);
       const health: ProviderHealth = this.missingCredentials.has(id) ? 'missing-credentials'
         : sample === undefined ? 'starting'
           : sample === null ? 'unavailable'
-            : sample.incomplete || now < sample.generatedAtMs || now - sample.generatedAtMs >= this.config.maxSnapshotAgeMs ||
-              sample.tracks.some(t => t.positionAtMs > now || (
+            : sample.incomplete || now + skew < sample.generatedAtMs || now - sample.generatedAtMs >= this.config.maxSnapshotAgeMs ||
+              sample.tracks.some(t => t.positionAtMs > now + skew || (
                 now - t.positionAtMs > this.config.maxPositionAgeMs && distanceNm(t, this.config.site) <= this.config.warningRadiusNm))
               ? 'stale' : 'healthy';
       return { id, health };
@@ -150,10 +164,10 @@ export class AircraftLockout {
     const hazardous = new Set<string>();
     for (const { id, health } of providers) {
       const sample = this.snapshots.get(id);
-      if ((health !== 'healthy' && health !== 'stale') || !sample || now < sample.generatedAtMs ||
+      if ((health !== 'healthy' && health !== 'stale') || !sample || now + skew < sample.generatedAtMs ||
         now - sample.generatedAtMs >= this.config.maxSnapshotAgeMs) continue;
       for (const t of sample.tracks) {
-        if (t.positionAtMs > now || now - t.positionAtMs > this.config.maxPositionAgeMs) continue;
+        if (t.positionAtMs > now + skew || now - t.positionAtMs > this.config.maxPositionAgeMs) continue;
         const threat = threatens(t, this.config, now);
         const distance = distanceNm(t, this.config.site);
         if (distance <= this.config.radiusNm) insideProtectedRadius = true;
@@ -172,12 +186,48 @@ export class AircraftLockout {
         this.departureAt = snapshot.generatedAtMs;
       }
     }
-    const missing = [...this.observed.keys()].filter(id => !relevant.has(id)).sort();
+    let missing = [...this.observed.keys()].filter(id => !relevant.has(id)).sort();
     if (this.config.minLockoutMs > 0 && [...hazardous].some(id => !this.hazardousTracks.has(id))) {
       this.minLockoutUntil = Math.max(this.minLockoutUntil, now + this.config.minLockoutMs);
     }
     this.hazardousTracks = hazardous;
     const hazard = hazardous.size > 0;
+
+    // Vanished-track retirement: advance only on a fresh healthy hazard-free primary poll.
+    // Hazards and unhealthy observations reset the recovery window; secondary-only updates
+    // neither advance nor reset (null/far-future feed failures also reset in update()).
+    if (updatedSource) {
+      const updatedHealthy = providers.find(p => p.id === updatedSource)?.health === 'healthy';
+      const primaryPoll = updatedHealthy && source === updatedSource && !!snapshot;
+      if (hazard || !updatedHealthy) {
+        this.vanishedHealthyPolls = 0;
+        this.vanishedSince.clear();
+      } else if (primaryPoll && missing.length) {
+        for (const id of missing) {
+          if (!this.vanishedSince.has(id)) this.vanishedSince.set(id, now);
+        }
+        for (const id of [...this.vanishedSince.keys()]) {
+          if (!missing.includes(id)) this.vanishedSince.delete(id);
+        }
+        this.vanishedHealthyPolls += 1;
+        for (const [id, since] of this.vanishedSince) {
+          if (now - since >= this.config.vanishedTrackMs
+            && this.vanishedHealthyPolls >= this.config.vanishedTrackHealthyPolls) {
+            this.observed.delete(id);
+            this.vanishedSince.delete(id);
+          }
+        }
+        missing = [...this.observed.keys()].filter(id => !relevant.has(id)).sort();
+        if (!missing.length) {
+          this.vanishedHealthyPolls = 0;
+          this.vanishedSince.clear();
+        }
+      } else if (primaryPoll) {
+        this.vanishedHealthyPolls = 0;
+        this.vanishedSince.clear();
+      }
+    }
+
     if (this.manual) return lock('manual', hazard ? 'POTENTIAL_HAZARD' : 'UNKNOWN');
     if (hazard) return lock('aircraft-nearby', 'POTENTIAL_HAZARD');
     if (!snapshot || missing.length) return lock('feed-unavailable', 'UNKNOWN', missing);

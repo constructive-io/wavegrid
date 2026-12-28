@@ -20,12 +20,17 @@ Example for an offline/mock test, **not site recommendations**:
   "clearHoldMs": 10000,
   "minLockoutMs": 0,
   "resumeRampMs": 0,
+  "vanishedTrackMs": 150000,
+  "vanishedTrackHealthyPolls": 3,
+  "maxFutureSkewMs": 2000,
   "warningFlash": { "enabled": true },
   "providers": [{ "id": "readsb", "path": "/run/readsb/aircraft.json" }, { "id": "adsb-lol" }]
 }
 ```
 
 - The first healthy provider supplies fresh observations; all configured feeds can contribute threats. Missing or stale data cannot establish clearance. Acknowledgment and false-positive reports only affect notification workflows.
+- A nearby track that vanishes from the feed stays **unknown** until outward evidence appears, or until `vanishedTrackMs` of consecutive healthy hazard-free primary polls (at least `vanishedTrackHealthyPolls`) retires it; feed failure resets that window, and clear hold still applies afterward.
+- `maxFutureSkewMs` tolerates small provider clock skew ahead of the local clock so millisecond NTP jitter does not invalidate an otherwise healthy snapshot.
 - Output automation is off by default. When explicitly enabled, `radiusNm` is the protected radius and `warningRadiusNm` is the wider notification radius. See the operations guide for live permit requirements.
 
 ## Providers and API credentials

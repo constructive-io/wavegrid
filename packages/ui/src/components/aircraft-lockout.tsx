@@ -146,6 +146,8 @@ function AircraftSettings({ token }: { token: string }) {
       pollIntervalMs: optional('pollIntervalMs'), maxSnapshotAgeMs: optional('maxSnapshotAgeMs'),
       maxPositionAgeMs: optional('maxPositionAgeMs'), clearHoldMs: optional('clearHoldMs'), lookaheadSec: optional('lookaheadSec'),
       minLockoutMs: optional('minLockoutMs'), resumeRampMs: optional('resumeRampMs'),
+      vanishedTrackMs: optional('vanishedTrackMs'), vanishedTrackHealthyPolls: optional('vanishedTrackHealthyPolls'),
+      maxFutureSkewMs: optional('maxFutureSkewMs'),
       warningFlash: warningFlashFromFields(fields, config?.warningFlash),
       notificationIntervalMs: optional('notificationIntervalMs'),
       proximitySeverity: warningAction === 'none' ? 'none' : string('proximitySeverity'),
@@ -224,6 +226,9 @@ function AircraftSettings({ token }: { token: string }) {
                 {field('clearHoldMs', 'Clear hold (ms)', config?.clearHoldMs)}
                 {field('minLockoutMs', 'Minimum lockout (ms)', config?.minLockoutMs)}
                 {field('resumeRampMs', 'Resume ramp (ms)', config?.resumeRampMs)}
+                {field('vanishedTrackMs', 'Vanished track retirement (ms)', config?.vanishedTrackMs)}
+                {field('vanishedTrackHealthyPolls', 'Vanished track healthy polls', config?.vanishedTrackHealthyPolls)}
+                {field('maxFutureSkewMs', 'Future timestamp skew (ms)', config?.maxFutureSkewMs)}
                 {field('lookaheadSec', 'Lookahead (s, optional)', config?.lookaheadSec)}
                 {field('notificationIntervalMs', 'Reminder interval (ms)', config?.notificationIntervalMs)}
                 <label className="flex flex-col gap-1">Nearby track priority
