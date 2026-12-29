@@ -215,6 +215,40 @@ it('cannot dismiss an unacknowledged warning and reopens for each new warning', 
   expect(aircraftDisclosure({ ...acknowledged, warning: { ...acknowledged.warning, id: 'w2' } }, collapsed.state).expanded).toBe(true);
 });
 
+it('hides Acknowledge and allows collapse when acknowledgement is not required', () => {
+  const warning = { id: 'w1', severity: 'critical' as const, notification: 1, acknowledgementRequired: false };
+  const hazard = {
+    reason: 'aircraft-nearby', inhibited: true, mode: 'AUTO_OFF_AUTO_ON' as const,
+    airspace: 'POTENTIAL_HAZARD', radiusNm: 2 * 1609.344 / 1852, insideProtectedRadius: true, warning
+  };
+  const markup = renderToStaticMarkup(
+    <AircraftLockoutControl status={hazard} connected adminToken={null} send={jest.fn()} sound={muted} />
+  );
+  expect(markup).not.toContain('Acknowledge');
+  expect(markup).toContain('Aircraft within 2 mi, laser off');
+  const disclosure = aircraftDisclosure({ airspace: 'POTENTIAL_HAZARD', warning, pinned: false });
+  expect(disclosure.canCollapse).toBe(true);
+  const collapsed = aircraftDisclosure({ airspace: 'POTENTIAL_HAZARD', warning, pinned: false }, disclosure.state, 'collapse');
+  expect(collapsed.expanded).toBe(false);
+});
+
+it('still shows Acknowledge warning when acknowledgement is required', () => {
+  const markup = renderToStaticMarkup(<AircraftLockoutControl
+    status={{
+      reason: 'aircraft-nearby', inhibited: false, mode: 'WARNING_ONLY', airspace: 'POTENTIAL_HAZARD',
+      warning: { id: 'w1', severity: 'critical', notification: 1, acknowledgementRequired: true }
+    }}
+    connected adminToken={null} send={jest.fn()} sound={muted}
+  />);
+  expect(markup).toMatch(/<button[^>]*w-full[^>]*>Acknowledge warning<\/button>/);
+  const locked = aircraftDisclosure({
+    airspace: 'POTENTIAL_HAZARD',
+    warning: { id: 'w1', severity: 'critical', notification: 1, acknowledgementRequired: true },
+    pinned: false
+  }, undefined, 'collapse');
+  expect(locked).toMatchObject({ expanded: true, canCollapse: false });
+});
+
 it('renders the shared sound preference on a newly mounted control', () => {
   const markup = renderToStaticMarkup(<AircraftLockoutControl
     status={{ reason: 'feed-unavailable', inhibited: false, airspace: 'UNKNOWN' }}

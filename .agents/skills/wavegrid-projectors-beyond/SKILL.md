@@ -74,4 +74,4 @@ These are the server messages `{"type":"projector", "indices":[…], "control":{
 
 - The venue/Nu-Salt operator holds emission: interlock, E-stop in reach, beam termination, approved zones.
 - The first run of any change is done with BEYOND **laser output disabled**, checked in BEYOND's preview only.
-- Wavegrid deliberately does not expose Enable/DisableLaserOutput or BlackOut. Do not add them.
+- Wavegrid does not expose Enable/DisableLaserOutput or BlackOut as artist/operator commands. Aircraft inhibit is the exception: receivers send `DisableLaserOutput` on lockout and `EnableLaserOutput` on resume (only if WaveGrid disabled output), never `BlackOut`.

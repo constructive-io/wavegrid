@@ -5,7 +5,9 @@ import { createPortal } from 'react-dom';
 import { AircraftBasicsFields } from '@/components/aircraft-basics';
 import { AircraftSettingsDialog } from '@/components/aircraft-settings-dialog';
 import { AircraftStatusCard } from '@/components/aircraft-status-card';
-import { AircraftToolbarButton, showAircraftControl, useAircraftDisclosure } from '@/components/aircraft-status-disclosure';
+import {
+  AircraftToolbarButton, showAircraftControl, useAircraftDisclosure, warningNeedsAcknowledgement
+} from '@/components/aircraft-status-disclosure';
 import { IntegrationSecret, type IntegrationSecretStatus } from '@/components/integration-secret';
 import type { AircraftStatus } from '@/lib/socket-state';
 
@@ -384,13 +386,19 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
   const reporting = !!warning && report?.warningId === warning.id;
   const disclosure = useAircraftDisclosure({
     airspace: displayAirspace, warning,
+    // Pin while settings/details need space, or while live automation is holding output off
+    // (Confirm resume / laser-off status). Do not pin for the whole AUTO_OFF mode — that
+    // blocked collapse even after optional-ack warnings and clear airspace.
     pinned: settingsOpen || detailsOpen || reporting || sound.unavailable ||
-      !!(connected && (status?.configurationError || status?.auditUnavailable || controlsOutput))
+      !!(connected && (status?.configurationError || status?.auditUnavailable ||
+        (controlsOutput && status?.inhibited)))
   });
   const radius = connected && status?.radiusNm ? `${Number((status.radiusNm * MILES_PER_NM).toFixed(3))} mi` : undefined;
+  const laserOff = controlsOutput && !!status?.inhibited;
   const summary = monitoringPaused ? 'Monitoring paused — output inhibited' : quietWarningZone ? 'Monitoring' : airspace === 'CLEAR' ? 'Clear'
     : airspace === 'POTENTIAL_HAZARD' || airspace === 'AIRCRAFT_DETECTED'
-      ? radius && status?.insideProtectedRadius ? `Aircraft within ${radius}`
+      ? radius && status?.insideProtectedRadius
+        ? `Aircraft within ${radius}${laserOff ? ', laser off' : ''}`
         : radius ? (airspace === 'POTENTIAL_HAZARD' ? `Possible aircraft entry into ${radius} zone` : `Aircraft near ${radius} zone`)
           : LABELS[airspace]
       : airspace === 'UNKNOWN' ? 'No data — status unknown' : LABELS[airspace];
@@ -440,10 +448,10 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
         {warning && status?.falsePositiveReporting && <button type="button" aria-label="Report false positive" className={SECONDARY_ACTION}
           onClick={() => setReport({ warningId: warning.id, note: '' })}>Report</button>}
       </div>}
-      warningAction={warning && !warning.acknowledgedBy && <button type="button"
+      warningAction={warning && warningNeedsAcknowledgement(warning) && <button type="button"
         className={`mt-2 min-h-11 w-full rounded-xl px-3 text-base font-semibold text-slate-950 focus-visible:ring-2 focus-visible:ring-white ${tone === 'danger' ? 'bg-rose-300 hover:bg-rose-200' : 'bg-amber-200 hover:bg-amber-100'}`}
         onClick={() => send({ type: 'aircraft_acknowledge', warningId: warning.id })}>
-        {warning.acknowledgementRequired ? 'Acknowledge warning' : 'Acknowledge'}
+        Acknowledge warning
       </button>}>
       {warning?.acknowledgedBy && <p className="mt-2 text-sm text-slate-300">Acknowledged by {warning.acknowledgedBy}</p>}
       {connected && status && controlsOutput && !monitoringPaused && <button type="button" className={SECONDARY_ACTION}

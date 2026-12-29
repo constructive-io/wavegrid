@@ -26,6 +26,7 @@ export {
   createRoutedOutput,
   DEBUG_OSC,
   encodeBeyondCueMessage,
+  encodeBeyondLaserOutputMessage,
   encodeBeyondMessages,
   encodeBeyondMuteMessages,
   encodeBeyondProjectorMessages,
