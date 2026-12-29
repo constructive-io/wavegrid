@@ -23,16 +23,23 @@ export function keepAircraftSettingsOpen(open: boolean, status: AircraftStatus |
   return open && (!status || showAircraftControl(status, connected));
 }
 
+/** When acknowledgment is not required, treat the warning as already acknowledged for UI gating. */
+export function warningNeedsAcknowledgement(warning: NonNullable<AircraftStatus['warning']>): boolean {
+  return warning.acknowledgementRequired === true && !warning.acknowledgedBy;
+}
+
 export function aircraftDisclosure(input: DisclosureInput, previous?: DisclosureState, action?: 'expand' | 'collapse') {
   const { airspace, warning, pinned } = input;
   const warningId = warning?.id;
   const calm = airspace === 'CLEAR' || airspace === 'DISABLED';
-  const canCollapse = !pinned && (warning ? !!warning.acknowledgedBy : airspace !== 'UNKNOWN');
+  const awaitingAck = !!warning && warningNeedsAcknowledgement(warning);
+  const canCollapse = !pinned && (warning ? !awaitingAck : airspace !== 'UNKNOWN');
   let state = previous?.airspace === airspace && previous.warningId === warningId
     ? previous : { airspace, warningId, manuallyOpen: previous?.manuallyOpen ?? false, dismissed: false };
   if (action === 'expand') state = { ...state, manuallyOpen: true, dismissed: false };
   if (action === 'collapse' && canCollapse) state = { ...state, manuallyOpen: false, dismissed: true };
-  const expanded = !canCollapse || state.manuallyOpen || ((!calm || !!warning) && !state.dismissed);
+  // Unacknowledged required warnings keep the card open; optional-ack warnings do not.
+  const expanded = !canCollapse || state.manuallyOpen || ((!calm || awaitingAck) && !state.dismissed);
   return { state, expanded, canCollapse };
 }
 

@@ -1,4 +1,4 @@
-import { Server as OscServer } from 'node-osc';
+import { Client, Server as OscServer } from 'node-osc';
 import { CannonState } from '../src/osc-adapters';
 
 import {
@@ -9,11 +9,26 @@ import {
   encodeFB4Messages,
   createRoutedOutput,
   encodeBeyondCueMessage,
+  encodeBeyondLaserOutputMessage,
   encodeBeyondMuteMessages,
   encodeBeyondProjectorMessages,
   RoutedOscOutput,
 } from '../src/osc-adapters';
 import { hsbToRgb255 } from '../src/color';
+
+/**
+ * Force send failures even when the environment sinkholes `.invalid` to a
+ * synthetic A record (UDP would otherwise "succeed").
+ */
+function mockOscSendFailure(host: string): jest.SpyInstance {
+  const err = Object.assign(new Error(`getaddrinfo ENOTFOUND ${host}`), {
+    code: 'ENOTFOUND', hostname: host
+  }) as NodeJS.ErrnoException;
+  return jest.spyOn(Client.prototype, 'send').mockImplementation(function (this: Client) {
+    this.emit('error', err);
+    return Promise.reject(err);
+  });
+}
 
 function makeGrid(h = 220, s = 90, b = 80): CannonState[] {
   return Array.from({ length: 49 }, () => ({ h, s, b }));
@@ -470,6 +485,17 @@ describe('encodeBeyondCueMessage', () => {
   });
 });
 
+describe('encodeBeyondLaserOutputMessage', () => {
+  it('encodes DisableLaserOutput and EnableLaserOutput with no arguments', () => {
+    expect(encodeBeyondLaserOutputMessage(false)).toEqual({
+      address: '/beyond/general/DisableLaserOutput', value: [], ints: true
+    });
+    expect(encodeBeyondLaserOutputMessage(true)).toEqual({
+      address: '/beyond/general/EnableLaserOutput', value: [], ints: true
+    });
+  });
+});
+
 describe('encodeBeyondMuteMessages', () => {
   it('mutes and unmutes each mapped zone with float 1/0 and never emits toggle 2', () => {
     expect(encodeBeyondMuteMessages({ 0: 1, 2: 3, 1: 1 }, true)).toEqual([
@@ -491,7 +517,7 @@ describe('encodeBeyondMuteMessages', () => {
 });
 
 describe('BeyondOscOutput aircraft inhibit', () => {
-  it('mutes without StopAllNow, restores livecontrol before unmute, and ignores blackout for restore', async () => {
+  it('disables laser output and mutes on inhibit, restores then enables once on resume', async () => {
     const port = nextPort();
     const mock = await createMockOscReceiver(port);
     const output = new BeyondOscOutput({
@@ -508,23 +534,91 @@ describe('BeyondOscOutput aircraft inhibit', () => {
       output.blackout([{ h: 0, s: 0, b: 0 }]);
       await output.flush();
       await new Promise(resolve => setTimeout(resolve, 40));
-      expect(mock.packets.some(p => p.address === '/beyond/general/StopAllNow')).toBe(false);
+      const disableIdx = mock.packets.findIndex(p => p.address === '/beyond/general/DisableLaserOutput');
+      expect(disableIdx).toBeGreaterThan(-1);
+      expect(mock.packets[disableIdx].args).toEqual([]);
       expect(mock.packets.filter(p => p.address === '/beyond/zone/2/mute').map(p => p.args)).toEqual([[1]]);
+      expect(mock.packets.some(p => p.address === '/beyond/general/StopAllNow')).toBe(false);
+      expect(mock.packets.some(p => p.address === '/beyond/general/BlackOut')).toBe(false);
+      expect(mock.packets.some(p => p.address === '/beyond/general/EnableLaserOutput')).toBe(false);
+      mock.packets.length = 0;
+
+      // Periodic re-send while inhibited (after the 1 s throttle).
+      await new Promise(resolve => setTimeout(resolve, 1100));
+      output.blackout([{ h: 0, s: 0, b: 0 }]);
+      await output.flush();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      expect(mock.packets.filter(p => p.address === '/beyond/general/DisableLaserOutput').length).toBeGreaterThanOrEqual(1);
+      expect(mock.packets.some(p => p.address === '/beyond/general/EnableLaserOutput')).toBe(false);
       mock.packets.length = 0;
 
       output.setAircraftInhibit(false);
       await output.flush();
       await new Promise(resolve => setTimeout(resolve, 40));
       const muteIdx = mock.packets.findIndex(p => p.address === '/beyond/zone/2/mute');
+      const enableIdx = mock.packets.findIndex(p => p.address === '/beyond/general/EnableLaserOutput');
       expect(muteIdx).toBeGreaterThan(-1);
       expect(mock.packets[muteIdx].args).toEqual([0]);
+      expect(enableIdx).toBeGreaterThan(-1);
+      expect(mock.packets[enableIdx].args).toEqual([]);
+      expect(mock.packets.filter(p => p.address === '/beyond/general/EnableLaserOutput')).toHaveLength(1);
       const brightBeforeUnmute = mock.packets.findIndex(p =>
         p.address === '/beyond/zone/2/livecontrol/Brightness' && p.args[0] === 80);
       expect(brightBeforeUnmute).toBeGreaterThan(-1);
       expect(brightBeforeUnmute).toBeLessThan(muteIdx);
+      expect(muteIdx).toBeLessThan(enableIdx);
       expect(mock.packets.every(p => !(p.address.endsWith('/mute') && p.args[0] === 2))).toBe(true);
+      expect(mock.packets.some(p => p.address === '/beyond/general/BlackOut')).toBe(false);
+      expect(mock.packets.some(p => p.address === '/beyond/general/StopAllNow')).toBe(false);
     } finally {
       output.close();
+      await mock.close();
+    }
+  });
+
+  it('does not EnableLaserOutput on resume when WaveGrid never disabled output', async () => {
+    const port = nextPort();
+    const mock = await createMockOscReceiver(port);
+    const output = new BeyondOscOutput({
+      host: '127.0.0.1', port, projectorMap: { 0: 0 }, sendEveryNFrames: 1
+    });
+    try {
+      output.connect();
+      output.send(makeSingleGrid(0, 0, 100, 50));
+      await output.flush();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      mock.packets.length = 0;
+
+      // Resume without a prior inhibit — no Enable (and no mute churn).
+      output.setAircraftInhibit(false);
+      await output.flush();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      expect(mock.packets.some(p => p.address === '/beyond/general/EnableLaserOutput')).toBe(false);
+      expect(mock.packets.some(p => p.address === '/beyond/general/DisableLaserOutput')).toBe(false);
+    } finally {
+      output.close();
+      await mock.close();
+    }
+  });
+
+  it('leaves laser output disabled on close after inhibit', async () => {
+    const port = nextPort();
+    const mock = await createMockOscReceiver(port);
+    const output = new BeyondOscOutput({
+      host: '127.0.0.1', port, projectorMap: { 0: 0 }, sendEveryNFrames: 1
+    });
+    try {
+      output.connect();
+      output.setAircraftInhibit(true);
+      await output.flush();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      expect(mock.packets.some(p => p.address === '/beyond/general/DisableLaserOutput')).toBe(true);
+      mock.packets.length = 0;
+      output.close();
+      await new Promise(resolve => setTimeout(resolve, 40));
+      expect(mock.packets.some(p => p.address === '/beyond/general/EnableLaserOutput')).toBe(false);
+      expect(mock.packets.some(p => p.address === '/beyond/zone/0/mute' && p.args[0] === 0)).toBe(false);
+    } finally {
       await mock.close();
     }
   });
@@ -550,44 +644,50 @@ describe('RoutedOscOutput projector controls', () => {
 
 describe('unreachable OSC targets', () => {
   it('logs a send to an unresolvable host once instead of crashing', async () => {
+    const host = 'wavegrid-placeholder-host.invalid';
+    const send = mockOscSendFailure(host);
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const unhandled = jest.fn();
     process.on('unhandledRejection', unhandled);
-    const adapter = new BeyondOscOutput({
-      host: 'wavegrid-placeholder-host.invalid',
-      port: nextPort(),
-      projectorMap: { 0: 0 },
-      sendEveryNFrames: 1
-    });
-    adapter.connect();
-    adapter.send(makeSingleGrid(0, 0, 100, 100));
-    adapter.send(makeSingleGrid(0, 120, 100, 100));
-    await adapter.flush(10000);
-    await new Promise((r) => setImmediate(r));
-    adapter.close();
-    process.off('unhandledRejection', unhandled);
-    expect(unhandled).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0][0]).toContain('wavegrid-placeholder-host.invalid');
-    warn.mockRestore();
+    try {
+      const adapter = new BeyondOscOutput({
+        host, port: nextPort(), projectorMap: { 0: 0 }, sendEveryNFrames: 1
+      });
+      adapter.connect();
+      adapter.send(makeSingleGrid(0, 0, 100, 100));
+      adapter.send(makeSingleGrid(0, 120, 100, 100));
+      await adapter.flush(10000);
+      await new Promise((r) => setImmediate(r));
+      adapter.close();
+      expect(unhandled).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toContain(host);
+    } finally {
+      process.off('unhandledRejection', unhandled);
+      warn.mockRestore();
+      send.mockRestore();
+    }
   });
 
   it('reports every failed send to onSendError', async () => {
+    const host = 'wavegrid-placeholder-host.invalid';
+    const send = mockOscSendFailure(host);
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const errors: Error[] = [];
-    const adapter = new FB4OscOutput({
-      host: 'wavegrid-placeholder-host.invalid',
-      port: nextPort(),
-      serialMap: { 0: '12345' },
-      sendEveryNFrames: 1,
-      onSendError: (err) => errors.push(err)
-    });
-    adapter.connect();
-    adapter.send(makeSingleGrid(0, 0, 100, 100));
-    expect(await adapter.flush(10000)).toBe(true);
-    adapter.close();
-    expect(errors.length).toBeGreaterThan(0);
-    expect(errors[0]).toBeInstanceOf(Error);
-    warn.mockRestore();
+    try {
+      const adapter = new FB4OscOutput({
+        host, port: nextPort(), serialMap: { 0: '12345' }, sendEveryNFrames: 1,
+        onSendError: (err) => errors.push(err)
+      });
+      adapter.connect();
+      adapter.send(makeSingleGrid(0, 0, 100, 100));
+      expect(await adapter.flush(10000)).toBe(true);
+      adapter.close();
+      expect(errors.length).toBeGreaterThan(0);
+      expect(errors[0]).toBeInstanceOf(Error);
+    } finally {
+      warn.mockRestore();
+      send.mockRestore();
+    }
   });
 });

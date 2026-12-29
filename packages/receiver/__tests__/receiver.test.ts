@@ -133,7 +133,7 @@ describe('Receiver', () => {
     }
   });
 
-  it('mutes on inhibit, unmutes when idle after a valid permit, and stays muted on shutdown', async () => {
+  it('inhibits on lockout, resumes after a valid permit, and stays inhibited on shutdown', async () => {
     jest.useFakeTimers();
     const input = new WebSocketInput({ url: 'ws://example.com:9999' });
     jest.spyOn(input, 'connect').mockImplementation(() => {});
@@ -153,24 +153,39 @@ describe('Receiver', () => {
     const sign = createPermitSigner(keys.privateKey);
     receiver.start();
     try {
+      // Lockout: adapter disables laser output + mutes (see osc BeyondOscOutput tests).
       expect(output.setAircraftInhibit).toHaveBeenCalledWith(true);
+      expect(output.blackout).toHaveBeenCalled();
       expect(output.sendCue).not.toHaveBeenCalled();
+      expect(output.sendCue).not.toHaveBeenCalledWith({ stopAllNow: true });
+      // Zero frames continue while inhibited.
+      const blackoutsAfterStart = output.blackout.mock.calls.length;
+      jest.advanceTimersByTime(500);
+      expect(output.blackout.mock.calls.length).toBeGreaterThan(blackoutsAfterStart);
+      expect(output.setAircraftInhibit).toHaveBeenCalledTimes(1);
+
       input.emit('connected');
-      // Still idle — no visual command — but a valid permit must unmute BEYOND cues.
+      // Still idle — no visual command — but a valid permit must resume (unmute + EnableLaserOutput).
       input.emit('command', sign({
         ...requests.mock.lastCall?.[0] as AircraftPermitRequest, allowed: true, ttlMs: 1500
       }));
       jest.advanceTimersByTime(20);
       expect(output.setAircraftInhibit).toHaveBeenLastCalledWith(false);
+      expect(output.setAircraftInhibit).toHaveBeenCalledTimes(2);
       expect(output.send).not.toHaveBeenCalled();
       output.setAircraftInhibit.mockClear();
-      // Explicit stop commands still use StopAllNow.
+      output.blackout.mockClear();
+      // Explicit stop commands still use StopAllNow; aircraft path never does.
       input.emit('command', { type: 'command', action: 'projector_cue', command: { stopAllNow: true } });
       expect(output.sendCue).toHaveBeenCalledWith({ stopAllNow: true });
     } finally {
+      // Shutdown leaves output disabled (inhibit true, no resume).
       await receiver.stop();
       expect(output.setAircraftInhibit).toHaveBeenCalledWith(true);
       expect(output.setAircraftInhibit).not.toHaveBeenCalledWith(false);
+      expect(output.sendCue).not.toHaveBeenCalledWith(
+        expect.objectContaining({ blackOut: expect.anything() })
+      );
       jest.useRealTimers();
     }
   });

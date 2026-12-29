@@ -80,9 +80,11 @@ export interface OutputAdapter {
   sendProjector?(controls: Record<number, ProjectorControl>): void;
   sendCue?(command: ProjectorCueCommand): void;
   /**
-   * Aircraft inhibit for BEYOND: mute mapped zones without stopping cues.
-   * `true` sends `/beyond/zone/<n>/mute` float `1`; `false` restores the last
-   * non-blackout livecontrol values then unmutes with float `0` (never `2`).
+   * Aircraft inhibit for BEYOND: disable laser output and mute mapped zones
+   * without stopping cues (`StopAllNow` / `BlackOut` are never used here).
+   * `true` sends `/beyond/general/DisableLaserOutput` plus zone mute float `1`;
+   * `false` restores livecontrol, unmutes (float `0`), then enables laser output
+   * only if this adapter disabled it during the inhibit.
    */
   setAircraftInhibit?(inhibited: boolean): void;
   /** Resolve `true` once every send issued so far has gone out or failed, `false` if `timeoutMs` passed first. */
@@ -317,6 +319,18 @@ export function encodeBeyondCueMessage(command: ProjectorCueCommand): OscMessage
 }
 
 /**
+ * Encode BEYOND laser-output enable/disable for aircraft inhibit.
+ * No arguments. Never use `/beyond/general/BlackOut` here — it breaks cue resume.
+ */
+export function encodeBeyondLaserOutputMessage(enable: boolean): OscMessage {
+  return {
+    address: enable ? '/beyond/general/EnableLaserOutput' : '/beyond/general/DisableLaserOutput',
+    value: [],
+    ints: true
+  };
+}
+
+/**
  * Encode zone mute/unmute for aircraft inhibit.
  * Pangolin: float `1` mutes, float `0` unmutes. Never send `2` (toggle).
  */
@@ -333,6 +347,16 @@ export function encodeBeyondMuteMessages(
   }));
 }
 
+/** Sorted unique BEYOND zones covered by a projector map (+ optional direct-cal extras). */
+function beyondMuteZones(projectorMap: Record<number, number>, extraZones = 0): number[] {
+  const zones = new Set<number>(Object.values(projectorMap));
+  for (let zone = 0; zone < extraZones; zone++) zones.add(zone);
+  return [...zones].sort((a, b) => a - b);
+}
+
+/** Re-send DisableLaserOutput at most this often while inhibited (UDP may drop). */
+const AIRCRAFT_DISABLE_RESEND_MS = 1000;
+
 export class BeyondOscOutput implements OutputAdapter {
   private client: Client | null = null;
   private config: BeyondOscConfig;
@@ -343,6 +367,9 @@ export class BeyondOscOutput implements OutputAdapter {
   private restorableGrid: CannonState[] | undefined;
   private lastProjectorControls: Record<number, ProjectorControl> = {};
   private aircraftInhibited = false;
+  /** True only after this adapter sent DisableLaserOutput for the current inhibit. */
+  private laserOutputDisabledByUs = false;
+  private lastDisableLaserAt = 0;
   private wasDirectCalibration = false;
 
   constructor(config: BeyondOscConfig) {
@@ -362,18 +389,24 @@ export class BeyondOscOutput implements OutputAdapter {
 
   blackout(grid: CannonState[]): void {
     // Blackout frames blank output but must not replace restorable livecontrol.
+    if (this.aircraftInhibited) this.sendDisableLaserOutput(true);
     this.sendFrame(grid, this.config.directCalibrationZoneCount !== undefined, true);
   }
 
   /**
-   * Mute mapped zones on inhibit; restore last livecontrol then unmute on release.
-   * Does not stop cues (`StopAllNow` remains for explicit projector_cue stops).
+   * Disable laser output and mute mapped zones on inhibit; on release restore
+   * livecontrol, unmute, then EnableLaserOutput only if we disabled it.
+   * Does not stop cues (`StopAllNow` / `BlackOut` remain unused for aircraft).
    */
   setAircraftInhibit(inhibited: boolean): void {
     if (!this.client || inhibited === this.aircraftInhibited) return;
     this.aircraftInhibited = inhibited;
     if (inhibited) {
+      this.sendDisableLaserOutput(false);
+      this.laserOutputDisabledByUs = true;
       this.sendMute(true);
+      const zones = beyondMuteZones(this.config.projectorMap, this.config.directCalibrationZoneCount ?? 0);
+      console.log(`  aircraft inhibit: sent DisableLaserOutput + zone ${zones.join(',')} mute`);
       return;
     }
     if (this.restorableGrid) this.sendFrame(this.restorableGrid, false, true);
@@ -382,6 +415,27 @@ export class BeyondOscOutput implements OutputAdapter {
       for (const msg of messages) sendOsc(this.client, msg);
     }
     this.sendMute(false);
+    if (this.laserOutputDisabledByUs) {
+      this.sendEnableLaserOutput();
+      this.laserOutputDisabledByUs = false;
+      console.log('  aircraft resume: restored livecontrol, unmuted, sent EnableLaserOutput');
+    } else {
+      console.log('  aircraft resume: restored livecontrol and unmuted (laser output left unchanged)');
+    }
+  }
+
+  private sendDisableLaserOutput(periodic: boolean): void {
+    if (!this.client) return;
+    const now = Date.now();
+    if (periodic && now - this.lastDisableLaserAt < AIRCRAFT_DISABLE_RESEND_MS) return;
+    this.lastDisableLaserAt = now;
+    sendOsc(this.client, encodeBeyondLaserOutputMessage(false));
+    if (periodic) console.log('  aircraft inhibit: re-sent DisableLaserOutput');
+  }
+
+  private sendEnableLaserOutput(): void {
+    if (!this.client) return;
+    sendOsc(this.client, encodeBeyondLaserOutputMessage(true));
   }
 
   private sendMute(muted: boolean): void {

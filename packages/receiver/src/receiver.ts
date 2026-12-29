@@ -187,8 +187,9 @@ export class Receiver {
 
   /**
    * Blank output for aircraft inhibit without stopping BEYOND cues.
-   * Mutes mapped zones once, then keeps sending zero frames every 250 ms.
-   * Shutdown leaves zones muted (does not unmute).
+   * Asks the OSC adapter to disable laser output and mute mapped zones once,
+   * then keeps sending zero frames every 250 ms (adapter also re-sends Disable).
+   * Shutdown leaves output disabled and zones muted (does not enable/unmute).
    */
   private sendAircraftBlackout(): void {
     const now = performance.now();
