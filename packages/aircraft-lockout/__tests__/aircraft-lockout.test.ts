@@ -283,7 +283,8 @@ it('skips key-requiring adapters without credentials and passes through retry hi
   expect(createProvider({ id: 'opensky' }, { openSkyClientId: 'fixture' })).toBeUndefined();
   const fetcher = jest.fn(async () => new Response(null, { status: 429, headers: { 'Retry-After': '10' } }));
   const get = createProvider({ id: 'adsb-lol' }, { adsbLolApiKey: 'fixture' }, fetcher, () => epoch)!;
-  await expect(get(config.site, 2, new AbortController().signal)).rejects.toEqual(new ProviderRateLimit(epoch + 10_000));
+  await expect(get(config.site, 2, new AbortController().signal)).rejects.toBeInstanceOf(ProviderRateLimit);
+  await expect(get(config.site, 2, new AbortController().signal)).rejects.toMatchObject({ retryAtMs: epoch + 10_000, httpStatus: 429 });
   expect(fetcher).toHaveBeenCalledWith('https://api.adsb.lol/v2/point/0/0/2',
     expect.objectContaining({ headers: { 'x-api-key': 'fixture' }, redirect: 'error' }));
 });
@@ -308,7 +309,9 @@ it('publishes unavailable without a provider key, never broadcasts permits, and 
   jest.useFakeTimers();
   try {
     const publish = jest.fn();
-    const extension = aircraftExtension({ ...config, providers: [{ id: 'adsb-lol' }] }, jest.fn());
+    const extension = aircraftExtension({
+      ...config, providers: [{ id: 'adsb-lol' }], implicitFallback: false
+    }, jest.fn());
     const hooks = extension.extension.setup({ getProject: (): null => null, publish });
     hooks.start?.();
     expect(publish).toHaveBeenCalledWith('operator', expect.objectContaining({
@@ -375,7 +378,7 @@ it('aborts in-flight polling and restarts immediately without reviving the old p
   const publish = jest.fn();
   const registration = aircraftExtension({
     ...config, enabled: false, providers: [{ id: 'adsb-fi' }]
-  }, jest.fn());
+  }, jest.fn(), { random: () => 0.5 });
   const hooks = registration.extension.setup({ publish } as never);
   try {
     hooks.start?.();
@@ -392,6 +395,7 @@ it('aborts in-flight polling and restarts immediately without reviving the old p
     const clearResponse = () => new Response(JSON.stringify({ ac: [], now: Date.now() }));
     responses[0](clearResponse());
     responses[1](clearResponse());
+    // Jitter is pinned at 1.0 via random: () => 0.5; advance a full poll interval.
     await jest.advanceTimersByTimeAsync(config.pollIntervalMs);
     expect(fetch).toHaveBeenCalledTimes(3);
     responses[2](clearResponse());

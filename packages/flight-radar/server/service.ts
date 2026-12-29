@@ -197,14 +197,14 @@ export class RadarService {
       );
       if (!provider) throw new Error('Missing credentials');
       this.liveRequests++;
-      const snapshot = await provider(
+      const result = await provider(
         { lat: this.config.lat, lon: this.config.lon },
         this.config.searchRadiusNm,
         request.signal
       );
       if (revision !== this.revision) return;
-      this.snapshot = snapshot;
-      this.engine.update('adsb-lol', snapshot);
+      this.snapshot = result.snapshot;
+      this.engine.update('adsb-lol', result.snapshot);
       this.error = undefined;
       this.lastPollAtMs = this.clock();
       this.nextPollAtMs = this.lastPollAtMs + this.config.pollSeconds * 1000;

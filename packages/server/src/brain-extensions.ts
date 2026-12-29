@@ -41,9 +41,15 @@ export function loadBrainExtensions(
   const policy = resolved.config.aircraftLockout;
   const startupLivePolicy = liveAircraftPolicyId(policy);
   const aircraftProject = ctx.getProject();
+  const aircraftStateDir = process.env.WG_STATE_DIR ??
+    (aircraftProject?.project ? aircraftProject.store.stateDir(aircraftProject.project) : undefined);
   const aircraft = aircraftExtension<ReturnType<typeof openStore>>(policy, status => {
+    const usage = status.feedUsage?.find(entry => entry.active) ?? status.feedUsage?.[0];
     console.log(`  ◈ ${new Date().toISOString()} Aircraft safety [${aircraftProject?.project ?? 'local'}]: ${status.airspace}` +
-        (status.source ? ` (${status.source}, snapshot ${status.lastSnapshotAtMs ?? 'unknown'})` : '') +
+        (status.feedPaused ? ' · feed paused' : '') +
+        (status.feedNotice ? ` · ${status.feedNotice}` : status.source ? ` (${status.source}, snapshot ${status.lastSnapshotAtMs ?? 'unknown'})` : '') +
+        (usage?.remaining !== undefined && usage.dailyLimit !== undefined
+          ? ` · ${usage.id} ${usage.remaining}/${usage.dailyLimit} left` : '') +
         (status.configurationError ? ` · ${status.configurationError}` : '') +
         (status.configuredMode && status.configuredMode !== status.mode ? ` · ${status.configuredMode} is replay only` : '') +
         (status.auditUnavailable ? ' · Audit write failed; check logs directory' : ''));
@@ -52,17 +58,16 @@ export function loadBrainExtensions(
       let signPermit;
       try {
         // A configured key file wins; otherwise the brain keeps its own pair beside its state.
-        const stateDir = process.env.WG_STATE_DIR ??
-            (aircraftProject?.project ? aircraftProject.store.stateDir(aircraftProject.project) : undefined);
         signPermit = loadPermitSigner(process.env[AIRCRAFT_PRIVATE_KEY_FILE] ??
-            (stateDir ? ensurePermitKeys(stateDir).privateKey : ''));
+            (aircraftStateDir ? ensurePermitKeys(aircraftStateDir).privateKey : ''));
       } catch {
         console.warn(`  ⚠ Aircraft permits unavailable: configure an Ed25519 private key via ${AIRCRAFT_PRIVATE_KEY_FILE}`);
       }
       return createAircraftInterlock(id, config, audit, packet => ctx.publish('receiver', packet), signPermit);
     },
     audit: event => appendAircraftAudit(aircraftProject?.store ?? openStore(), aircraftProject?.project, event),
-    readSecrets: () => aircraftSecrets(aircraftProject?.store, aircraftProject?.project).secrets
+    readSecrets: () => aircraftSecrets(aircraftProject?.store, aircraftProject?.project).secrets,
+    stateDir: aircraftStateDir
   });
   const host = createBrainExtensionHost<WebSocket, ReturnType<typeof openStore>>([
     stationExtension(resolved.config.stations, resolved.layout, resolveLayout, bindings),

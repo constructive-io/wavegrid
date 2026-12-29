@@ -31,8 +31,14 @@ export function pollSeconds(value: string, unit: PollUnit): string {
 
 export const PROVIDER_INFO: Record<ProviderId, { label: string; note: string }> = {
   readsb: { label: 'Local receiver (readsb)', note: 'An ADS-B receiver on the brain. No key, no quota.' },
-  'adsb-lol': { label: 'adsb.lol', note: 'Needs an API key. The free key allows 1,000 requests a day.' },
-  'adsb-fi': { label: 'adsb.fi', note: 'No key. Public access is for personal, non-commercial use.' },
+  'adsb-lol': {
+    label: 'adsb.lol',
+    note: 'Needs a sponsor API key for commercial use (tower 7,200/day or approach 18,000/day). Free/feeder keys are personal/non-commercial only.'
+  },
+  'adsb-fi': {
+    label: 'adsb.fi (emergency fallback)',
+    note: 'Keyless emergency failover only. Public access is personal/non-commercial — disable with implicitFallback: false for commercial shows that have another licensed backup.'
+  },
   opensky: { label: 'OpenSky', note: 'Needs a client ID and secret, and a licence for live or commercial use.' }
 };
 

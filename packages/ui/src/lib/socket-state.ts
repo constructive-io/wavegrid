@@ -75,12 +75,28 @@ export interface Look {
 
 type WarningFlash = Required<NonNullable<NonNullable<WavegridConfig['aircraftLockout']>['warningFlash']>>;
 
+export interface AircraftFeedUsage {
+  id: string;
+  health: string;
+  untilMs?: number;
+  requestsToday: number;
+  dailyLimit?: number;
+  remaining?: number;
+  resetAtMs?: number;
+  pollIntervalMs: number;
+  pacedPollIntervalMs?: number;
+  budgetMode: string;
+  projection?: string;
+  budgetWarning?: string;
+  active: boolean;
+}
+
 export interface AircraftStatus {
   reason: string;
   inhibited: boolean;
   source?: string;
   lastSnapshotAtMs?: number;
-  providers?: { id: string; health: string }[];
+  providers?: { id: string; health: string; untilMs?: number }[];
   airspace?: string;
   radiusNm?: number;
   warningFlash?: WarningFlash;
@@ -92,6 +108,13 @@ export interface AircraftStatus {
   auditUnavailable?: boolean;
   falsePositiveReporting?: boolean;
   missingTrackIds?: string[];
+  feedPaused?: boolean;
+  primaryProvider?: string;
+  activeProvider?: string;
+  feedNotice?: string;
+  budgetWarning?: string;
+  feedUsage?: AircraftFeedUsage[];
+  failover?: { active: boolean; primary: string; backup: string; reason?: string; untilMs?: number };
   warning?: {
     id: string;
     severity: 'advisory' | 'warning' | 'critical';
@@ -112,15 +135,44 @@ function readWarningFlash(value: unknown): WarningFlash | undefined {
   }
 }
 
+function readFeedUsage(value: unknown): AircraftFeedUsage[] | undefined {
+  if (!Array.isArray(value)) return;
+  const rows = value.flatMap(entry => {
+    if (!entry || typeof entry !== 'object') return [];
+    const row = entry as Record<string, unknown>;
+    if (typeof row.id !== 'string' || typeof row.health !== 'string' || typeof row.requestsToday !== 'number' ||
+      typeof row.pollIntervalMs !== 'number' || typeof row.budgetMode !== 'string' || typeof row.active !== 'boolean') {
+      return [];
+    }
+    const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+    return [{
+      id: row.id, health: row.health, requestsToday: row.requestsToday, pollIntervalMs: row.pollIntervalMs,
+      budgetMode: row.budgetMode, active: row.active,
+      untilMs: num(row.untilMs), dailyLimit: num(row.dailyLimit), remaining: num(row.remaining),
+      resetAtMs: num(row.resetAtMs), pacedPollIntervalMs: num(row.pacedPollIntervalMs),
+      projection: typeof row.projection === 'string' ? row.projection : undefined,
+      budgetWarning: typeof row.budgetWarning === 'string' ? row.budgetWarning : undefined
+    }];
+  });
+  return rows.length ? rows : undefined;
+}
+
 function aircraftStatus(value: unknown): AircraftStatus | undefined {
   if (!value || typeof value !== 'object') return;
   const data = value as Record<string, unknown>;
   if (typeof data.reason !== 'string' || typeof data.inhibited !== 'boolean') return;
-  const providers = Array.isArray(data.providers) ? data.providers.flatMap(provider =>
-    provider && typeof provider.id === 'string' && typeof provider.health === 'string'
-      ? [{ id: provider.id, health: provider.health }] : []) : undefined;
+  const providers = Array.isArray(data.providers) ? data.providers.flatMap(provider => {
+    if (!provider || typeof provider !== 'object') return [];
+    const row = provider as Record<string, unknown>;
+    if (typeof row.id !== 'string' || typeof row.health !== 'string') return [];
+    return [{
+      id: row.id, health: row.health,
+      ...(typeof row.untilMs === 'number' && Number.isFinite(row.untilMs) ? { untilMs: row.untilMs } : {})
+    }];
+  }) : undefined;
   const warning = data.warning as Record<string, unknown> | undefined;
   const text = (value: unknown) => typeof value === 'string' ? value : undefined;
+  const failover = data.failover && typeof data.failover === 'object' ? data.failover as Record<string, unknown> : undefined;
   return {
     reason: data.reason, inhibited: data.inhibited,
     source: typeof data.source === 'string' ? data.source : undefined,
@@ -136,6 +188,18 @@ function aircraftStatus(value: unknown): AircraftStatus | undefined {
     configurationError: text(data.configurationError),
     auditUnavailable: data.auditUnavailable === true,
     falsePositiveReporting: data.falsePositiveReporting === true,
+    feedPaused: data.feedPaused === true || data.reason === 'monitoring-paused',
+    primaryProvider: text(data.primaryProvider),
+    activeProvider: text(data.activeProvider) ?? text(data.source),
+    feedNotice: text(data.feedNotice),
+    budgetWarning: text(data.budgetWarning),
+    feedUsage: readFeedUsage(data.feedUsage),
+    failover: failover && failover.active === true && typeof failover.primary === 'string' && typeof failover.backup === 'string'
+      ? {
+        active: true, primary: failover.primary, backup: failover.backup,
+        reason: text(failover.reason),
+        untilMs: typeof failover.untilMs === 'number' && Number.isFinite(failover.untilMs) ? failover.untilMs : undefined
+      } : undefined,
     missingTrackIds: Array.isArray(data.missingTrackIds)
       ? data.missingTrackIds.filter((id): id is string => typeof id === 'string') : undefined,
     warning: warning && typeof warning.id === 'string' &&

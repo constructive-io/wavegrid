@@ -9,8 +9,12 @@ export interface RequestLimits {
   perHour: number;
 }
 
-/** adsb.lol's free key, the one remote provider whose limits are documented here. */
-export const ADSB_LOL_FREE: RequestLimits = { perDay: 1000, perHour: 300 };
+/** adsb.lol tower sponsor plan (commercial). Free/feeder keys are personal/non-commercial only. */
+export const ADSB_LOL_TOWER: RequestLimits = { perDay: 7_200, perHour: 0 };
+/** adsb.lol approach sponsor plan (commercial). */
+export const ADSB_LOL_APPROACH: RequestLimits = { perDay: 18_000, perHour: 0 };
+/** @deprecated Use ADSB_LOL_TOWER — free keys are not licensed for commercial shows. */
+export const ADSB_LOL_FREE: RequestLimits = ADSB_LOL_TOWER;
 
 /** Providers that spend a remote quota. `readsb` reads the brain's own receiver. */
 export const REMOTE_PROVIDERS = ['adsb-lol', 'adsb-fi', 'opensky'];

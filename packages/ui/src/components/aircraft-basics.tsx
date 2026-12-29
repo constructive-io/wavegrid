@@ -22,8 +22,8 @@ export function AircraftMonitoringSwitch({ checked, disabled, onChange }: {
   return (
     <label className="flex min-h-14 cursor-pointer items-center justify-between gap-4 rounded-2xl bg-white/[0.05] px-4 py-2 has-disabled:opacity-55">
       <span className="min-w-0">
-        <span id={id} className="block text-base font-semibold">Monitor aircraft</span>
-        <span className="block text-sm opacity-75">Off stops all aircraft feed polling.</span>
+        <span id={id} className="block text-base font-semibold">Aircraft feed</span>
+        <span className="block text-sm opacity-75">Off pauses every provider request. Lasers stay off while paused; WaveGrid itself keeps running.</span>
       </span>
       <span className="relative flex h-11 min-w-13 items-center">
         <input type="checkbox" role="switch" aria-labelledby={id} checked={checked} disabled={disabled}

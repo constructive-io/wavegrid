@@ -1,6 +1,19 @@
+export type AircraftBudgetMode = 'off' | 'pace';
+
+export type AircraftProviderId = 'readsb' | 'adsb-lol' | 'adsb-fi' | 'opensky';
+
+export interface AircraftProviderBudget {
+  /** Soft/hard daily request cap when headers are missing, or a cap below the real limit. */
+  dailyRequestLimit?: number;
+  /** Requests to keep unused until reset. Defaults to ~5% of the daily limit. */
+  reserveRequests?: number;
+  /** `pace` lengthens the poll interval to stretch remaining budget until reset. */
+  budgetMode?: AircraftBudgetMode;
+}
+
 export type AircraftProvider =
-  | { id: 'readsb'; path?: string; url?: string }
-  | { id: 'adsb-lol' | 'adsb-fi' | 'opensky' };
+  | ({ id: 'readsb'; path?: string; url?: string } & AircraftProviderBudget)
+  | ({ id: 'adsb-lol' | 'adsb-fi' | 'opensky' } & AircraftProviderBudget);
 
 export interface AircraftSite { lat: number; lon: number }
 
@@ -51,6 +64,15 @@ export interface AircraftLockoutConfig {
   acknowledgementRequired: boolean;
   falsePositiveReporting: boolean;
   providers: AircraftProvider[];
+  /**
+   * When the configured providers list is only `adsb-lol`, append `adsb-fi`
+   * as an automatic failover (default true).
+   */
+  implicitFallback: boolean;
+  /** Consecutive healthy primary polls before stopping the backup feed (default 3). */
+  failbackHealthyPolls: number;
+  /** Ceiling for paced poll intervals (default 60 s). */
+  maxPollMs: number;
 }
 
 export type AircraftLockoutSettings = Pick<AircraftLockoutConfig, 'site' | 'radiusNm'> &
@@ -58,6 +80,8 @@ export type AircraftLockoutSettings = Pick<AircraftLockoutConfig, 'site' | 'radi
 export type AircraftBasics = Pick<AircraftLockoutConfig, 'enabled' | 'site' | 'radiusNm'>;
 
 export const MIN_PROTECTED_RADIUS_NM = 0.01;
+export const DEFAULT_MAX_POLL_MS = 60_000;
+export const DEFAULT_FAILBACK_HEALTHY_POLLS = 3;
 
 export function updateAircraftBasics(previous: AircraftLockoutSettings | undefined, basics: unknown): AircraftLockoutSettings {
   if (!isRecord(basics) || typeof basics.enabled !== 'boolean' || basics.radiusNm === undefined) {
@@ -104,6 +128,39 @@ function isLoopback(value: string): boolean {
   }
 }
 
+function validateProviderBudget(p: Record<string, unknown>, fail: (message: string) => never): AircraftProviderBudget {
+  const budget: AircraftProviderBudget = {};
+  if (p.dailyRequestLimit !== undefined) {
+    if (!inRange(p.dailyRequestLimit, 1, 10_000_000) || !Number.isInteger(p.dailyRequestLimit)) {
+      return fail('dailyRequestLimit must be an integer between 1 and 10000000');
+    }
+    budget.dailyRequestLimit = p.dailyRequestLimit;
+  }
+  if (p.reserveRequests !== undefined) {
+    if (!inRange(p.reserveRequests, 0, 10_000_000) || !Number.isInteger(p.reserveRequests)) {
+      return fail('reserveRequests must be an integer between 0 and 10000000');
+    }
+    budget.reserveRequests = p.reserveRequests;
+  }
+  if (p.budgetMode !== undefined) {
+    if (p.budgetMode !== 'off' && p.budgetMode !== 'pace') return fail('budgetMode must be off or pace');
+    budget.budgetMode = p.budgetMode;
+  }
+  return budget;
+}
+
+/**
+ * Effective provider list used for polling: when the project only configured
+ * `adsb-lol` and `implicitFallback` is on, append keyless `adsb-fi`.
+ */
+export function resolveAircraftProviders(config: Pick<AircraftLockoutConfig, 'providers' | 'implicitFallback'>): AircraftProvider[] {
+  const providers = [...config.providers];
+  if (config.implicitFallback !== false && providers.length === 1 && providers[0].id === 'adsb-lol') {
+    providers.push({ id: 'adsb-fi' });
+  }
+  return providers;
+}
+
 export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
   const fail = (message: string): never => { throw new Error(`aircraftLockout: ${message}`); };
   if (!isRecord(value)) return fail('must be an object');
@@ -147,6 +204,10 @@ export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
   if (unknownSeverity !== 'warning' && unknownSeverity !== 'critical') return fail('unknownSeverity must be warning or critical');
   const acknowledgementRequired = boolean('acknowledgementRequired', true);
   const falsePositiveReporting = boolean('falsePositiveReporting', true);
+  const implicitFallback = boolean('implicitFallback', true);
+  const failbackHealthyPolls = number('failbackHealthyPolls', 1, 20, DEFAULT_FAILBACK_HEALTHY_POLLS);
+  if (!Number.isInteger(failbackHealthyPolls)) return fail('failbackHealthyPolls must be an integer');
+  const maxPollMs = number('maxPollMs', pollIntervalMs, 600_000, Math.max(pollIntervalMs, DEFAULT_MAX_POLL_MS));
   if (altitudeReference !== undefined && altitudeReference !== 'barometric' && altitudeReference !== 'geometric') {
     return fail('altitudeReference must be barometric or geometric');
   }
@@ -159,13 +220,16 @@ export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
     if (!isRecord(p)) return fail('invalid provider');
     const { id, path, url } = p;
     if (normalized.some(entry => entry.id === id)) return fail('duplicate provider');
+    const budget = validateProviderBudget(p, fail);
     if (id === 'readsb') {
-      if (typeof path === 'string' && /^(?:\/[^/]|[A-Za-z]:[\\/])/.test(path) && url === undefined) normalized.push({ id, path });
-      else if (typeof url === 'string' && isLoopback(url) && path === undefined) normalized.push({ id, url });
-      else return fail('readsb needs exactly one absolute file path or loopback HTTP URL');
+      if (typeof path === 'string' && /^(?:\/[^/]|[A-Za-z]:[\\/])/.test(path) && url === undefined) {
+        normalized.push({ id, path, ...budget });
+      } else if (typeof url === 'string' && isLoopback(url) && path === undefined) {
+        normalized.push({ id, url, ...budget });
+      } else return fail('readsb needs exactly one absolute file path or loopback HTTP URL');
     } else if (id === 'adsb-lol' || id === 'adsb-fi' || id === 'opensky') {
       if (pollIntervalMs < 1000) return fail('remote providers require pollIntervalMs >= 1000');
-      normalized.push({ id });
+      normalized.push({ id, ...budget });
     } else return fail('unknown provider');
   }
   return {
@@ -176,7 +240,7 @@ export function validateAircraftLockout(value: unknown): AircraftLockoutConfig {
     clearHoldMs, minLockoutMs, resumeRampMs, vanishedTrackMs, vanishedTrackHealthyPolls, maxFutureSkewMs,
     warningFlash, lookaheadSec, notificationIntervalMs, proximitySeverity, unknownSeverity,
     acknowledgementRequired, falsePositiveReporting,
-    providers: normalized
+    providers: normalized, implicitFallback, failbackHealthyPolls, maxPollMs
   };
 }
 

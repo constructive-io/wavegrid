@@ -17,7 +17,8 @@ it('controls live output only when the policy asks for it', () => {
   for (const flags of [{ autoOff: true }, { autoOff: true, autoOn: true }]) {
     const live = { ...base, ...flags, liveAutomation: true };
     expect(liveAircraftPolicyId(live)).toBe(aircraftPolicyId(live));
-    expect(liveAircraftPolicyId({ ...live, enabled: false })).toBeUndefined();
+    // Pausing the feed must not disarm live automation — no data means no output.
+    expect(liveAircraftPolicyId({ ...live, enabled: false })).toBe(aircraftPolicyId(live));
   }
   expect(() => validateAircraftLockout({ ...base, liveAutomation: true })).toThrow('liveAutomation requires autoOff');
 });
