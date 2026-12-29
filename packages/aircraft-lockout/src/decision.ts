@@ -18,7 +18,21 @@ export interface AircraftSnapshot {
 export type LockoutReason = 'disabled' | 'monitoring-paused' | 'feed-unavailable' | 'aircraft-nearby' | 'holding' | 'clear' | 'manual';
 export type AirspaceStatus = 'DISABLED' | 'UNKNOWN' | 'AIRCRAFT_DETECTED' | 'POTENTIAL_HAZARD' | 'AIRCRAFT_DEPARTED' | 'CLEAR';
 type ProviderId = AircraftProvider['id'];
-export type ProviderHealth = 'starting' | 'healthy' | 'stale' | 'unavailable' | 'missing-credentials';
+export type ProviderHealth =
+  | 'starting'
+  | 'healthy'
+  | 'stale'
+  | 'unavailable'
+  | 'missing-credentials'
+  | 'rate-limited'
+  | 'quota-exhausted'
+  | 'paused';
+export interface ProviderStatus {
+  id: ProviderId;
+  health: ProviderHealth;
+  /** When health is rate-limited or quota-exhausted, when polling may resume. */
+  untilMs?: number;
+}
 export interface LockoutStatus {
   reason: LockoutReason;
   inhibited: boolean;
@@ -27,7 +41,7 @@ export interface LockoutStatus {
   missingTrackIds?: string[];
   source?: ProviderId;
   lastSnapshotAtMs?: number;
-  providers?: { id: ProviderId; health: ProviderHealth }[];
+  providers?: ProviderStatus[];
 }
 
 const RAD = Math.PI / 180;

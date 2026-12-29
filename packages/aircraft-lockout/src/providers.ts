@@ -2,13 +2,37 @@ import { readFile, stat } from 'node:fs/promises';
 
 import { type AircraftProvider, type AircraftSite, inRange, isPosition, isRecord } from './config';
 import type { AircraftSnapshot, AircraftTrack } from './decision';
+import { isQuotaExhausted, parseRateLimitHeaders, rateLimitHeaders,type RateLimitInfo } from './rate-limit';
 
 const EPOCH_SECONDS_MAX = 10_000_000_000;
 const METERS_TO_FEET = 1 / 0.3048;
 const MPS_TO_KT = 3600 / 1852;
 
 export class ProviderRateLimit extends Error {
-  constructor(readonly retryAtMs: number) { super('Aircraft provider rate limited'); }
+  constructor(
+    readonly retryAtMs: number,
+    readonly info: RateLimitInfo = {},
+    readonly httpStatus = 429,
+    readonly headers: Record<string, string> = {}
+  ) {
+    super(isQuotaExhausted(info, httpStatus)
+      ? 'Aircraft provider quota exhausted'
+      : 'Aircraft provider rate limited');
+  }
+
+  get quotaExhausted(): boolean {
+    return isQuotaExhausted(this.info, this.httpStatus);
+  }
+}
+
+export class ProviderHttpError extends Error {
+  constructor(
+    readonly httpStatus: number,
+    readonly headers: Record<string, string> = {},
+    readonly info: RateLimitInfo = {}
+  ) {
+    super(`Aircraft provider returned HTTP ${httpStatus}`);
+  }
 }
 
 export function normalizeReadsb(value: unknown): AircraftSnapshot {
@@ -59,7 +83,14 @@ export function normalizeOpenSky(value: unknown): AircraftSnapshot {
   return { generatedAtMs: value.time * 1000, tracks, ...(incomplete ? { incomplete } : {}) };
 }
 
-export type FetchAircraft = (site: AircraftSite, radiusNm: number, signal: AbortSignal) => Promise<AircraftSnapshot>;
+export interface AircraftFetchResult {
+  snapshot: AircraftSnapshot;
+  rateLimit?: RateLimitInfo;
+  httpStatus: number;
+  headers: Record<string, string>;
+}
+
+export type FetchAircraft = (site: AircraftSite, radiusNm: number, signal: AbortSignal) => Promise<AircraftFetchResult>;
 export const AIRCRAFT_SECRET_ENV = {
   adsbLolApiKey: 'ADSB_LOL_API_KEY',
   openSkyClientId: 'OPENSKY_CLIENT_ID',
@@ -84,10 +115,26 @@ function boxes(site: AircraftSite, radius: number): URLSearchParams[] {
   return [params(west, east)];
 }
 
-type ReadJson = (url: string, signal: AbortSignal, options?: RequestInit) => Promise<unknown>;
+interface HttpJson {
+  body: unknown;
+  rateLimit?: RateLimitInfo;
+  httpStatus: number;
+  headers: Record<string, string>;
+}
+
+type ReadJson = (url: string, signal: AbortSignal, options?: RequestInit) => Promise<HttpJson>;
 interface ProviderDefinition {
   keys: (keyof AircraftSecrets)[];
   create(provider: AircraftProvider, readJson: ReadJson, secrets: AircraftSecrets, clock: () => number): FetchAircraft;
+}
+
+function withMeta(snapshot: AircraftSnapshot, meta: Pick<HttpJson, 'rateLimit' | 'httpStatus' | 'headers'>): AircraftFetchResult {
+  return {
+    snapshot,
+    httpStatus: meta.httpStatus,
+    headers: meta.headers,
+    ...(meta.rateLimit && Object.keys(meta.rateLimit).length ? { rateLimit: meta.rateLimit } : {})
+  };
 }
 
 export const providerRegistry: Record<AircraftProvider['id'], ProviderDefinition> = {
@@ -96,16 +143,23 @@ export const providerRegistry: Record<AircraftProvider['id'], ProviderDefinition
     if (provider.path) {
       const info = await stat(provider.path);
       if (!info.isFile() || info.size > 8_000_000) throw new Error('Invalid local aircraft file');
-      return normalizeReadsb(JSON.parse(await readFile(provider.path, { encoding: 'utf8', signal })));
+      return {
+        snapshot: normalizeReadsb(JSON.parse(await readFile(provider.path, { encoding: 'utf8', signal }))),
+        httpStatus: 200, headers: {}
+      };
     }
-    return normalizeReadsb(await json(provider.url!, signal));
+    const meta = await json(provider.url!, signal);
+    return withMeta(normalizeReadsb(meta.body), meta);
   } },
   'adsb-lol': { keys: ['adsbLolApiKey'], create: (_provider, json, secrets) => async ({ lat, lon }, radius, signal) => {
-    return normalizeReadsb(await json(`https://api.adsb.lol/v2/point/${lat}/${lon}/${radius}`, signal,
-      { headers: { 'x-api-key': secrets.adsbLolApiKey! } }));
+    const meta = await json(`https://api.adsb.lol/v2/point/${lat}/${lon}/${radius}`, signal,
+      { headers: { 'x-api-key': secrets.adsbLolApiKey! } });
+    return withMeta(normalizeReadsb(meta.body), meta);
   } },
-  'adsb-fi': { keys: [], create: (_provider, json) => async ({ lat, lon }, radius, signal) =>
-    normalizeReadsb(await json(`https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/${radius}`, signal)) },
+  'adsb-fi': { keys: [], create: (_provider, json) => async ({ lat, lon }, radius, signal) => {
+    const meta = await json(`https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/${radius}`, signal);
+    return withMeta(normalizeReadsb(meta.body), meta);
+  } },
   opensky: { keys: ['openSkyClientId', 'openSkyClientSecret'], create(_provider, json, secrets, clock) {
     let token: string | undefined;
     let refreshAt = 0;
@@ -116,20 +170,25 @@ export const providerRegistry: Record<AircraftProvider['id'], ProviderDefinition
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: new URLSearchParams({ grant_type: 'client_credentials', client_id: secrets.openSkyClientId!, client_secret: secrets.openSkyClientSecret! })
         });
-        if (!isRecord(auth) || typeof auth.access_token !== 'string' || !inRange(auth.expires_in, 1, 86_400)) {
+        if (!isRecord(auth.body) || typeof auth.body.access_token !== 'string' || !inRange(auth.body.expires_in, 1, 86_400)) {
           throw new Error('Invalid OpenSky OAuth response');
         }
-        token = auth.access_token;
-        refreshAt = clock() + Math.max(0, auth.expires_in - 30) * 1000;
+        token = auth.body.access_token;
+        refreshAt = clock() + Math.max(0, auth.body.expires_in - 30) * 1000;
       }
-      const snapshots = await Promise.all(boxes(site, radius).map(async params =>
-        normalizeOpenSky(await json(`https://opensky-network.org/api/states/all?${params}`, signal,
-          token ? { headers: { Authorization: `Bearer ${token}` } } : undefined))));
-      return {
+      const results = await Promise.all(boxes(site, radius).map(async params =>
+        json(`https://opensky-network.org/api/states/all?${params}`, signal,
+          token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)));
+      const snapshots = results.map(r => normalizeOpenSky(r.body));
+      return withMeta({
         generatedAtMs: Math.min(...snapshots.map(s => s.generatedAtMs)),
         tracks: snapshots.flatMap(s => s.tracks),
         incomplete: snapshots.some(s => s.incomplete)
-      };
+      }, {
+        httpStatus: results[0]?.httpStatus ?? 200,
+        headers: results[0]?.headers ?? {},
+        rateLimit: results.map(r => r.rateLimit).find(info => info && Object.keys(info).length)
+      });
     };
   } }
 };
@@ -145,13 +204,19 @@ export function createProvider(
   const json: ReadJson = async (url, signal, options) => {
     signal.throwIfAborted();
     const response = await fetcher(url, { ...options, signal, redirect: 'error', cache: 'no-store' });
-    if (response.status === 429) {
-      const retry = response.headers.get('Retry-After')?.trim();
-      const at = retry && /^\d+$/.test(retry) ? clock() + Number(retry) * 1000 : Date.parse(retry ?? '');
-      throw new ProviderRateLimit(Number.isFinite(at) ? at : 0);
+    const headers = rateLimitHeaders(response.headers);
+    const info = parseRateLimitHeaders(response.headers, clock());
+    if (response.status === 429 || (info.remaining === 0 && response.status !== 200)) {
+      throw new ProviderRateLimit(info.retryAtMs ?? info.resetAtMs ?? 0, info, response.status, headers);
     }
-    if (!response.ok) throw new Error(`Aircraft provider returned HTTP ${response.status}`);
-    return response.json();
+    // A 200 with remaining=0 is still a usable snapshot; callers mark quota after recording it.
+    if (!response.ok) throw new ProviderHttpError(response.status, headers, info);
+    return {
+      body: await response.json(),
+      httpStatus: response.status,
+      headers,
+      ...(Object.keys(info).length ? { rateLimit: info } : {})
+    };
   };
   return definition.create(provider, json, secrets, clock);
 }

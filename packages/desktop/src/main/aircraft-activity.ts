@@ -74,9 +74,9 @@ export function quotaWindowStart(nowMs: number): number {
 
 /**
  * Summarise `aircraft-safety.jsonl`. Every successful poll is one audit line,
- * so counting them since the quota reset is the number of requests the brain
- * has spent. A run of failures is logged once, so rate-limited retries are
- * counted as episodes, not as individual requests.
+ * so counting them since the quota-window start is the number of requests the
+ * brain has spent. Repeated failures are logged at most once per minute, so
+ * rate-limited retries count as sparse episodes rather than every backoff tick.
  */
 export function summarizeAircraftAudit(text: string, nowMs: number): AircraftFeedActivity {
   const windowStartMs = quotaWindowStart(nowMs);

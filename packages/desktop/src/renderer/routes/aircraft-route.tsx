@@ -8,7 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
-  ADSB_LOL_FREE, freshnessFor, pollBudget, pollSecondsFor, REMOTE_PROVIDERS, type RequestLimits, requestsLeft
+  ADSB_LOL_APPROACH, ADSB_LOL_TOWER, freshnessFor, pollBudget, pollSecondsFor, REMOTE_PROVIDERS,
+  type RequestLimits, requestsLeft
 } from '@/renderer/lib/aircraft-budget';
 import {
   type AircraftDraft, draftFrom, FIELD_DEFAULTS, liveLaserResponse, miles, moveProvider,
@@ -55,8 +56,8 @@ function readLimits(): RequestLimits {
     if (stored && Number(stored.perDay) > 0 && Number(stored.perHour) >= 0) {
       return { perDay: Number(stored.perDay), perHour: Number(stored.perHour) };
     }
-  } catch { /* Fall through to the documented free-key limits. */ }
-  return ADSB_LOL_FREE;
+  } catch { /* Fall through to the tower sponsor default. */ }
+  return ADSB_LOL_TOWER;
 }
 
 /** Electron prefixes a rejected invoke with the channel; show only the reason. */
@@ -444,23 +445,34 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
 
           {draft.providers.includes('adsb-lol') && (
             <details className='space-y-3'>
-              <summary className='min-h-11 cursor-pointer pt-2 text-sm font-medium'>adsb.lol request budget</summary>
+              <summary className='min-h-11 cursor-pointer pt-2 text-sm font-medium'>Feed usage · adsb.lol</summary>
+              <p className='text-muted-foreground text-xs'>
+                Commercial shows need an adsb.lol sponsor key (tower 7,200/day or approach 18,000/day).
+                Free and feeder keys are personal/non-commercial only. Set <span className='font-mono'>dailyRequestLimit</span> in
+                policy JSON to cap below the plan, or use these fields for planning. Quota reset follows the provider&apos;s
+                Retry-After / reset headers (epoch-aligned 24h bucket), not local midnight.
+              </p>
+              <div className='flex flex-wrap gap-2'>
+                <Button size='sm' variant='outline' onClick={() => saveLimits(ADSB_LOL_TOWER)}>Tower 7,200/day</Button>
+                <Button size='sm' variant='outline' onClick={() => saveLimits(ADSB_LOL_APPROACH)}>Approach 18,000/day</Button>
+              </div>
               <div className='flex flex-wrap gap-4'>
-                <NumberField id='air-limit-day' label='Requests per day' value={String(limits.perDay)}
+                <NumberField id='air-limit-day' label='Daily request limit' value={String(limits.perDay)}
                   onChange={value => Number(value) > 0 && saveLimits({ ...limits, perDay: Number(value) })} />
                 <NumberField id='air-limit-hour' label='Requests per hour' value={String(limits.perHour)} hint='0 for no hourly limit'
                   onChange={value => Number(value) >= 0 && saveLimits({ ...limits, perHour: Number(value) })} />
               </div>
               <p className='text-sm'>
-                Asking every {draft.pollSec || '5'} s is {Math.round(budget.requestsPerHour)} requests an hour.{' '}
+                Asking every {draft.pollSec || '5'} s is {Math.round(budget.requestsPerHour)} requests an hour
+                (~{Math.round(budget.requestsPerHour * 24).toLocaleString('en-US')}/day).{' '}
                 {budget.overHourlyCap
                   ? <span className='text-destructive'>That is over the hourly limit: the feed will answer for about {Math.round(budget.minutesPerHour)} minutes of each hour and be blind for the rest.</span>
                   : Number.isFinite(budget.hoursOfCoverage)
-                    ? `A full day's allowance lasts ${hours(budget.hoursOfCoverage)}, then the feed stops until the 00:00 UTC reset.`
+                    ? `A full day's allowance lasts ${hours(budget.hoursOfCoverage)}, then the feed fails over or waits for the provider reset.`
                     : 'That fits inside a full day\'s allowance.'}
               </p>
               {used !== undefined && (
-                <p className='text-sm'>Used since the 00:00 UTC reset: <span className='font-mono'>{used}</span> of {limits.perDay}, leaving <span className='font-mono'>{left}</span>.
+                <p className='text-sm'>Used this quota window: <span className='font-mono'>{used}</span> of {limits.perDay}, leaving <span className='font-mono'>{left}</span>.
                   {view?.activity?.rateLimitedToday ? ` The provider refused requests ${view.activity.rateLimitedToday} time(s) today.` : ''}</p>
               )}
               <div className='flex flex-wrap items-end gap-3'>
@@ -470,9 +482,17 @@ export function AircraftRoute({ project, brainLive, onRestartBrain }: AircraftRo
                 </Button>
               </div>
               <p className='text-muted-foreground text-xs'>
-                The brain keeps asking for as long as monitoring is on, show or no show. Turn monitoring off when it is not needed.
+                Slower polling means less warning before a plane arrives. Pause the feed on idle laptops so they do not burn quota.
+                When only adsb.lol is configured, WaveGrid adds adsb.fi as an emergency failover (non-commercial license) unless
+                you set <span className='font-mono'>implicitFallback: false</span>.
               </p>
             </details>
+          )}
+          {draft.providers.includes('adsb-fi') && (
+            <p className='text-muted-foreground text-xs'>
+              adsb.fi is labeled as an emergency fallback only — its public API is personal/non-commercial.
+              Prefer a licensed backup (readsb on site, OpenSky with a written license, or another paid feed) for commercial shows.
+            </p>
           )}
         </section>
 

@@ -371,17 +371,17 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
     settingsButton.current?.focus();
   };
   const airspace = connected && status?.airspace && Object.hasOwn(LABELS, status.airspace) ? status.airspace : 'UNKNOWN';
-  const monitoringPaused = connected && status?.reason === 'monitoring-paused';
+  const monitoringPaused = connected && (status?.feedPaused === true || status?.reason === 'monitoring-paused');
   const quietWarningZone = airspace === 'AIRCRAFT_DETECTED' && status?.proximityAlertsDisabled === true;
-  const displayAirspace = quietWarningZone ? 'CLEAR' : airspace;
+  const displayAirspace = monitoringPaused ? 'CLEAR' : quietWarningZone ? 'CLEAR' : airspace;
   const mode = connected ? status?.mode : undefined;
   const modeLabel = mode === 'WARNING_ONLY' ? WARNINGS_ONLY
     : mode === 'AUTO_OFF_MANUAL_ON' ? 'Auto-off, manual resume'
       : mode === 'AUTO_OFF_AUTO_ON' ? 'Auto-off, auto resume' : 'Mode unknown';
   const controlsOutput = mode === 'AUTO_OFF_MANUAL_ON' || mode === 'AUTO_OFF_AUTO_ON';
-  const warning = connected ? status?.warning : undefined;
+  const warning = connected && !monitoringPaused ? status?.warning : undefined;
   const flash = status?.warningFlash;
-  const flashWarning = !quietWarningZone && flash?.enabled && warning && !warning.acknowledgedBy &&
+  const flashWarning = !monitoringPaused && !quietWarningZone && flash?.enabled && warning && !warning.acknowledgedBy &&
     airspace === 'AIRCRAFT_DETECTED' ? warning : undefined;
   const reporting = !!warning && report?.warningId === warning.id;
   const disclosure = useAircraftDisclosure({
@@ -389,28 +389,33 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
     // Pin while settings/details need space, or while live automation is holding output off
     // (Confirm resume / laser-off status). Do not pin for the whole AUTO_OFF mode — that
     // blocked collapse even after optional-ack warnings and clear airspace.
-    pinned: settingsOpen || detailsOpen || reporting || sound.unavailable ||
+    pinned: settingsOpen || detailsOpen || reporting || sound.unavailable || monitoringPaused ||
       !!(connected && (status?.configurationError || status?.auditUnavailable ||
         (controlsOutput && status?.inhibited)))
   });
   const radius = connected && status?.radiusNm ? `${Number((status.radiusNm * MILES_PER_NM).toFixed(3))} mi` : undefined;
   const laserOff = controlsOutput && !!status?.inhibited;
-  const summary = monitoringPaused ? 'Monitoring paused — output inhibited' : quietWarningZone ? 'Monitoring' : airspace === 'CLEAR' ? 'Clear'
-    : airspace === 'POTENTIAL_HAZARD' || airspace === 'AIRCRAFT_DETECTED'
-      ? radius && status?.insideProtectedRadius
-        ? `Aircraft within ${radius}${laserOff ? ', laser off' : ''}`
-        : radius ? (airspace === 'POTENTIAL_HAZARD' ? `Possible aircraft entry into ${radius} zone` : `Aircraft near ${radius} zone`)
-          : LABELS[airspace]
-      : airspace === 'UNKNOWN' ? 'No data — status unknown' : LABELS[airspace];
-  const tone = airspace === 'CLEAR' && !warning ? 'clear' : airspace === 'POTENTIAL_HAZARD' ? 'danger'
-    : warning || airspace === 'UNKNOWN' || (!quietWarningZone && airspace === 'AIRCRAFT_DETECTED') ? 'caution' : 'neutral';
-  const statusLabel = airspace === 'CLEAR' && radius ? `Clear · ${radius}` : summary;
+  const summary = monitoringPaused ? 'Aircraft feed paused — laser off'
+    : status?.feedNotice && (airspace === 'CLEAR' || airspace === 'UNKNOWN' || airspace === 'AIRCRAFT_DETECTED')
+      ? status.feedNotice
+      : quietWarningZone ? 'Monitoring' : airspace === 'CLEAR' ? (status?.activeProvider ? `Clear · ${status.activeProvider}` : 'Clear')
+        : airspace === 'POTENTIAL_HAZARD' || airspace === 'AIRCRAFT_DETECTED'
+          ? radius && status?.insideProtectedRadius
+            ? `Aircraft within ${radius}${laserOff ? ', laser off' : ''}`
+            : radius ? (airspace === 'POTENTIAL_HAZARD' ? `Possible aircraft entry into ${radius} zone` : `Aircraft near ${radius} zone`)
+              : LABELS[airspace]
+          : airspace === 'UNKNOWN' ? 'No data — status unknown' : LABELS[airspace];
+  const tone = monitoringPaused ? 'neutral'
+    : airspace === 'CLEAR' && !warning ? 'clear' : airspace === 'POTENTIAL_HAZARD' ? 'danger'
+      : warning || airspace === 'UNKNOWN' || (!quietWarningZone && airspace === 'AIRCRAFT_DETECTED') ? 'caution' : 'neutral';
+  const statusLabel = monitoringPaused ? summary : airspace === 'CLEAR' && radius ? `Clear · ${radius}` : summary;
   const announcement = warning && !warning.acknowledgedBy ? `${ANNOUNCEMENT_PREFIX[warning.severity]}. ${statusLabel}` : statusLabel;
 
   if (!showAircraftControl(status, connected) && !(adminToken && settingsOpen)) return null;
 
-  const toolbarTone = airspace === 'UNKNOWN' || (!quietWarningZone && airspace === 'AIRCRAFT_DETECTED') ? 'caution'
-    : airspace === 'POTENTIAL_HAZARD' || (!quietWarningZone && connected && status?.insideProtectedRadius) ? 'danger' : 'neutral';
+  const toolbarTone = monitoringPaused ? 'neutral'
+    : airspace === 'UNKNOWN' || (!quietWarningZone && airspace === 'AIRCRAFT_DETECTED') ? 'caution'
+      : airspace === 'POTENTIAL_HAZARD' || (!quietWarningZone && connected && status?.insideProtectedRadius) ? 'danger' : 'neutral';
   const toggle = !!status && airspace !== 'DISABLED' && (
     <AircraftToolbarButton label={statusLabel} tone={toolbarTone} buttonRef={toolbarButton}
       expanded={disclosure.expanded} canCollapse={disclosure.canCollapse}
@@ -454,6 +459,21 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
         Acknowledge warning
       </button>}>
       {warning?.acknowledgedBy && <p className="mt-2 text-sm text-slate-300">Acknowledged by {warning.acknowledgedBy}</p>}
+      {monitoringPaused && adminToken && <button type="button" className={`${SECONDARY_ACTION} mt-2`}
+        onClick={() => {
+          void fetch('/api/admin/aircraft-lockout', {
+            method: 'PATCH',
+            headers: { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled: true })
+          }).then(response => {
+            if (response.ok) send({ type: 'aircraft_feed_pause', paused: false });
+          });
+        }}>
+        Resume feed
+      </button>}
+      {monitoringPaused && !adminToken && <p className="mt-2 text-sm text-slate-300">
+        Open Settings to resume the aircraft feed. Lasers stay off while the feed is paused.
+      </p>}
       {connected && status && controlsOutput && !monitoringPaused && <button type="button" className={SECONDARY_ACTION}
         onClick={() => send({ type: 'aircraft_manual_blackout', inhibited: !status.inhibited })}>
         {status.inhibited ? 'Confirm resume' : 'Suspend output'}
@@ -469,13 +489,14 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
         <button type="submit" className={SECONDARY_ACTION}>Send report</button>
         <button type="button" className={SECONDARY_ACTION} onClick={() => setReport(undefined)}>Cancel</button>
       </form>}
-      {sound.unavailable && <p role="alert">Aircraft sound unavailable in this browser. Keep visual monitoring active.</p>}
+      {sound.unavailable && !monitoringPaused && <p role="alert">Aircraft sound unavailable in this browser. Keep visual monitoring active.</p>}
       {connected && status?.configurationError && <p role="alert">{status.configurationError}</p>}
       {connected && status?.auditUnavailable && <p role="alert">Aircraft audit write failed. Check the brain logs directory.</p>}
+      {connected && status?.budgetWarning && !monitoringPaused && <p className="mt-2 text-sm text-amber-200/90">{status.budgetWarning}</p>}
       <div hidden={!detailsOpen || settingsOpen} className="mt-2 max-h-[26dvh] space-y-1 overflow-auto rounded-xl border border-white/10 bg-black/20 p-3 text-sm text-slate-300">
         <p>
-          {monitoringPaused ? 'Resume aircraft monitoring in Settings before resuming output.' : LABELS[airspace] ?? LABELS.UNKNOWN}
-          {!connected ? ' · Disconnected' : status?.source ? ` · Source: ${status.source}` : ''}
+          {monitoringPaused ? 'Aircraft feed paused — no provider requests until you resume.' : LABELS[airspace] ?? LABELS.UNKNOWN}
+          {!connected ? ' · Disconnected' : status?.activeProvider || status?.source ? ` · Active: ${status.activeProvider ?? status.source}` : ''}
           {warning ? ` · Priority: ${warning.severity}` : ''}
           {connected && airspace === 'UNKNOWN' && status?.providers?.length === 0 ? ' · No feed configured' : ''}
           {connected && status?.lastSnapshotAtMs !== undefined &&
@@ -488,8 +509,29 @@ export function AircraftLockoutControl({ status, connected, adminToken, send, so
         </p>}
         {connected && !!status?.missingTrackIds?.length && <p>Position no longer reported for {status.missingTrackIds.length} nearby track(s).</p>}
         {connected && !!status?.providers?.length && <p>
-          Feeds: {status.providers.map(({ id, health }) => `${id}: ${health.replaceAll('-', ' ')}`).join(' · ')}
+          Feeds: {status.providers.map(({ id, health, untilMs }) => {
+            const until = untilMs && untilMs > Date.now()
+              ? ` until ${new Date(untilMs).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}` : '';
+            return `${id}: ${health.replaceAll('-', ' ')}${until}`;
+          }).join(' · ')}
         </p>}
+        {connected && !!status?.feedUsage?.length && <div className="space-y-1 pt-1">
+          <p className="font-medium text-slate-200">Feed usage</p>
+          {status.feedUsage.map(entry => {
+            const reset = entry.resetAtMs
+              ? new Date(entry.resetAtMs).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : undefined;
+            const poll = entry.pacedPollIntervalMs ?? entry.pollIntervalMs;
+            return <p key={entry.id}>
+              {entry.id}{entry.active ? ' (active)' : ''}: {entry.requestsToday}
+              {entry.dailyLimit !== undefined ? ` / ${entry.dailyLimit}` : ''} today
+              {entry.remaining !== undefined ? `, ${entry.remaining} left` : ''}
+              {reset ? `, resets ${reset}` : ''}
+              {` · poll ${(poll / 1000).toFixed(poll % 1000 ? 1 : 0)}s`}
+              {entry.projection ? ` · ${entry.projection}` : ''}
+              {entry.budgetWarning ? ` · ${entry.budgetWarning}` : ''}
+            </p>;
+          })}
+        </div>}
       </div>
     </AircraftStatusCard>
   );

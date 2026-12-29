@@ -5,7 +5,7 @@ import { openStore } from '@wavegrid/settings';
 
 import { aircraftAdmin, saveAircraftAdmin } from '../src/main/aircraft';
 import { quotaWindowStart, summarizeAircraftAudit } from '../src/main/aircraft-activity';
-import { ADSB_LOL_FREE, freshnessFor, pollBudget, pollSecondsFor, requestsLeft } from '../src/renderer/lib/aircraft-budget';
+import { ADSB_LOL_APPROACH, ADSB_LOL_TOWER, freshnessFor, pollBudget, pollSecondsFor, requestsLeft } from '../src/renderer/lib/aircraft-budget';
 import { draftFrom, liveLaserResponse, moveProvider, policyFrom, pollDisplay, pollSeconds, toggleProvider, withDefaults } from '../src/renderer/lib/aircraft-form';
 import { altitudeColour, bearingDeg, closest, compass, distanceNm, project } from '../src/renderer/lib/aircraft-geo';
 import { timing, warningRadiusFor } from '../src/renderer/lib/aircraft-timing';
@@ -125,29 +125,28 @@ describe('aircraft form', () => {
 });
 
 describe('aircraft request budget', () => {
-  it('shows a 5 s poll blowing the hourly cap after 25 minutes', () => {
-    const budget = pollBudget(5000, ADSB_LOL_FREE);
-    expect(budget).toMatchObject({ requestsPerHour: 720, overHourlyCap: true });
-    expect(budget.minutesPerHour).toBeCloseTo(25);
-    expect(budget.hoursOfCoverage).toBeCloseTo(1000 / 300);
+  it('shows a 5 s poll exhausting a tower plan in under three hours', () => {
+    const budget = pollBudget(5000, ADSB_LOL_TOWER);
+    expect(budget).toMatchObject({ requestsPerHour: 720, overHourlyCap: false });
+    expect(budget.hoursOfCoverage).toBeCloseTo(7_200 / 720);
   });
 
-  it('shows a 30 s poll lasting 8 h 20 min of a day\'s allowance', () => {
-    const budget = pollBudget(30_000, ADSB_LOL_FREE);
-    expect(budget).toMatchObject({ requestsPerHour: 120, overHourlyCap: false });
-    expect(budget.hoursOfCoverage).toBeCloseTo(1000 / 120);
+  it('shows a 45 s poll lasting a full tower day', () => {
+    // 86_400 / 45 = 1,920/day — well under 7,200.
+    expect(pollBudget(45_000, ADSB_LOL_TOWER)).toMatchObject({
+      requestsPerHour: 80, overHourlyCap: false, hoursOfCoverage: Infinity
+    });
   });
 
-  it('never runs out once a full day fits in the allowance', () => {
-    expect(pollBudget(120_000, ADSB_LOL_FREE).hoursOfCoverage).toBe(Infinity);
+  it('covers an approach plan at a 5 s poll for a full day', () => {
+    expect(pollBudget(5000, ADSB_LOL_APPROACH).hoursOfCoverage).toBe(Infinity);
   });
 
-  it('suggests the fastest poll that lasts the hours asked for, inside the hourly cap', () => {
-    expect(pollSecondsFor(1000, 6, ADSB_LOL_FREE)).toBe(22);
-    expect(pollSecondsFor(1000, 1, ADSB_LOL_FREE)).toBe(12);
-    expect(pollSecondsFor(340, 5, ADSB_LOL_FREE)).toBe(53);
-    expect(requestsLeft(ADSB_LOL_FREE, 660)).toBe(340);
-    expect(requestsLeft(ADSB_LOL_FREE, 5000)).toBe(0);
+  it('suggests the fastest poll that lasts the hours asked for', () => {
+    expect(pollSecondsFor(7_200, 24, ADSB_LOL_TOWER)).toBe(12);
+    expect(pollSecondsFor(7_200, 6, ADSB_LOL_TOWER)).toBe(3);
+    expect(requestsLeft(ADSB_LOL_TOWER, 1_920)).toBe(5_280);
+    expect(requestsLeft(ADSB_LOL_APPROACH, 20_000)).toBe(0);
   });
 
   it('widens freshness for a slow poll so one missed poll is not an outage', () => {

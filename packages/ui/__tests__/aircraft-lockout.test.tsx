@@ -90,7 +90,7 @@ it.each([
   />);
   expect(html).toContain(summary);
   expect(html).toContain('2 mi protected radius');
-  expect(html).toMatch(/<div hidden=""[^>]*>.*Source: readsb/);
+  expect(html).toMatch(/<div hidden=""[^>]*>.*Active: readsb/);
 });
 
 it('renders a neutral icon-only aircraft button when clear', () => {
@@ -124,13 +124,29 @@ it('keeps the open settings form mounted across a fresh connection epoch', () =>
 });
 
 it('keeps settings accessible when monitoring pauses with live output inhibited', () => {
-  const status = { reason: 'monitoring-paused', inhibited: true, airspace: 'UNKNOWN', mode: 'AUTO_OFF_AUTO_ON' };
+  const status = {
+    reason: 'monitoring-paused', inhibited: true, airspace: 'UNKNOWN', mode: 'AUTO_OFF_AUTO_ON', feedPaused: true
+  };
   expect(keepAircraftSettingsOpen(true, status, true)).toBe(true);
   const markup = renderToStaticMarkup(<AircraftLockoutControl status={status}
     connected adminToken="fixture" send={jest.fn()} sound={muted} />);
-  expect(markup).toContain('Monitoring paused — output inhibited');
+  expect(markup).toContain('Aircraft feed paused — laser off');
+  expect(markup).toContain('Resume feed');
   expect(markup).toContain('aria-label="Aircraft settings"');
   expect(markup).not.toContain('Confirm resume');
+  expect(markup).not.toContain('No data — status unknown');
+});
+
+it('shows backup feed notice instead of unknown while failover is healthy', () => {
+  const markup = renderToStaticMarkup(<AircraftLockoutControl
+    status={{
+      reason: 'clear', inhibited: false, mode: 'WARNING_ONLY', airspace: 'CLEAR',
+      source: 'adsb-fi', activeProvider: 'adsb-fi', primaryProvider: 'adsb-lol',
+      feedNotice: 'Backup feed (adsb.fi) — primary rate-limited until 4:00 PM'
+    }}
+    connected adminToken={null} send={jest.fn()} sound={muted}
+  />);
+  expect(markup).toContain('Backup feed (adsb.fi) — primary rate-limited until 4:00 PM');
 });
 
 it('does not hide an active warning even when monitoring is disabled', () => {

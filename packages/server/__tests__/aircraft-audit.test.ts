@@ -7,7 +7,7 @@ import { join } from 'node:path';
 
 import { loadBrainExtensions } from '../src/brain-extensions';
 
-it('starts monitoring without claiming live shutoff for a brain started with monitoring off', () => {
+it('keeps live shutoff armed across a feed pause so a restart while paused cannot free the lasers', () => {
   const root = mkdtempSync(join(tmpdir(), 'wg-aircraft-restart-'));
   const saved = process.env.APPSTASH_BASE_DIR;
   process.env.APPSTASH_BASE_DIR = root;
@@ -22,11 +22,12 @@ it('starts monitoring without claiming live shutoff for a brain started with mon
   });
   try {
     extensions.start();
+    // Live automation stays armed while the feed is paused; resuming does not need a restart.
     expect(extensions.setAircraftMonitoring('test', true, { ...policy, enabled: true })).toEqual({
-      monitoringApplied: true, liveOutputRestartRequired: true
+      monitoringApplied: true, liveOutputRestartRequired: false
     });
     expect(publish).toHaveBeenLastCalledWith('operator', expect.objectContaining({
-      airspace: 'UNKNOWN', mode: 'WARNING_ONLY', inhibited: false
+      airspace: 'UNKNOWN', inhibited: true
     }));
   } finally {
     extensions.stop();

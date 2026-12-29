@@ -285,7 +285,10 @@ function OperatorView({ auth }: { auth: ReturnType<typeof useAuth> }) {
   const aircraftEnabled = uiFeatureEnabled(config, 'aircraft');
   const outletsEnabled = uiFeatureEnabled(config, 'outlets');
   const aircraftStatus = aircraftEnabled ? aircraftLockout : undefined;
-  const aircraftSound = useAircraftSound(connection.state === 'open' ? aircraftStatus?.warning : undefined, !!user);
+  const aircraftSound = useAircraftSound(
+    connection.state === 'open' && !aircraftStatus?.feedPaused ? aircraftStatus?.warning : undefined,
+    !!user && !aircraftStatus?.feedPaused
+  );
   const [aircraftSettingsOpen, setAircraftSettingsOpen] = useState(false);
   const [aircraftToolbarSlot, setAircraftToolbarSlot] = useState<HTMLDivElement | null>(null);
   const aircraftAdminToken = auth.role === 'admin' ? token : null;

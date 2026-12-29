@@ -15,16 +15,30 @@ export type AircraftOperatorAction =
   | { type: 'acknowledge'; warningId: string }
   | { type: 'false-positive'; warningId: string; note: string };
 
+export interface AircraftDetectionDiagnostic {
+  code: string;
+  httpStatus?: number;
+  headers?: Record<string, string>;
+  quotaExhaustedUntilMs?: number;
+  rateLimitedUntilMs?: number;
+  activeProvider?: string;
+  remaining?: number;
+  limit?: number;
+}
+
 export interface AircraftMonitorStatus extends LockoutStatus {
   warning?: AircraftWarning;
   falsePositiveReporting?: boolean;
 }
+
+const FAILURE_LOG_INTERVAL_MS = 60_000;
 
 export class AircraftMonitor {
   private readonly risk: AircraftLockout;
   private readonly notifications: AircraftNotifications;
   private lastAirspace?: string;
   private warning?: AircraftWarning;
+  private readonly lastFailureLog = new Map<string, { atMs: number; code: string }>();
 
   constructor(
     private readonly config: AircraftLockoutConfig,
@@ -46,10 +60,41 @@ export class AircraftMonitor {
     this.warning = this.notifications.assess(undefined, this.clock());
   }
 
-  observe(source: AircraftProvider['id'], snapshot: AircraftSnapshot | null, diagnostic?: string): AircraftMonitorStatus {
-    this.audit({ type: 'detection', atMs: this.clock(), source, snapshot, diagnostic });
+  observe(
+    source: AircraftProvider['id'],
+    snapshot: AircraftSnapshot | null,
+    diagnostic?: string | AircraftDetectionDiagnostic
+  ): AircraftMonitorStatus {
+    const detail = typeof diagnostic === 'string' ? { code: diagnostic } : diagnostic;
+    const now = this.clock();
+    const shouldLog = (() => {
+      if (snapshot) return true;
+      const code = detail?.code ?? 'provider-error';
+      const prior = this.lastFailureLog.get(source);
+      if (prior && prior.code === code && now - prior.atMs < FAILURE_LOG_INTERVAL_MS) return false;
+      this.lastFailureLog.set(source, { atMs: now, code });
+      return true;
+    })();
+    if (shouldLog) {
+      this.audit({
+        type: 'detection', atMs: now, source, snapshot,
+        diagnostic: detail?.code,
+        ...(detail?.httpStatus !== undefined ? { httpStatus: detail.httpStatus } : {}),
+        ...(detail?.headers ? { headers: detail.headers } : {}),
+        ...(detail?.quotaExhaustedUntilMs !== undefined ? { quotaExhaustedUntilMs: detail.quotaExhaustedUntilMs } : {}),
+        ...(detail?.rateLimitedUntilMs !== undefined ? { rateLimitedUntilMs: detail.rateLimitedUntilMs } : {}),
+        ...(detail?.activeProvider ? { activeProvider: detail.activeProvider } : {}),
+        ...(detail?.remaining !== undefined ? { remaining: detail.remaining } : {}),
+        ...(detail?.limit !== undefined ? { limit: detail.limit } : {})
+      });
+    }
     this.risk.update(source, snapshot);
     return this.assess();
+  }
+
+  /** Audit failover / failback / pause without a provider snapshot. */
+  logFeedEvent(action: string, fields: Record<string, unknown> = {}): void {
+    this.audit({ type: 'configuration', atMs: this.clock(), action, ...fields });
   }
 
   assess(): AircraftMonitorStatus {
