@@ -51,6 +51,6 @@
   },
   "devDependencies": {
     "@types/ws": "^8.5.13",
-    "makage": "^0.3.0"
+    "makage": "^0.8.3"
   }
 }

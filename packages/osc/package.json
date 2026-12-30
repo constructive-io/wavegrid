@@ -43,6 +43,6 @@
     "node-osc": "^11.5.0"
   },
   "devDependencies": {
-    "makage": "^0.3.0"
+    "makage": "^0.8.3"
   }
 }
